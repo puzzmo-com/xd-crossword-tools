@@ -4,7 +4,7 @@
   "version": "15.0.0-beta.6",
   "description": "Tools for taking different crossword file formats and converting them to xd, and for converting an xd file to useful JSON",
   "scripts": {
-    "build": "yarn workspaces foreach -At run build",
+    "build": "yarn workspaces foreach -A --topological-dev run build",
     "test": "vitest",
     "type-check": "yarn workspaces foreach -A run type-check"
   },
