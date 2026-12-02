@@ -11,7 +11,7 @@ xd-crossword-tools is a TypeScript monorepo for working with crossword puzzles, 
 Main packages:
 
 - `packages/xd-crossword-tools-parser/`: Core parser (.xd → JSON), minimal dependencies
-- `packages/xd-crossword-migrator/`: `migrateXDToV4`, rewrites pre-v4 xd as v4. No runtime dependencies: `src/legacyParser/` is its own reader for the old syntax (with frozen copies of the xdown, design, rebus and implicit-section code), the parser is only a dev dependency for its tests
+- `packages/xd-crossword-migrator/`: `migrateXDToV4`, rewrites pre-v4 xd as v4, and `JSONToV3XD`, writes a v4 `CrosswordJSON` as the pre-v4 xd that parser 14.x reads. No runtime dependencies: `src/legacyParser/` is its own reader for the old syntax (with frozen copies of the xdown, design, rebus and implicit-section code), the parser is only a dev dependency for its tests (and an optional peer, for the `CrosswordJSON` type). The two are separate modules so each tree-shakes out of a bundle which only uses the other. `JSONToV3XD.test.ts` checks every fixture against the real 14.2.0 parser (the `xd-crossword-tools-parser-v14` dev dependency), add a `fixtures/v4/` file for new v4 features
 - `packages/xd-crossword-tools/`: Full toolset with format conversions, depends on parser and migrator
 - `website/`: React-based interactive playground with Monaco editor
 

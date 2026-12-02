@@ -1,7 +1,7 @@
 {
   "name": "xd-crossword-migrator",
   "version": "15.0.0-beta.6",
-  "description": "Rewrites older xd crossword files (v3, and Puzzmo's pre-v4 xd) in xd v4 syntax",
+  "description": "Rewrites older xd crossword files (v3, and Puzzmo's pre-v4 xd) in xd v4 syntax, and writes v4 puzzles back out as pre-v4 xd",
   "main": "dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
@@ -22,8 +22,17 @@
   "publishConfig": {
     "access": "public"
   },
+  "peerDependencies": {
+    "xd-crossword-tools-parser": "workspace:^"
+  },
+  "peerDependenciesMeta": {
+    "xd-crossword-tools-parser": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "tsup": "^8.1.0",
-    "xd-crossword-tools-parser": "workspace:*"
+    "xd-crossword-tools-parser": "workspace:*",
+    "xd-crossword-tools-parser-v14": "npm:xd-crossword-tools-parser@14.2.0"
   }
 }

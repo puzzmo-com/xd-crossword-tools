@@ -133,7 +133,8 @@ export function parseRebusRule(text: string): RuleParse {
   if (twice) return { error: `The rebus rule '${text}' declares the key '${twice}' twice` }
 
   const single = keys.length === 1
-  const fail = (error: string): RuleParse => (single ? { error, key: keys[0], literal: value || undefined } : { error })
+  // An empty pre-v4 value ('1=') is an empty cell, 14.x read it as a rebus with an empty word
+  const fail = (error: string): RuleParse => (single ? { error, key: keys[0], literal: value } : { error })
 
   const options: string[][] = []
   for (const optionText of splitUnescaped(value, "|")) {

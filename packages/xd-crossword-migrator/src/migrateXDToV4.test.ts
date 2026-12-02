@@ -119,6 +119,15 @@ D4. Former intimates ~ EXES
     expect(json.rebuses).toEqual({ 1: "OIL", 2: "WATER", 3: "|" })
   })
 
+  it("turns an empty rebus value into '()', which is how 14.x read it", () => {
+    const xd = (rebus: string) => `## Metadata\n\nrebus: ${rebus}\n\n## Grid\n\nEGO2\n\n## Clues\n\nA1. Selves, or a self ~ EGOS\n`
+    const migrated = migrateXDToV4(xd("2=S 2="))
+    expect(migrated).toEqual(xd("2=S|()"))
+    expect(xdToJSON(migrated).report.warnings).toEqual([])
+    expect(xdToJSON(migrated).tiles[0][3]).toMatchObject({ type: "schrodinger", validOptions: ["S", ""] })
+    expect(xdToJSON(migrateXDToV4(xd("2="))).tiles[0][3]).toEqual({ type: "rebus", symbol: "2", word: "" })
+  })
+
   it("leaves a rebus field it can't read as written, rather than lose a rule", () => {
     const xd = `## Metadata\n\nrebus: 1=O 1=A 23=XY|Z\n\n## Grid\n\nC1NE\n\n## Clues\n\nA1. Sugar ____ ~ CONE ~ CANE\n`
     expect(migrateXDToV4(xd)).toEqual(xd)

@@ -5586,6 +5586,26 @@ xd-crossword-tools migrate puzzles/*.xd --check
 xd-crossword-tools migrate puzzles/*.xd --titlecase
 ```
 
+### Writing pre-v4 xd
+
+`JSONToV3XD(json)` goes the other way: it takes a `CrosswordJSON` from parsing v4 and writes it as pre-v4 Puzzmo xd, the xd which `xd-crossword-tools-parser` 14.x reads, for apps which haven't moved to v4 yet. It also lives in `xd-crossword-migrator` (and is re-exported by `xd-crossword-tools`), and it's separate from `migrateXDToV4`, so a bundle which only uses one of them doesn't include the other.
+
+```ts
+import { JSONToV3XD } from "xd-crossword-migrator"
+import { xdToJSON } from "xd-crossword-tools-parser"
+
+const { xd, lost } = JSONToV3XD(xdToJSON(v4XD))
+lost // what 14.x won't read the same, e.g. [{ kind: "unfilled-cell", message: "...", positions: [{ col: 3, index: 0 }] }]
+```
+
+- Schrödinger squares repeat their rebus key (`1=O 1=A`), and the answers after a clue's first become `^alt:`, `^alt1:` lines, unless 14.x would read them as more values for the squares (it lines answers up with squares one character at a time)
+- Split characters go back inside the answer (`~ OK|GO`), and `splitcharacter: |` is added when it isn't set
+- xdown uses the pre-v4 markup: `{@text|url@}`, `{![url|alt|width|height]!}`, `{#text|light|dark#}`
+- The design is wrapped in `<style>` with a rule per character, and a barred grid has `form: barred` with its bars as `bar-left` and `bar-top` styles
+- Rebus keys and style characters which 14.x can't read as one cell, like emoji (it splits rows by UTF-16 code unit), get a new character
+
+When 14.x would read something differently it's listed in `lost`, and the xd is still written as well as it can be: unfilled `?` cells (read as the letter `?`), `_` spacers (written as black squares), linked rebus rules (each square keeps its options, in order), a slot's second clue (pre-v4 reads it as the first one's hint), splits 14.x would place elsewhere, xdown line breaks, design properties 14.x's style parser can't read (like `background-image: url(...)`), and barred grids with rebuses (14.x won't read those). Running `migrateXDToV4` on the result gives v4 which reads as the same puzzle, apart from what's in `lost`. The tests check both against 14.2.0 for every fixture.
+
 ### `xd` Extensions
 
 This lib creates `xd` compatible files, but also extends the format in a way that allows for thinking of `xd` as a human-editor format.
@@ -5911,6 +5931,7 @@ The `xd-crossword-tools-parser` package exports several utility functions for wo
 | `serializeXDown`                            | Writes xdown components back out as an xd v4 string                  | `components: XDownComponent[]`                                                            | `string`                                               |
 | `xdownToPlainText`                          | Flattens xdown components to a string without markup                 | `components: XDownComponent[]`                                                            | `string`                                               |
 | `migrateXDToV4`                             | Rewrites an older xd file in xd v4 syntax                            | `xd: string`                                                                              | `string`                                               |
+| `JSONToV3XD`                                | Writes a v4 puzzle as pre-v4 xd, with what that couldn't keep        | `json: CrosswordJSON`                                                                     | `{ xd: string, lost: V3Loss[] }`                       |
 | `parseDesignRules`                          | Parses the style rules from a `## Design` section                    | `text: string`                                                                            | `{ styles, errors }`                                   |
 | `isBarredGrid`                              | Whether a crossword uses bars rather than blocks                     | `json: CrosswordJSON`                                                                     | `boolean`                                              |
 | `EditorError`                               | Custom error class for XD parsing errors with line numbers           | `message: string`, `line: number`                                                         | `EditorError`                                          |
