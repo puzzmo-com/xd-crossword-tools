@@ -1,0 +1,59 @@
+## Metadata
+
+title: Only in v4
+author: Orta
+date: Not set
+editor: Not set
+description: Uses {/everything/} which {*pre-v4*} xd can't say
+copyright: © 2026 All rights reserved
+rebus: 1=S 1=E 3=PIZZA 2=EIGHT 2=8
+
+## Grid
+
+1AT
+A3E
+2.N
+
+## Clues
+
+A1. Took a chair ~ SAT
+A1 ^alt: EAT
+
+A4. Pie slice | wedge in the middle ~ APIZZAE
+
+D1. Long one ~ SAEIGHT
+D2.  ~ APIZZA
+D3. Countdown start ~ TEN
+D3 ^refs: A1 D1
+D3 ^hint: Ten after nine
+
+## Metapuzzle
+
+> What's on the menu?
+
+PIZZA
+
+## Design
+
+<style>
+A { background: shaded }
+O { background: circle }
+</style>
+
+O..
+.A.
+.#.
+
+## Start
+
+.A.
+.3.
+.#.
+
+## Notes
+
+But it's a note
+
+## Credits
+
+Thanks to everyone

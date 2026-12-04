@@ -2,7 +2,7 @@
 
 [xd](https://github.com/century-arcade/xdformat/blob/master/doc/xd-format-v4.md) is a text-based crossword format which is easy for humans to read and reason about.
 
-This repo provides tools for taking different crossword file formats and converting them to xd. Then has a comprehensive xd to JSON function. Targets the [xd v4 spec](https://github.com/century-arcade/xdformat/blob/master/doc/xd-format-v4.md), and comes with a few editor-experience extensions for a REPL-like environment. Older xd files still parse (with deprecation warnings), and `migrateXDToV4` will [upgrade them](#migrating-to-xd-v4). Uses a [vendored](./packages/xd-crossword-tools/src/vendor/) copy of 'puzjs' which was ported to TypeScript.
+This repo provides tools for taking different crossword file formats and converting them to xd. Then has a comprehensive xd to JSON function. Targets the [xd v4 spec](https://github.com/century-arcade/xdformat/blob/master/doc/xd-format-v4.md), and comes with a few editor-experience extensions for a REPL-like environment. The parser only reads v4: older syntax is read by the v4 rules with a deprecation warning, and `migrateXDToV4` from xd-crossword-migrator will [upgrade those files](#migrating-to-xd-v4). Uses a [vendored](./packages/xd-crossword-tools/src/vendor/) copy of 'puzjs' which was ported to TypeScript.
 
 Runs and tested in production in node, browsers, React Native and edge runtimes.
 
@@ -5418,7 +5418,7 @@ const { xd, format } = await fileToXD(file.name, file)
 console.log(`Imported a ${format} file`, xd)
 ```
 
-It handles `.xd` (passed through), `.jpz`, `.puz`, `.ipuz`, Amuse `.json`, UClick / Crossword Compiler `.xml`, Across Lite `.puz.txt`, and PuzzleMe `.html`. It throws if the format can't be detected or the underlying converter fails (for example a `.json` that isn't an Amuse export). The individual converters below are still exported if you already know the format.
+It handles `.xd` (migrated to v4 with `migrateXDToV4`, so a pre-v4 file reads correctly), `.jpz`, `.puz`, `.ipuz`, Amuse `.json`, UClick / Crossword Compiler `.xml`, Across Lite `.puz.txt`, and PuzzleMe `.html`. It throws if the format can't be detected or the underlying converter fails (for example a `.json` that isn't an Amuse export). The individual converters below are still exported if you already know the format.
 
 > **Note on PuzzleMe HTML:** `fileToXD` expects the raw HTML of a PuzzleMe / AmuseLabs puzzle page (it reads the embedded `rawc` field). PuzzleMe puzzles are usually behind a URL rather than a file on disk, so in practice you fetch the page first and hand the HTML to `fileToXD` — or use `decodePuzzleMeHTML` directly. The playground imports these via URL for that reason, and its file-drop UI intentionally doesn't list `.html`.
 
@@ -5550,22 +5550,30 @@ const diff = diffXD(xd1, xd2)
 
 ### Migrating to xd v4
 
-`migrateXDToV4(xd)` (exported from both packages) rewrites an xd file written for an earlier version of the spec, or with pre-v4 Puzzmo extensions, into v4 syntax. It works on the text so section order and unknown sections are kept, and running it on a v4 file returns it unchanged.
+`migrateXDToV4(xd)` rewrites an xd file written for an earlier version of the spec, or with pre-v4 Puzzmo extensions, into v4 syntax. It lives in the `xd-crossword-migrator` package, which has its own reader for the older syntax and doesn't depend on the parser, and `xd-crossword-tools` re-exports it. It works on the text so section order is kept, and sections it doesn't know are copied as they are.
 
-- Implicit (header-less) sections get `## Headings`
+It can be run on any xd file, and `fileToXD` runs it on every `.xd` file it's given. Where text means different things in the two versions it takes the pre-v4 meaning: lines starting with `<!--` are removed, and a slot's second clue becomes a `^hint:` when the answers match. Otherwise a v4 file reads as the same puzzle, though its metadata keys are lowercased and its Design grid marks black squares with `#`. The parser can't tell which version a file was written for, as a pre-v4 hint written as a repeated clue line is also valid v4, so it gets no deprecation warning: load files with `fileToXD` or `migrateXDToV4` rather than handing them straight to `xdToJSON`.
+
+It isn't a complete v3 reader: it handles the pre-v4 syntax in Puzzmo's puzzles and every pre-v4 file in this repo's tests, which live in [its fixtures](./packages/xd-crossword-migrator/src/fixtures/pre-v4/) along with what they migrate to.
+
+- Implicit (header-less) sections get `## Headings`, and `## Meta` becomes `## Metadata`
 - `<!-- -->` comment lines are removed, xd doesn't support comments
 - Pre-v4 xdown links `{@text|url@}`, images `{!url|alt!}` / `{!![url]!}` (with or without the square brackets) and colours `{#text|light|dark#}` move to the attribute syntax, and text which v4 would read as markup is escaped
 - Clue bodies containing ` ~ ` (pre-v4 bodies ran to the _last_ ` ~ `) get it escaped as `{\~\}`
 - Split characters move out of answers into an end-of-line annotation: `~ OK|GO ~ OK|AY` becomes `~ OKGO ~ OKAY // OK|GO OK|AY`
-- A duplicated clue line, which was used as a hint, becomes `^Hint:` metadata
+- A duplicated clue line which repeats the answer, which pre-v4 Puzzmo used as a hint, becomes `^hint:` metadata. One with answers of its own stays a clue, as v4 lets a slot have a clue per fill
+- Barred grids: the design's `bar-left` and `bar-top` move to a `## Bars` section, and `form: barred` goes
 - The v3 `Special: circle|shaded` field with lowercase grid cells becomes a `## Design` section
 - `## Design` sections lose their `<style>` wrapper, and use `.` for unstyled cells and `#` for the black squares
-- A `?` rebus key moves to an unused character, as v4 reserves `?` for unfilled cells
+- In the `Rebus` field, repeated keys (`1=O 1=A`) become options (`1=O|A`), rules joined with `,` are split up, values v4 can't read are escaped, and a `?` key moves to an unused character, as v4 reserves `?` for unfilled cells
+- Pre-v4 Puzzmo `*` squares get a rebus key whose options come from the answers through them, and `^alt:` answers move onto the clue line: `C*NE` with `A6 ^alt: CANE` becomes `C1NE` with `Rebus: 1=O|A` and `A6. Sugar ____ ~ CONE ~ CANE`
+- Answers which spelled a rebus with its key (`~ C1NE`) spell it out
+- Metadata field names and clue metadata keys are written in lowercase (`title:`, `A1 ^hint:`), like the rest of these tools write them. Pass `{ keyCase: "titlecase" }` (or `--titlecase` to the CLI) for `Title:` and `A1 ^Hint:`, which the spec suggests
 
-Rebuses and Schrödinger squares are not fully specified in v4 yet, so `Rebus:`, `*` squares and `^alt:` answers are left as they are.
+v3 `/` rebus values (`1=C/P`) are left as they are, as the v3 corpus used `/` for several different things.
 
 ```ts
-import { migrateXDToV4, xdToJSON } from "xd-crossword-tools"
+import { migrateXDToV4, xdToJSON } from "xd-crossword-tools" // or migrateXDToV4 from "xd-crossword-migrator"
 
 xdToJSON(oldXD).report.warnings // includes `type: "deprecation"` warnings for pre-v4 syntax
 const v4 = migrateXDToV4(oldXD)
@@ -5577,7 +5585,28 @@ Or from the command line, which updates the files in place (or writes them to `-
 ```sh
 xd-crossword-tools migrate puzzles/*.xd
 xd-crossword-tools migrate puzzles/*.xd --check
+xd-crossword-tools migrate puzzles/*.xd --titlecase
 ```
+
+### Writing pre-v4 xd
+
+`JSONToV3XD(json)` goes the other way: it takes a `CrosswordJSON` from parsing v4 and writes it as pre-v4 Puzzmo xd, the xd which `xd-crossword-tools-parser` 14.x reads, for apps which haven't moved to v4 yet. It also lives in `xd-crossword-migrator` (and is re-exported by `xd-crossword-tools`), and it's separate from `migrateXDToV4`, so a bundle which only uses one of them doesn't include the other.
+
+```ts
+import { JSONToV3XD } from "xd-crossword-migrator"
+import { xdToJSON } from "xd-crossword-tools-parser"
+
+const { xd, lost } = JSONToV3XD(xdToJSON(v4XD))
+lost // what 14.x won't read the same, e.g. [{ kind: "unfilled-cell", message: "...", positions: [{ col: 3, index: 0 }] }]
+```
+
+- Schrödinger squares repeat their rebus key (`1=O 1=A`), and the answers after a clue's first become `^alt:`, `^alt1:` lines, unless 14.x would read them as more values for the squares (it lines answers up with squares one character at a time)
+- Split characters go back inside the answer (`~ OK|GO`), and `splitcharacter: |` is added when it isn't set
+- xdown uses the pre-v4 markup: `{@text|url@}`, `{![url|alt|width|height]!}`, `{#text|light|dark#}`
+- The design is wrapped in `<style>` with a rule per character, and a barred grid has `form: barred` with its bars as `bar-left` and `bar-top` styles
+- Rebus keys and style characters which 14.x can't read as one cell, like emoji (it splits rows by UTF-16 code unit), get a new character
+
+When 14.x would read something differently it's listed in `lost`, and the xd is still written as well as it can be: unfilled `?` cells (read as the letter `?`), `_` spacers (written as black squares), linked rebus rules (each square keeps its options, in order), a slot's second clue (pre-v4 reads it as the first one's hint), splits 14.x would place elsewhere, xdown line breaks, markup 14.x would read differently (like a `|` in a link's text, which is written as plain text), design properties 14.x's style parser can't read (like `background-image: url(...)`), lines starting with `<!--` (left out, as 14.x skips them as comments), and barred grids with rebuses (14.x won't read those). Running `migrateXDToV4` on the result gives v4 which reads as the same puzzle, apart from what's in `lost`, and writing that as pre-v4 again gives the same file, so a tool which keeps saving pre-v4 doesn't change it each time. The tests check all three against 14.2.0 for every fixture.
 
 ### `xd` Extensions
 
@@ -5612,12 +5641,12 @@ Keys are case-insensitive, they are always lowercase inside the JSON representat
 
 #### Schrödinger Squares
 
-A Schrödinger square is a cell which has more than one correct answer. You declare one by giving a rebus key more than one value in the metadata, then using that symbol in the grid:
+A Schrödinger square is a cell which has more than one correct answer. You declare one by giving a rebus key `|` separated options, the first being the solution, then using that key in the grid:
 
 ```
 ## Metadata
 
-rebus: 1=O 1=A
+rebus: 1=O|A
 
 ## Grid
 
@@ -5630,46 +5659,20 @@ ODDS
 
 A1. Mosaic piece ~ TILE
 A5. Pinnacle ~ APEX
-A6. Sugar ____ ~ CONE
+A6. Sugar ____ ~ CONE ~ CANE
 A7. Chances, in gambling ~ ODDS
 
 D1. Tuesday treat ~ TACO
-D2. Apple tech ~ IPOD
+D2. Apple tech ~ IPOD ~ IPAD
 D3. Complement to borrow ~ LEND
 D4. Former intimates ~ EXES
 ```
 
-Here the `1` cell accepts either `O` or `A`, and clue answers are written using one of the valid options (e.g. `CONE`/`IPOD`). Values can also be multiple letters, making a Schrödinger rebus cell (`rebus: 1=OR 1=AR`), and multi-valued keys can be mixed with regular single-valued rebus keys in the same declaration.
+Here the `1` cell accepts either `O` or `A`, and each clue line lists its slot's fills. Options can be more than one letter (`rebus: 1=OR|AR`), `()` is a cell which is correct when left empty (`rebus: 1=()|H`), and a rule with several keys links cells which change together: `rebus: 12345=CIGAR|PENIS` accepts CIGAR or PENIS, but never CEGIR.
 
-In the JSON, these tiles carry `validOptions`: every value in declaration order, where the array position acts as a variant index. Squares that resolve to the same index belong to the same solution of the puzzle, which lets a checker verify answers with several Schrödinger squares (e.g. an entry reading either `CLINTON` or `BOBDOLE`, never a mix) by comparing one index per square — see the 14.0.0 notes in [CHANGELOG.md](./CHANGELOG.md) for a worked example.
+In the JSON, these tiles carry `validOptions`: every option in order, the first being the solution. A tile from a rule with several keys is `linked`, and linked tiles are solved when they all hold their value from the same position in `validOptions`. `isGridSolved(tiles, entries)` checks a grid this way.
 
-##### Deprecated: `*` grid squares with `^alt` clue metadata
-
-The original syntax — a `"*"` in the grid with the alternatives declared via `alt`, `alt2`, `alt3` (etc) clue metadata — is still parsed, but is deprecated in favour of the rebus-based syntax above:
-
-```
-## Grid
-
-TILE
-APEX
-C*NE
-ODDS
-
-## Clues
-
-A6. Sugar ____ ~ CONE
-A6 ^alt: CANE
-
-D2. Apple tech ~ IPOD
-D2 ^alt: IPAD
-```
-
-For rebuses inside a `*`-style schrödinger use the symbol inside the clue/alt:
-
-```
-A6. Sugar ____ ~ 1NE
-A6 ^alt: 2NE
-```
+Pre-v4 Puzzmo files marked a Schrödinger square with a `*` in the grid, and gave the other answers as `^alt` clue metadata. The parser reads a `*` as a letter and `^alt` as plain metadata, each with a deprecation warning, and `migrateXDToV4` converts them.
 
 #### xdown: markup in clues and metadata
 
@@ -5716,7 +5719,7 @@ Metadata values are parsed the same way into `metaDisplay`, e.g. `json.metaDispl
 - Line break: `{\\}`
 - Inline colours (a Puzzmo extension, still being discussed for the spec): `{#`<kbd>text</kbd>` | light: `<kbd>colour</kbd>`; dark: `<kbd>colour</kbd>`#}`
 
-Every ASCII punctuation character is reserved as a type character, a `{` followed by anything else is just text. The pre-v4 positional forms (`{@text|url@}`, `{!url|alt|width|height!}`, `{!!url!}`, `{#text|light|dark#}`) are still read, with a deprecation warning. An image's parts can also be wrapped in square brackets (`{![url|alt]!}`), as older versions of these docs had them both ways, and any `{!...!}` span which uses none of v4's image attributes is read as a pre-v4 one.
+Every ASCII punctuation character is reserved as a type character, a `{` followed by anything else is just text. The pre-v4 positional forms (`{@text|url@}`, `{!url|alt|width|height!}`, `{!!url!}`, `{![url|alt]!}`, `{#text|light|dark#}`) are read by the v4 rules, so they come out without an href, src or colours, and add a deprecation warning. `migrateXDToV4` converts them.
 
 `parseXDown`, `serializeXDown` and `xdownToPlainText` are exported if you want to work with xdown yourself.
 
@@ -5759,7 +5762,7 @@ D26. Band ~ OKGO ~ OKAY // OK|GO OK|AY
 
 The parser gives `STANLEE` as the answer, with the split indexes on each entry in `answers` (and the first answer's on `clue.splits`). Without a `SplitCharacter` declared, `|` is used. An annotation word which doesn't spell one of the answers is an error, as is a ` ~ ` after the `//`.
 
-Putting the split character inside the answer itself (`~ STAN|LEE`) is deprecated: it still works with a warning, and `migrateXDToV4` converts it.
+Pre-v4 files put the split character inside the answer itself (`~ STAN|LEE`). v4 reads that as an answer with a `|` in it, with a deprecation warning, and `migrateXDToV4` converts it.
 
 A word can also end inside a square which holds more than one letter. With `Rebus: 1=CEO` and a grid cell of `1`, `A1. Well done! ~ NICEONE // NICE|ONE` breaks the answer inside the rebus, so nothing in the grid sits on the split. Those splits are in `rebusInternalSplits` — a map of the square's tile index in the answer to the positions inside that square — while `splits` holds the ones which fall on a tile boundary. A Schrödinger square works the same way, with each of its fills carrying its own positions:
 
@@ -5822,10 +5825,10 @@ CSS Properties supported in style:
 - `background-size: N M` - the image spans N cells across and M down, marked on its top-left cell
 - `background-light: #[hex]` - sets the tile's background when in light mode (Puzzmo extension)
 - `background-dark: #[hex]` - sets the tile's background when in dark mode (Puzzmo extension)
-- `bar-top: true` - a bar on the top edge of this tile
-- `bar-left: true` - a bar on the left edge of this tile
+- `border-top: true` - a line drawn on the top edge of this tile
+- `border-left: true` - a line drawn on the left edge of this tile
 
-A grid with bars is treated as a barred crossword, `form: barred` metadata is no longer needed (it's still honoured). Barred grids don't support rebuses or Schrödinger squares. Rules can span lines, list many selectors (`A, B { ... }`), be re-opened, and use quoted values. For example:
+Borders are only drawn, the bars which end entries in a barred grid go in a [Bars section](#bars). Rules can span lines, list many selectors (`A, B { ... }`), be re-opened, and use quoted values. For example:
 
 <!-- prettier-ignore -->
 ```css
@@ -5833,14 +5836,36 @@ O { background: circle }
 R { background-light: #FF69B4; background-dark: #C71585 }
 G { background-light: #00FF00; background-dark: #008000 }
 B { background-light: #00FFFF; background-dark: #00008B }
-T, U { bar-top: true }
-U { bar-left: true }
+T, U { border-top: true }
+U { border-left: true }
 P { background-image: url('data:image/png;base64,iVBORw0KGgo='); background-size: 2 2 }
 ```
 
-`JSONToXD` writes these rules in a canonical, compact form: properties shared by the same characters are grouped into one rule (`A, B, C { background: circle }`, `A, C { bar-top: true }`), keeping the characters as they are. A hand-written design section can come back laid out differently, but it means the same thing.
+`JSONToXD` writes these rules in a canonical, compact form: properties shared by the same characters are grouped into one rule (`A, B, C { background: circle }`, `A, C { border-top: true }`), keeping the characters as they are. A hand-written design section can come back laid out differently, but it means the same thing.
 
-Pre-v4 design sections wrapped the rules in a `<style>` tag, which is still read with a deprecation warning.
+Pre-v4 design sections wrapped the rules in a `<style>` tag, which v4 doesn't read: the parser warns about it, and `migrateXDToV4` removes it.
+
+#### Bars
+
+A barred grid ends some of its entries with bars rather than blocks. They go in a `## Bars` section, a grid of the same size as the puzzle with `.` for no bar, `|` for a bar on the cell's left edge, `-` for one on its top edge and `+` for both (`#` can echo a block):
+
+```
+## Grid
+
+AHIS
+MENO
+ATUP
+DOHI
+
+## Bars
+
+..|.
+..|.
+--+-
+..|.
+```
+
+Cells are numbered with the bars in place, so a barred grid can hold rebuses like any other. The parser puts the bars on each tile as `design: ["bar-left", "bar-top"]`, and `JSONToXD` writes them back as a Bars section. Pre-v4 Puzzmo files put bars in the design (`bar-top`, `bar-left`) with `form: barred` metadata, which the parser warns about and `migrateXDToV4` converts.
 
 - `## Start`
 
@@ -5908,6 +5933,7 @@ The `xd-crossword-tools-parser` package exports several utility functions for wo
 | `serializeXDown`                            | Writes xdown components back out as an xd v4 string                  | `components: XDownComponent[]`                                                            | `string`                                               |
 | `xdownToPlainText`                          | Flattens xdown components to a string without markup                 | `components: XDownComponent[]`                                                            | `string`                                               |
 | `migrateXDToV4`                             | Rewrites an older xd file in xd v4 syntax                            | `xd: string`                                                                              | `string`                                               |
+| `JSONToV3XD`                                | Writes a v4 puzzle as pre-v4 xd, with what that couldn't keep        | `json: CrosswordJSON`                                                                     | `{ xd: string, lost: V3Loss[] }`                       |
 | `parseDesignRules`                          | Parses the style rules from a `## Design` section                    | `text: string`                                                                            | `{ styles, errors }`                                   |
 | `isBarredGrid`                              | Whether a crossword uses bars rather than blocks                     | `json: CrosswordJSON`                                                                     | `boolean`                                              |
 | `EditorError`                               | Custom error class for XD parsing errors with line numbers           | `message: string`, `line: number`                                                         | `EditorError`                                          |

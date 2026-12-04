@@ -1,0 +1,41 @@
+## Metadata
+
+title: Barred
+author: Orta
+date: Not set
+editor: Not set
+splitcharacter: |
+
+## Grid
+
+ATON
+ROWE
+TEET
+
+## Bars
+
+..|.
+..|.
+..|.
+
+## Clues
+
+A1. Located ~ AT
+A3. Working ~ ON
+A5. Back, in Bordeaux ~ RO
+A6. Us ~ WE
+A7. Musical note ~ TE
+A8. Extraterrestrial ~ ET
+
+D1. Paintings, say ~ ART
+D2. Foot part ~ TOE // T|OE
+D3. Be in debt ~ OWE
+D4. Mesh ~ NET
+
+## Design
+
+O { background: circle }
+
+..O.
+.O..
+....

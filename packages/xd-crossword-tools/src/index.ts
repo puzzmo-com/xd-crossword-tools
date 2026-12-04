@@ -1,4 +1,5 @@
 export * from "xd-crossword-tools-parser"
+export { migrateXDToV4, JSONToV3XD, type V3XDResult, type V3Loss, type V3LossKind } from "xd-crossword-migrator"
 
 export { JSONToXD, resolveFullClueAnswer } from "./JSONtoXD"
 export { puzToXD } from "./puzToXD"

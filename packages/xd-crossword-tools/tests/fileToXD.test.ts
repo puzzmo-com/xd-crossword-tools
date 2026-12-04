@@ -1,6 +1,7 @@
 import { readFileSync } from "fs"
 import { join } from "path"
 import { describe, it, expect } from "vitest"
+import { migrateXDToV4 } from "xd-crossword-migrator"
 
 import { fileToXD } from "../src/fileToXD"
 import { jpzToXD } from "../src/jpzToXD"
@@ -25,14 +26,22 @@ const uclickText = readText("uclick", "simple-uclick.xml")
 const puzzleMeHTML = readText("puzzleme", "team_bakery.html")
 const amuseJSONText = JSON.stringify(schrodingerAmuseExample)
 const ipuzText = readText("ipuz", "word-square.ipuz")
+const v4XD = readText("puz", "alpha-bits.xd")
 
 describe("fileToXD", () => {
   describe("routing by file extension", () => {
-    it("passes a .xd file straight through", async () => {
-      const xd = "## Metadata\n\ntitle: Already XD\n"
-      const res = await fileToXD("already.xd", xd)
+    it("passes a v4 .xd file straight through", async () => {
+      const res = await fileToXD("already.xd", v4XD)
       expect(res.format).toBe("xd")
-      expect(res.xd).toBe(xd)
+      expect(res.xd).toBe(v4XD)
+    })
+
+    it("migrates a pre-v4 .xd file to v4", async () => {
+      const preV4 = v4XD.replace("A5. Food for second chance chewing ~ CUD", "A5. Food for {@second chance|https://example.com@} chewing ~ CUD")
+      const res = await fileToXD("old.xd", preV4)
+      expect(res.format).toBe("xd")
+      expect(res.xd).toBe(migrateXDToV4(preV4))
+      expect(res.xd).toContain("A5. Food for {@second chance | href: https://example.com@} chewing ~ CUD")
     })
 
     it("converts a .jpz file", async () => {

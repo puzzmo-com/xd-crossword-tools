@@ -1,0 +1,46 @@
+## Metadata
+
+title: {/Round/} Trip
+author: Orta
+date: 2026-10-10
+editor: Not set
+rebus: 1=O 1=A
+splitcharacter: |
+
+## Grid
+
+.TI?E
+.APEX
+.C1NE
+.ODDS
+
+## Clues
+
+A1. Mosaic piece, see {@the notes|https://example.com/tile@} ~ TI?E
+A1 ^hint: A {*flat*} thing
+
+A5. Pinnacle {!![data:image/png;base64,iVBORw0KGgo=|a peak|20]!} ~ APEX
+A6. Sugar ____ ~ CONE
+A6 ^alt: CANE
+
+A7. What ~ means in gambling ~ ODDS
+
+D1. Tuesday treat ~ TACO
+D2. Apple tech ~ I|POD
+D2 ^alt: IPAD
+
+D3. Complement to borrow ~ ?END
+D4. Former intimates ~ EXES
+
+## Design
+
+<style>
+O { background: circle }
+P { background-size: 2 2 }
+B { border-left: true; background: shaded }
+</style>
+
+#O...
+#.P..
+#....
+#...O
