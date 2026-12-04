@@ -187,6 +187,9 @@ describe("JSONToV3XD", () => {
     expect(migrated.report.warnings.filter((w) => w.type === "deprecation").map((w) => w.message)).toEqual([])
     if (!inconsistentBars.includes(name)) expect(migrated.report.errors.map((e) => e.message)).toEqual([])
     expect(withoutLost(puzzle(migrated, "v4"), lost, original)).toEqual(withoutLost(puzzle(original, "v4"), lost, original))
+
+    // Going back to pre-v4 again writes the same file, so a tool which keeps saving as pre-v4 doesn't change it each time
+    expect(JSONToV3XD(migrated).xd).toEqual(xd)
   })
 
   it("says 14.x won't read a barred grid with a rebus", () => {

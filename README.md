@@ -5418,7 +5418,7 @@ const { xd, format } = await fileToXD(file.name, file)
 console.log(`Imported a ${format} file`, xd)
 ```
 
-It handles `.xd` (passed through), `.jpz`, `.puz`, `.ipuz`, Amuse `.json`, UClick / Crossword Compiler `.xml`, Across Lite `.puz.txt`, and PuzzleMe `.html`. It throws if the format can't be detected or the underlying converter fails (for example a `.json` that isn't an Amuse export). The individual converters below are still exported if you already know the format.
+It handles `.xd` (migrated to v4 with `migrateXDToV4`, so a pre-v4 file reads correctly), `.jpz`, `.puz`, `.ipuz`, Amuse `.json`, UClick / Crossword Compiler `.xml`, Across Lite `.puz.txt`, and PuzzleMe `.html`. It throws if the format can't be detected or the underlying converter fails (for example a `.json` that isn't an Amuse export). The individual converters below are still exported if you already know the format.
 
 > **Note on PuzzleMe HTML:** `fileToXD` expects the raw HTML of a PuzzleMe / AmuseLabs puzzle page (it reads the embedded `rawc` field). PuzzleMe puzzles are usually behind a URL rather than a file on disk, so in practice you fetch the page first and hand the HTML to `fileToXD` — or use `decodePuzzleMeHTML` directly. The playground imports these via URL for that reason, and its file-drop UI intentionally doesn't list `.html`.
 
@@ -5550,7 +5550,9 @@ const diff = diffXD(xd1, xd2)
 
 ### Migrating to xd v4
 
-`migrateXDToV4(xd)` rewrites an xd file written for an earlier version of the spec, or with pre-v4 Puzzmo extensions, into v4 syntax. It lives in the `xd-crossword-migrator` package, which has its own reader for the older syntax and doesn't depend on the parser, and `xd-crossword-tools` re-exports it. It works on the text so section order is kept, sections it doesn't know are copied as they are, and running it on a v4 file returns it unchanged.
+`migrateXDToV4(xd)` rewrites an xd file written for an earlier version of the spec, or with pre-v4 Puzzmo extensions, into v4 syntax. It lives in the `xd-crossword-migrator` package, which has its own reader for the older syntax and doesn't depend on the parser, and `xd-crossword-tools` re-exports it. It works on the text so section order is kept, and sections it doesn't know are copied as they are.
+
+It can be run on any xd file, and `fileToXD` runs it on every `.xd` file it's given. Where text means different things in the two versions it takes the pre-v4 meaning: lines starting with `<!--` are removed, and a slot's second clue becomes a `^hint:` when the answers match. Otherwise a v4 file reads as the same puzzle, though its metadata keys are lowercased and its Design grid marks black squares with `#`. The parser can't tell which version a file was written for, as a pre-v4 hint written as a repeated clue line is also valid v4, so it gets no deprecation warning: load files with `fileToXD` or `migrateXDToV4` rather than handing them straight to `xdToJSON`.
 
 It isn't a complete v3 reader: it handles the pre-v4 syntax in Puzzmo's puzzles and every pre-v4 file in this repo's tests, which live in [its fixtures](./packages/xd-crossword-migrator/src/fixtures/pre-v4/) along with what they migrate to.
 
@@ -5604,7 +5606,7 @@ lost // what 14.x won't read the same, e.g. [{ kind: "unfilled-cell", message: "
 - The design is wrapped in `<style>` with a rule per character, and a barred grid has `form: barred` with its bars as `bar-left` and `bar-top` styles
 - Rebus keys and style characters which 14.x can't read as one cell, like emoji (it splits rows by UTF-16 code unit), get a new character
 
-When 14.x would read something differently it's listed in `lost`, and the xd is still written as well as it can be: unfilled `?` cells (read as the letter `?`), `_` spacers (written as black squares), linked rebus rules (each square keeps its options, in order), a slot's second clue (pre-v4 reads it as the first one's hint), splits 14.x would place elsewhere, xdown line breaks, design properties 14.x's style parser can't read (like `background-image: url(...)`), and barred grids with rebuses (14.x won't read those). Running `migrateXDToV4` on the result gives v4 which reads as the same puzzle, apart from what's in `lost`. The tests check both against 14.2.0 for every fixture.
+When 14.x would read something differently it's listed in `lost`, and the xd is still written as well as it can be: unfilled `?` cells (read as the letter `?`), `_` spacers (written as black squares), linked rebus rules (each square keeps its options, in order), a slot's second clue (pre-v4 reads it as the first one's hint), splits 14.x would place elsewhere, xdown line breaks, markup 14.x would read differently (like a `|` in a link's text, which is written as plain text), design properties 14.x's style parser can't read (like `background-image: url(...)`), lines starting with `<!--` (left out, as 14.x skips them as comments), and barred grids with rebuses (14.x won't read those). Running `migrateXDToV4` on the result gives v4 which reads as the same puzzle, apart from what's in `lost`, and writing that as pre-v4 again gives the same file, so a tool which keeps saving pre-v4 doesn't change it each time. The tests check all three against 14.2.0 for every fixture.
 
 ### `xd` Extensions
 

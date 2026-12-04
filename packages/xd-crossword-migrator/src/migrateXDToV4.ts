@@ -57,8 +57,10 @@ function formatKey(key: string, keyCase: "lowercase" | "titlecase") {
  * Converts an xd file written for earlier versions of the spec (or with pre-v4 Puzzmo extensions)
  * into xd v4 syntax: https://github.com/century-arcade/xdformat/blob/master/doc/xd-format-v4.md
  *
- * This works on the text, so section order, unknown sections and formatting are kept,
- * and a file which is already v4 comes back unchanged. It handles:
+ * This works on the text, so section order, unknown sections and formatting are kept. It can be run on any file, as
+ * fileToXD does: where text means different things in the two versions it takes the pre-v4 meaning, so a v4 file
+ * loses lines starting with '<!--' and a second clue with the same answer becomes a hint. Otherwise a v4 file reads
+ * as the same puzzle, with lowercased keys and '#' on black squares in its design grid. It handles:
  *
  * - Implicit (header-less) sections get `## Headings`, and `## Meta` becomes `## Metadata`
  * - `<!-- -->` comment lines are removed, xd doesn't support comments
@@ -66,7 +68,7 @@ function formatKey(key: string, keyCase: "lowercase" | "titlecase") {
  *   attribute based, and text which v4 would read as markup (`{$`, ` ~ ` in a clue body) is escaped
  * - A clue body which contained ' ~ ' (pre-v4 bodies ran to the last ' ~ ') gets it escaped
  * - Split characters move out of answers into an end-of-line annotation: `~ OK|GO ~ OK|AY` becomes `~ OKGO ~ OKAY // OK|GO OK|AY`
- * - A duplicated clue line (used as a hint) becomes `^Hint:` metadata
+ * - A duplicated clue line which repeats the answer, which pre-v4 Puzzmo used as a hint, becomes `^hint:` metadata
  * - The v3 `Special: circle|shaded` field and lowercase grid cells become a `## Design` section
  * - `## Design` sections lose their `<style>` wrapper, and use '.' for an unstyled cell and '#' for a black square
  * - Barred grids: the design's `bar-left` and `bar-top` move to a `## Bars` section, and `form: barred` goes

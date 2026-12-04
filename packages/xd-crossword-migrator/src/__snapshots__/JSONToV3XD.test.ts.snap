@@ -120,7 +120,7 @@ exports[`JSONToV3XD > v4/v4-only.xd 2`] = `
       "A4",
     ],
     "kind": "xdown",
-    "message": "A4's clue: 14.x reads 'Pie {@slice | wedge|https://example.com@} in the middle' as different markup",
+    "message": "A4's clue: 14.x can't read the markup in 'Pie {@slice | wedge|https://example.com@} in the middle', so it's written without markup: 'Pie slice | wedge in the middle'",
   },
   {
     "clues": [
@@ -143,7 +143,7 @@ exports[`JSONToV3XD > v4/v4-only.xd 2`] = `
   },
   {
     "kind": "section",
-    "message": "A line in the notes starts with '<!--', which 14.x skips as a comment",
+    "message": "Lines in the notes which start with '<!--' aren't written, 14.x skips them as comments",
   },
 ]
 `;

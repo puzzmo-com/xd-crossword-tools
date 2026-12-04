@@ -107,13 +107,17 @@ export function JSONToV3XD(json: CrosswordJSON): V3XDResult {
 
 const section = (title: string, lines: string[]) => [`## ${title}`, "", ...lines].join("\n").trimEnd()
 
-/** 14.x skips lines starting with '<!--' (up to one ending with '-->') anywhere in a file */
+/**
+ * 14.x skips a line starting with '<!--' anywhere in a file, and the lines after it up to one ending with '-->', so
+ * those lines aren't written: the rest is still read, and the migrator would remove them as comments anyway
+ */
 function checkComments(text: string, where: string, lost: V3Loss[]) {
   const lines = text.split("\n")
-  if (lines.some((line) => line.trim().startsWith("<!--"))) {
-    lost.push({ kind: "section", message: `A line in ${where} starts with '<!--', which 14.x skips as a comment` })
+  const kept = lines.filter((line) => !line.trim().startsWith("<!--"))
+  if (kept.length !== lines.length) {
+    lost.push({ kind: "section", message: `Lines in ${where} which start with '<!--' aren't written, 14.x skips them as comments` })
   }
-  return lines
+  return kept
 }
 
 // Grid
@@ -156,8 +160,10 @@ const unusableKey = (char: string) => char.length !== 1 || "#.*=?_ ".includes(ch
 /** A letter which 14.x would read as something else needs a rebus key: one outside the BMP, or '*' (a Schrödinger square) */
 const unusableLetter = (letter: string) => letter.length !== 1 || letter === "*"
 
-const optionsOf = (tile: Extract<Tile, { type: "schrodinger" }>) =>
-  tile.validOptions?.length ? tile.validOptions : [...tile.validLetters, ...tile.validRebuses.map((r) => r.letters)]
+/** A square of a linked rule can repeat an option ('34=AR|OR' gives 4 'R|R'), it's written once as the migrator would keep one */
+const optionsOf = (tile: Extract<Tile, { type: "schrodinger" }>) => [
+  ...new Set(tile.validOptions?.length ? tile.validOptions : [...tile.validLetters, ...tile.validRebuses.map((r) => r.letters)]),
+]
 
 function writeGrid(json: CrosswordJSON, lost: V3Loss[]) {
   // Characters which are written as they are, so new keys don't clash with them
@@ -596,12 +602,40 @@ function writeMarkup(raw: string, display: XDownComponent[] | undefined): { text
   const text = write(components)
   if (lineBreaks) lost.push("line breaks ('{\\\\}') are written as spaces, pre-v4 markup doesn't have them")
 
-  const expected = normaliseMarkup(components)
-  const read = normaliseMarkup(parseXDown(text, { legacy: true }) as XDownComponent[])
-  if (JSON.stringify(read) !== JSON.stringify(expected)) lost.push(`14.x reads '${text}' as different markup`)
+  const reads = (written: string) => JSON.stringify(normaliseMarkup(parseXDown(written, { legacy: true }) as XDownComponent[]))
+  if (reads(text) === JSON.stringify(normaliseMarkup(components))) return { text, lost }
 
+  // Markup which 14.x would read differently (like a '|' in a link's text) is written as plain text, so 14.x still
+  // shows what it says, and a trip back through the migrator doesn't change it further
+  const plain = plainText(components)
+  if (reads(plain) === JSON.stringify(normaliseMarkup([["text", plain]]))) {
+    lost.push(`14.x can't read the markup in '${text}', so it's written without markup: '${plain}'`)
+    return { text: plain, lost }
+  }
+  lost.push(`14.x reads '${text}' as different markup`)
   return { text, lost }
 }
+
+/** What markup says without its formatting: line breaks as spaces, as 14.x has none, and an image as its alt text */
+const plainText = (components: XDownComponent[]): string =>
+  components
+    .map((c) => {
+      switch (c[0]) {
+        case "text":
+          return c[1]
+        case "linebreak":
+          return " "
+        case "img":
+          return c[2]
+        case "link":
+          return plainText(c[3])
+        case "color":
+          return plainText(c[4])
+        default:
+          return plainText(c[2])
+      }
+    })
+    .join("")
 
 /** Markup as what it shows: line breaks as the spaces they're written as, neighbouring text joined, the raw text of spans dropped */
 function normaliseMarkup(components: XDownComponent[]): unknown[] {
@@ -640,7 +674,7 @@ function writeDesign(json: CrosswordJSON, barred: boolean, lost: V3Loss[]) {
   const nextChar = charPicker(STYLE_CANDIDATES, used)
 
   // The rules 14.x can read, with any character it can't use replaced
-  const rules = new Map<string, Record<string, string>>()
+  const base = new Map<string, Record<string, string>>()
   const charFor = new Map<string, string>()
   for (const [char, rule] of Object.entries(styles)) {
     const kept: Record<string, string> = {}
@@ -659,25 +693,49 @@ function writeDesign(json: CrosswordJSON, barred: boolean, lost: V3Loss[]) {
     if (!Object.keys(kept).length) continue
     const v3Char = unusableStyleChar(char) ? nextChar() : char
     charFor.set(char, v3Char)
-    rules.set(v3Char, kept)
+    base.set(v3Char, kept)
   }
 
-  // A barred grid's bars are styles: each mix of a cell's style and its bars gets a character
-  const combos = new Map<string, string>()
-  const rows = json.tiles.map((row, y) =>
-    row
-      .map((tile, x) => {
-        const v4Char = json.design?.positions[y]?.[x]
-        const char = v4Char ? charFor.get(v4Char) : undefined
-        const left = tile.type !== "blank" && !!tile.design?.includes("bar-left")
-        const top = tile.type !== "blank" && !!tile.design?.includes("bar-top")
-        if (!left && !top) return char || (tile.type === "blank" ? "#" : ".")
+  // A barred grid's bars are styles. A style keeps its character for the bars most of its cells have (no bars on a
+  // tie), and each other mix of a style and bars gets a new one. Moving every barred cell to a new character could
+  // leave the style's own rule unused, the migrator keeps that rule, so each trip back to pre-v4 would add another
+  const cells = json.tiles.map((row, y) =>
+    row.map((tile, x) => {
+      const v4Char = json.design?.positions[y]?.[x]
+      const left = tile.type !== "blank" && !!tile.design?.includes("bar-left")
+      const top = tile.type !== "blank" && !!tile.design?.includes("bar-top")
+      return { tile, char: v4Char ? charFor.get(v4Char) : undefined, bars: (left ? "L" : "") + (top ? "T" : "") }
+    }),
+  )
+  const barCounts = new Map<string, Map<string, number>>()
+  for (const { char, bars } of cells.flat()) {
+    if (!char) continue
+    const counts = barCounts.get(char) ?? new Map<string, number>()
+    counts.set(bars, (counts.get(bars) ?? 0) + 1)
+    barCounts.set(char, counts)
+  }
+  // The sort is stable, so other ties go to the bars seen first
+  const ownBars = new Map([...barCounts].map(([char, counts]) => [char, [...counts].sort(([a, x], [b, y]) => y - x || +(a !== "") - +(b !== ""))[0][0]]))
 
-        const id = `${char || ""}\u0000${left}\u0000${top}`
+  const withBars = (rule: Record<string, string>, bars: string) => ({
+    ...rule,
+    ...(bars.includes("L") ? { "bar-left": "true" } : {}),
+    ...(bars.includes("T") ? { "bar-top": "true" } : {}),
+  })
+  const rules = new Map([...base].map(([char, rule]) => [char, withBars(rule, ownBars.get(char) || "")]))
+
+  const combos = new Map<string, string>()
+  const rows = cells.map((row) =>
+    row
+      .map(({ tile, char, bars }) => {
+        if (char && ownBars.get(char) === bars) return char
+        if (!char && !bars) return tile.type === "blank" ? "#" : "."
+
+        const id = `${char || ""}\u0000${bars}`
         if (!combos.has(id)) {
           const combo = nextChar()
           combos.set(id, combo)
-          rules.set(combo, { ...(char ? rules.get(char) : {}), ...(left ? { "bar-left": "true" } : {}), ...(top ? { "bar-top": "true" } : {}) })
+          rules.set(combo, withBars(char ? base.get(char)! : {}, bars))
         }
         return combos.get(id)!
       })
