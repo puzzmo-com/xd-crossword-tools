@@ -1,6 +1,6 @@
 {
   "name": "xd-crossword-migrator",
-  "version": "15.0.0-beta.6",
+  "version": "15.0.0-beta.7",
   "description": "Rewrites older xd crossword files (v3, and Puzzmo's pre-v4 xd) in xd v4 syntax, and writes v4 puzzles back out as pre-v4 xd",
   "main": "dist/index.js",
   "module": "./dist/index.mjs",
