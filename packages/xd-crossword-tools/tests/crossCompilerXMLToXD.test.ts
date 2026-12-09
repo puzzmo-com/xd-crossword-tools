@@ -69,10 +69,18 @@ describe(crossCompilerXMLToXD.name, () => {
       ## Clues
 
       A1. Feline ~ CAT
+      A1 ^enumeration: 3
+
       A5. Conflict ~ WAR
+      A5 ^enumeration: 3
+
 
       D1. Female sheep, with W ~ COW
-      D3. Foot finger ~ TOR"
+      D1 ^enumeration: 3
+
+      D3. Foot finger ~ TOR
+      D3 ^enumeration: 3
+      "
     `)
   })
 
@@ -448,6 +456,19 @@ describe(crossCompilerXMLToXD.name, () => {
     expect(res).toContain("A1. Started fresh ~ NEWUP // NEW|UP")
     // format="5" matches the cell count exactly with no separators ⇒ no split
     expect(res).toContain("A2. Plain word ~ ABCDE")
+  })
+
+  it("attaches a clue's format attribute as enumeration metadata", () => {
+    const res = crossCompilerXMLToXD(globeXML)
+    expect(res).toContain("A1 ^enumeration: 6")
+    expect(res).toContain("A4 ^enumeration: 4-4")
+    expect(res).toContain("A15 ^enumeration: 7,12")
+
+    const parsed = xdToJSON(res)
+    expect(parsed.clues.across[0].metadata?.enumeration).toBe("6")
+    expect(JSONToXD(parsed)).toBe(res)
+
+    expect(crossCompilerXMLToXD(globeAndMailXML)).not.toContain("^enumeration")
   })
 
   it("attaches clue metadata for citation, hint-url, tags, and is-theme", () => {
