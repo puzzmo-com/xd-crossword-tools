@@ -14,14 +14,14 @@ height: 7
 size: 8x7
 splitcharacter: |
 publishdate: 2026-09-29
-rebus: 1=G|B 2=O|L 3=L|U 4=D|E
+rebus: ❶=G|B ❷=O|L ❸=L|U ❹=D|E
 
 ## Grid
 
 ......WE
 ....BLOG
 ...GOING
-..1234..
+..❶❷❸❹..
 TAROT...
 WARP....
 OH......

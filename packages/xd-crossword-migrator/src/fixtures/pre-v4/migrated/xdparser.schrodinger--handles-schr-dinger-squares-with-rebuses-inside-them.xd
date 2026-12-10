@@ -2,13 +2,13 @@
 ## Metadata
 title: Test Schrödinger
 author: Test Author
-rebus: 1=AR 2=OR 3=AR|OR
+rebus: 1=AR 2=OR ❶=AR|OR
 
 
 ## Grid
 TILE
 APEX
-C3NE
+C❶NE
 ODDS
 
 ## Clues
