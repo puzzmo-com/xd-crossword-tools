@@ -44,13 +44,15 @@ const trimImages = (display: XDownComponent[]): unknown[] =>
   display.map((c) => (c[0] === "img" ? c.map((part) => (typeof part === "string" ? part.trim() : part)) : c))
 
 /**
- * The parser reads a pre-v4 clue line by the v4 rules, so a body with ' ~ ' in it is cut short there.
- * The migrator reads those lines the pre-v4 way, so they are compared by which clue they are.
+ * The parser reads a pre-v4 clue line by the v4 rules, so a body with ' ~ ' in it, or a '~' at either end
+ * ('A4. ~ ~ TILDE'), is cut short there. The migrator reads those lines the pre-v4 way, so they are compared by
+ * which clue they are.
  */
+const hasSeparator = (body: string) => ` ${body} `.includes(" ~ ")
 const rereadClues = (before: CrosswordJSON, after: CrosswordJSON) =>
   [...after.clues.across, ...after.clues.down]
-    .filter((c) => c.plain.includes(" ~ "))
-    .filter((c) => !before.clues[c.direction].find((b) => b.number === c.number)?.plain.includes(" ~ "))
+    .filter((c) => hasSeparator(c.plain))
+    .filter((c) => !hasSeparator(before.clues[c.direction].find((b) => b.number === c.number)?.plain ?? ""))
     .map((c) => `${c.direction}${c.number}`)
 
 /** The answers in the original which spelled a rebus with its key, as `across1:SPELLEDOUT` */
