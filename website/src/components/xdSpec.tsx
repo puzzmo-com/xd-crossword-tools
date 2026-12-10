@@ -639,24 +639,62 @@ tune: data:audio/mpeg;base64,SUQzBAAAAAAA`}
         </pre>
       </div>
 
-      <h2>Puzzmo extensions</h2>
+      <h2>Community conventions</h2>
 
       <p>
-        These are supported by <code>xd-crossword-tools</code> but are not part of the xd spec, so a strictly conforming parser may not
-        understand them.
+        The spec above says how a file is read. This part names the metadata fields, clue metadata keys and sections that tools have agreed
+        on, and a writer that records one of these things should use the name given here. A value is free text and may carry xdown, unless
+        it says otherwise.
       </p>
 
-      <h3>Extension: Notes section</h3>
+      <h3>Metadata fields</h3>
 
-      <p>
-        A <code>## Notes</code> section holds free-form text about the puzzle.
-      </p>
+      <ul>
+        <li>
+          <code>Title</code>, <code>Author</code>, <code>Editor</code> and <code>Copyright</code>, and <code>Date</code>: when the puzzle
+          was first published, as <code>YYYY-MM-DD</code> in plain text
+        </li>
+        <li>
+          <code>Byline</code> - the credit exactly as published, when it says more than Author and Editor
+        </li>
+        <li>
+          <code>Meta</code> - the prompt for a meta, and <code>Meta-Answer</code> its answer, which runs to the end of the line
+        </li>
+        <li>
+          <code>Notes</code> - a short note about the puzzle, on one line. A longer one goes in a <code>## Notes</code> section
+        </li>
+      </ul>
 
-      <h3>Extension: Start section</h3>
+      <h3>Clue metadata keys</h3>
 
-      <p>
-        A <code>## Start</code> grid pre-fills letters for the solver, using <code>.</code> for empty cells and <code>#</code> for blocks:
-      </p>
+      <ul>
+        <li>
+          <code>^Refs:</code> - the other clues this one refers to, separated by spaces (<code>A1 ^Refs: A2 D4</code>)
+        </li>
+        <li>
+          <code>^Hint:</code> - an easier clue for the same answer, which a solving app may show when the solver asks for help
+        </li>
+        <li>
+          <code>^Cite:</code> - sources for the facts in the clue, as URLs separated by spaces
+        </li>
+      </ul>
+
+      <h3>Sections</h3>
+
+      <ul>
+        <li>
+          <code>## Notes</code> - notes about the puzzle, which a reader may show before the solve
+        </li>
+        <li>
+          <code>## End Message</code> - text to show once the puzzle is solved
+        </li>
+        <li>
+          <code>## Start</code> - letters printed in the grid for the solver to start from, a grid the same shape as the puzzle with{" "}
+          <code>.</code> or <code>#</code> in every other cell
+        </li>
+      </ul>
+
+      <p>Notes and End Message hold free text with xdown, and a blank line starts a new paragraph.</p>
 
       <div className="example-block">
         <pre>
@@ -666,6 +704,13 @@ GO..##FOR#IT...
 .....#...#.....`}
         </pre>
       </div>
+
+      <h2>Puzzmo extensions</h2>
+
+      <p>
+        These are supported by <code>xd-crossword-tools</code> but are not part of the xd spec, so a strictly conforming parser may not
+        understand them.
+      </p>
 
       <h3>Extension: Metapuzzle section</h3>
 
@@ -791,7 +836,19 @@ D2 ^alt: IPAD`}
         <li>Markup adds subscript, superscript, and small caps, and formally nests</li>
         <li>A reader shows the content of a span whose type it does not know, so a later version can add span types</li>
         <li>
+          A Community conventions part lists the metadata fields, clue metadata keys and sections that tools agree on: Byline, Meta,
+          Meta-Answer, Notes, <code>^Hint:</code>, <code>^Cite:</code>, <code>## Notes</code>, <code>## End Message</code> and{" "}
+          <code>## Start</code>
+        </li>
+        <li>
           Links and images take named attributes (<code>href</code>, <code>src</code>, <code>display</code>) rather than positional parts
+        </li>
+        <li>
+          A <code>{`{%clip%}`}</code> span carries a sound or a video
+        </li>
+        <li>
+          A <code>## Media</code> section, last in the file, holds a puzzle's images, sounds and videos by key, for <code>ref</code> in an
+          image, a clip or a Design image
         </li>
         <li>
           A <code>{`{\\literal\\}`}</code> span replaces backslash escapes, and <code>{`{\\\\}`}</code> is a line break

@@ -48,6 +48,8 @@ const TITLECASE_KEYS = Object.fromEntries(
     "AcrossClues",
     "DownClues",
     "Refs",
+    // From the spec's community conventions
+    "Meta-Answer",
   ].map((k) => [k.toLowerCase(), k]),
 )
 

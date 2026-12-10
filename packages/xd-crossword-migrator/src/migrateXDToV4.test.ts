@@ -96,14 +96,14 @@ describe("migrateXDToV4", () => {
   it("writes metadata keys in lowercase, or titlecase when asked", () => {
     const xd = (lines: string[], hint: string) =>
       `## Metadata\n\n${lines.join("\n")}\nO { background: circle }\n\n## Grid\n\nAB\n\n## Clues\n\nA1. Pair ~ AB\nA1 ${hint}\nA1 ^refS: D1\n`
-    const original = xd(["Title: Keys", "AUTHOR: Orta", "splitcharacter: |", "hintEditor: Someone"], "^Hint: Two letters")
+    const original = xd(["Title: Keys", "AUTHOR: Orta", "splitcharacter: |", "hintEditor: Someone", "META-ANSWER: ON THE NOSE"], "^Hint: Two letters")
 
     // A line in the metadata which isn't a field, like a design rule, is left as it is
-    const lower = xd(["title: Keys", "author: Orta", "splitcharacter: |", "hinteditor: Someone"], "^hint: Two letters").replace("^refS:", "^refs:")
+    const lower = xd(["title: Keys", "author: Orta", "splitcharacter: |", "hinteditor: Someone", "meta-answer: ON THE NOSE"], "^hint: Two letters").replace("^refS:", "^refs:")
     expect(migrateXDToV4(original)).toEqual(lower)
     expect(migrateXDToV4(lower)).toEqual(lower)
 
-    const title = xd(["Title: Keys", "Author: Orta", "SplitCharacter: |", "HintEditor: Someone"], "^Hint: Two letters").replace("^refS:", "^Refs:")
+    const title = xd(["Title: Keys", "Author: Orta", "SplitCharacter: |", "HintEditor: Someone", "Meta-Answer: ON THE NOSE"], "^Hint: Two letters").replace("^refS:", "^Refs:")
     expect(migrateXDToV4(original, { keyCase: "titlecase" })).toEqual(title)
     expect(migrateXDToV4(title, { keyCase: "titlecase" })).toEqual(title)
     expect(migrateXDToV4(lower, { keyCase: "titlecase" })).toEqual(title)
