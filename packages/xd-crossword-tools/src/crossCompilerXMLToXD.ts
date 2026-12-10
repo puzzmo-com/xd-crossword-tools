@@ -361,7 +361,7 @@ export function crossCompilerXMLToXD(xmlString: string): string {
 
     // Splits: prefer the word's explicit solution (e.g. "rear-view"), otherwise
     // fall back to the clue's format attribute (e.g. "4-4").
-    const format = attr(clueEl, "format")
+    const format = attr(clueEl, "format")?.trim()
     let splits: number[] = []
     if (word.solution) {
       splits = splitsFromSolution(word.solution, wordTiles.length)
