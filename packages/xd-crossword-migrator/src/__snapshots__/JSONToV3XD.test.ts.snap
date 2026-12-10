@@ -214,6 +214,13 @@ exports[`JSONToV3XD > v4/v4-only.xd 2`] = `
     "message": "D3's hint: line breaks ('{\\\\}') are written as spaces, pre-v4 markup doesn't have them",
   },
   {
+    "clues": [
+      "D3",
+    ],
+    "kind": "xdown",
+    "message": "D3's clue: '{$start | from: later spec$}' is a span type xd doesn't define yet, so it's written as what it shows",
+  },
+  {
     "kind": "xdown",
     "message": "The 'copyright' field: line breaks ('{\\\\}') are written as spaces, pre-v4 markup doesn't have them",
     "metadata": "copyright",

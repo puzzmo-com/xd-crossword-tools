@@ -54,6 +54,17 @@ describe("migrateXDToV4", () => {
     expect(json.clues.down[0].plain).toBe("About {%5%} of a ship")
   })
 
+  it("escapes a span type xd doesn't define, which was text before v4 but which v4 shows as its content", () => {
+    const xd = fixture("v4/media.xd")
+    const migrated = migrateXDToV4(xd.replace("Ship's front", "About {$5$} of a {#ship#}"))
+    expect(migrated).toContain("About {\\{\\}$5$} of a {\\{\\}#ship#}")
+    expect(xdToJSON(migrated, true).clues.down[0].plain).toBe("About {$5$} of a {#ship#}")
+
+    // One with attributes is from v4, so it's left alone
+    const v4 = xd.replace("Ship's front", "About {$5 | currency: usd$} of a ship")
+    expect(migrateXDToV4(v4)).toEqual(v4)
+  })
+
   it("removes comments", () => {
     expect(legacy).toContain("<!--")
     expect(migrateXDToV4(legacy)).not.toContain("<!--")

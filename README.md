@@ -5747,7 +5747,7 @@ Metadata values are parsed the same way into `metaDisplay`, e.g. `json.metaDispl
 - Line break: `{\\}`
 - Inline colours (a Puzzmo extension, still being discussed for the spec): `{#`<kbd>text</kbd>` | light: `<kbd>colour</kbd>`; dark: `<kbd>colour</kbd>`#}`
 
-Every ASCII punctuation character is reserved as a type character, a `{` followed by anything else is just text. The pre-v4 positional forms (`{@text|url@}`, `{!url|alt|width|height!}`, `{!!url!}`, `{![url|alt]!}`, `{#text|light|dark#}`) are read by the v4 rules, so they come out without an href, src or colours, and add a deprecation warning. `migrateXDToV4` converts them.
+Every ASCII punctuation character is reserved as a type character, a `{` followed by anything else is just text. A span whose type xd doesn't define yet, like `{$five | currency: usd$}`, is shown as its content up to the first `|`: it's an `["unknown", text, raw, children]` component, which a renderer shows as its children and `serializeXDown` writes back as `raw`. The pre-v4 positional forms (`{@text|url@}`, `{!url|alt|width|height!}`, `{!!url!}`, `{![url|alt]!}`, `{#text|light|dark#}`) are read by the v4 rules, so they come out without an href, src or colours, and add a deprecation warning. `migrateXDToV4` converts them.
 
 `parseXDown`, `serializeXDown` and `xdownToPlainText` are exported if you want to work with xdown yourself.
 

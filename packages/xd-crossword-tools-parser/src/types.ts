@@ -219,6 +219,11 @@ export type XDownComponent =
   | [type: "smallcaps", /** @deprecated  */ text: string, children: XDownComponent[]]
   | [type: "link", /** @deprecated  */ text: string, to: string, children: XDownComponent[]]
   | [type: "color", /** @deprecated  */ text: string, lightColor: string, darkColor: string, children: XDownComponent[]]
+  /**
+   * A span whose type xd doesn't define, like `{$five | currency: usd$}`, which is reserved for a later version. A
+   * reader shows its children: the content up to the first '|'. `raw` is the span as written, for writing it back
+   */
+  | [type: "unknown", /** @deprecated  */ text: string, raw: string, children: XDownComponent[]]
 
 /** @deprecated clue markup is called xdown in xd v4, use XDownComponent */
 export type ClueComponentMarkup = XDownComponent

@@ -22,7 +22,7 @@ A4. Pie {@slice {\|\} wedge | href: https://example.com@} in the middle ~ APIZZA
 
 D1. Long one ~ SAEIGHT ~ EA8
 D2. ~ APIZZA
-D3. Countdown start ~ TEN
+D3. Countdown {$start | from: later spec$} ~ TEN
 D3 ^refs: A1 D1
 D3 ^hint: Ten{\\}after nine
 

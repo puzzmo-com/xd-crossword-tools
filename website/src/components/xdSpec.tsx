@@ -606,6 +606,11 @@ A3. First line{\\\\}second line ~ BREAK`}
       </p>
 
       <p>
+        A reader shows the content of a span whose type it does not define, dropping the braces, the type characters, and anything from the
+        first <code>|</code>: <code>{`{$five | currency: usd$}`}</code> shows "five".
+      </p>
+
+      <p>
         The older positional forms (<code>{`{@text|url@}`}</code>, <code>{`{![url|alt]!}`}</code>, <code>{`{!![url]!}`}</code>,{" "}
         <code>{`{#text|light|dark#}`}</code>) are read by the v4 rules, so they have no link, image or colors, and report deprecation
         warnings. The migration converts them.
@@ -784,6 +789,7 @@ D2 ^alt: IPAD`}
           A clue reference may be anything up to the first <code>.</code>: a number alone is a uniclue
         </li>
         <li>Markup adds subscript, superscript, and small caps, and formally nests</li>
+        <li>A reader shows the content of a span whose type it does not know, so a later version can add span types</li>
         <li>
           Links and images take named attributes (<code>href</code>, <code>src</code>, <code>display</code>) rather than positional parts
         </li>

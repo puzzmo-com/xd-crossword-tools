@@ -597,6 +597,7 @@ function writeMarkup(raw: string, display: XDownComponent[] | undefined): { text
   const lost: string[] = []
   let lineBreaks = false
   let clips = false
+  const unknownSpans: string[] = []
 
   const write = (components: XDownComponent[]): string =>
     components
@@ -632,6 +633,9 @@ function writeMarkup(raw: string, display: XDownComponent[] | undefined): { text
             return write(clipAsText(c))
           case "color":
             return `{#${write(c[4])}|${c[2]}|${c[3]}#}`
+          case "unknown":
+            unknownSpans.push(c[2])
+            return write(c[3])
         }
       })
       .join("")
@@ -639,6 +643,7 @@ function writeMarkup(raw: string, display: XDownComponent[] | undefined): { text
   const text = write(components)
   if (lineBreaks) lost.push("line breaks ('{\\\\}') are written as spaces, pre-v4 markup doesn't have them")
   if (clips) lost.push("sounds and videos ('{%clip%}') are written as their text, pre-v4 markup doesn't have them")
+  for (const span of unknownSpans) lost.push(`'${span}' is a span type xd doesn't define yet, so it's written as what it shows`)
 
   const reads = (written: string) => JSON.stringify(normaliseMarkup(parseXDown(written, { legacy: true }) as XDownComponent[]))
   if (reads(text) === JSON.stringify(normaliseMarkup(components))) return { text, lost }
@@ -671,6 +676,8 @@ const plainText = (components: XDownComponent[]): string =>
           return plainText(clipAsText(c))
         case "color":
           return plainText(c[4])
+        case "unknown":
+          return plainText(c[3])
         default:
           return plainText(c[2])
       }
@@ -679,9 +686,12 @@ const plainText = (components: XDownComponent[]): string =>
 
 /** A clip's text is for when it can't be played, one without any is '[audio]' or '[video]' so the clue still says it's there */
 const clipAsText = (c: Extract<XDownComponent, [type: "clip", ...unknown[]]>): XDownComponent[] => (plainText(c[4]) ? c[4] : [["text", `[${c[3]}]`]])
-const clipsAsText = (c: XDownComponent): XDownComponent[] => (c[0] === "clip" ? clipAsText(c).flatMap(clipsAsText) : [c])
+const clipsAsText = (c: XDownComponent): XDownComponent[] => (c[0] === "clip" ? clipAsText(c).flatMap(clipsAsText) : c[0] === "unknown" ? c[3].flatMap(clipsAsText) : [c])
 
-/** Markup as what it shows: line breaks and clips as the text they're written as, neighbouring text joined, the raw text of spans dropped */
+/**
+ * Markup as what it shows: line breaks and clips as the text they're written as, a span type xd doesn't define as its
+ * content, neighbouring text joined, the raw text of spans dropped
+ */
 function normaliseMarkup(components: XDownComponent[]): unknown[] {
   const out: unknown[] = []
   for (const c of components.flatMap(clipsAsText)) {
