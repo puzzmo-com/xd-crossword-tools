@@ -260,17 +260,20 @@ DOHI
       <h3>Clues</h3>
 
       <p>
-        A leading <code>A</code> or <code>D</code> indicates whether the clue is Across or Down. For{" "}
+        A leading <code>A</code> or <code>D</code> indicates whether the clue is Across or Down. Other references are allowed: a number
+        alone is a{" "}
         <a href="https://www.xwordinfo.com/Uniclue" target="_blank" rel="noopener noreferrer">
           uniclue
-        </a>{" "}
-        puzzles, where each number carries a single clue covering both entries starting at that square, the letter is omitted:
+        </a>
+        , one clue for both entries starting at that square, and anything else up to the first <code>.</code> is kept but not placed in
+        the grid. A solver may decline either kind. The parser puts them in <code>clues.other</code>, with the reference as written and a
+        uniclue's number and square.
       </p>
 
       <div className="example-block">
         <pre>
           {`1. Reposition an icon, maybe ~ DRAGANDDROP
-2. Crowd's sound ~ ROAR`}
+1-2. A barber's implement ~ RAZOR`}
         </pre>
       </div>
 
@@ -314,6 +317,20 @@ clue reference`}
 C1NE
 
 A1. Sugar ___ ~ CONE ~ CANE`}
+        </pre>
+      </div>
+
+      <p>
+        An empty answer is a <code> ~</code> which ends the line (ignoring trailing whitespace). It is removed, the rest of the line is read
+        as above, and the empty answer is listed last, even when it is the solution. A line with no <code> ~ </code> and no{" "}
+        <code> ~</code> at its end states no answer:
+      </p>
+
+      <div className="example-block">
+        <pre>
+          {`A5. What's uttered by a mime ~
+A6. Number that pulled a disappearing act ~ TEN ~
+A7. Ten-four`}
         </pre>
       </div>
 
@@ -759,6 +776,12 @@ D2 ^alt: IPAD`}
         </li>
         <li>
           A clue line holds a <code> ~ </code>-separated list of answers; an answer is a single word and text following it is ignored
+        </li>
+        <li>
+          A clue line ending in <code> ~</code> has an empty answer, and one with no <code> ~ </code> states no answer
+        </li>
+        <li>
+          A clue reference may be anything up to the first <code>.</code>: a number alone is a uniclue
         </li>
         <li>Markup adds subscript, superscript, and small caps, and formally nests</li>
         <li>

@@ -142,6 +142,8 @@ function puzzle(json: any, version: Version) {
     metapuzzle: json.metapuzzle,
     notes: json.notes,
     unknownSections: Object.values(json.unknownSections).filter((s: any) => s.title !== "Media"),
+    // Uniclues and other references, which 14.x doesn't have
+    other: json.clues.other?.map((c: any) => `${c.reference}. ${c.body} ~ ${c.answers.map((a: any) => a.answer).join(" ~ ")}`),
     // 14.x has the Media section as text, in a section it doesn't know
     media: version === "v4" ? json.media && Object.entries(json.media).map(([k, v]) => `${k}: ${v}`).join("\n") : json.unknownSections.media?.content,
   }
@@ -156,6 +158,8 @@ function withoutLost(shape: ReturnType<typeof puzzle>, lost: V3Loss[], original:
       if (loss.kind === "splits") clue.splits = clue.rebusInternalSplits = undefined
       if (loss.kind === "extra-answer") clue.answers = clue.answers.slice(0, 1)
       if (loss.kind === "xdown") clue.display = clue.hint = clue.revealer = "lost"
+      // An empty answer isn't written, and a clue without an answer gets what its squares spell
+      if (loss.kind === "answer") clue.answers = "lost"
     }
     if (loss.kind === "xdown" && loss.metadata) copy.meta[loss.metadata] = "lost"
     if (loss.kind === "start") for (const p of loss.positions || []) delete copy.start[p.index]
@@ -165,6 +169,7 @@ function withoutLost(shape: ReturnType<typeof puzzle>, lost: V3Loss[], original:
     }
     // Comment-like lines are skipped by 14.x
     if (loss.kind === "section") copy.notes = copy.unknownSections = "lost"
+    if (loss.kind === "other-clue") copy.other = undefined
   }
   return copy
 }

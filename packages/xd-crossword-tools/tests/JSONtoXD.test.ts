@@ -715,6 +715,25 @@ describe("xd v4", () => {
     expect(JSONToXD(json)).toEqual(xd)
   })
 
+  it("round-trips empty answers, clues without answers, uniclues and other references", () => {
+    const xd = readFileSync(__dirname + "/v4/clues.xd", "utf8")
+    const json = xdToJSON(xd, true)
+    expect(json.report.errors).toEqual([])
+    expect(json.report.warnings).toEqual([])
+    expect(json.clues.across.map((c) => c.answers.map((a) => a.answer))).toEqual([["CAT", ""], [], [""]])
+    expect(json.clues.other?.map((c) => c.reference)).toEqual(["1", "1-2", "Bonus"])
+    expect(JSONToXD(json).trimEnd()).toEqual(xd.trimEnd())
+  })
+
+  it("round-trips colors, a styled block and design variants", () => {
+    const xd = readFileSync(__dirname + "/v4/design-variants.xd", "utf8")
+    const json = xdToJSON(xd, true)
+    expect(json.report.errors).toEqual([])
+    expect(json.report.warnings).toEqual([])
+    expect(json.design?.variants?.map((v) => v.modes.join(" "))).toEqual(["dark", "solved", "dark solved"])
+    expect(JSONToXD(json)).toEqual(xd)
+  })
+
   it("writes Media after every other section", () => {
     const xd = readFileSync(__dirname + "/v4/media.xd", "utf8").replace("## Notes", "## Credits\n\nThanks\n\n## Notes")
     const headers = JSONToXD(xdToJSON(xd)).match(/^## .*/gm)!

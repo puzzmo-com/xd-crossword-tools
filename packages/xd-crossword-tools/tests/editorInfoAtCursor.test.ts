@@ -394,4 +394,16 @@ describe(editorInfoAtCursor.name, () => {
              | "
     `)
   })
+
+  it("only gives across and down clues, as uniclues and other references aren't placed", () => {
+    const xd = readFileSync(`./packages/xd-crossword-tools/tests/v4/clues.xd`, "utf8")
+    const info = editorInfoAtCursor(xdToJSON(xd, true, true))
+    const lineOf = (start: string) => xd.split("\n").findIndex((l) => l.startsWith(start))
+
+    expect(info(lineOf("A4. Exist"), 0)).toEqual({ type: "clue", direction: "across", number: 4 })
+    expect(info(lineOf("A5. What's said"), 0)).toEqual({ type: "clue", direction: "across", number: 5 })
+    expect(info(lineOf("1. Feline taxi"), 0)).toEqual({ type: "noop" })
+    expect(info(lineOf("1 ^hint"), 0)).toEqual({ type: "noop" })
+    expect(info(lineOf("Bonus."), 0)).toEqual({ type: "noop" })
+  })
 })

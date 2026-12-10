@@ -1,5 +1,5 @@
 import { getCluePositionsForBoard, PositionWithTiles } from "../utils/clueNumbersFromBoard"
-import type { Tile, CrosswordJSON, XDownComponent, ClueAnswer, SchrodingerTile, TileDesignFlags } from "../types"
+import type { Tile, CrosswordJSON, XDownComponent, ClueAnswer, SchrodingerTile, TileDesignFlags, OtherClue } from "../types"
 import { addHeadersToImplicitSections, hasImplicitSections } from "./implicitSections"
 import { parseXDown, xdownToPlainText, type XDownParseOptions } from "./xdown"
 import { DESIGN_IMAGE_PROPERTIES, designImageRef, findMedia, isMediaHeader, readMediaSection } from "./media"
@@ -70,12 +70,15 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     tileLines: number[]
     /** In file order, a slot can have more than one clue */
     clues: RawClue[]
+    /** Clues which aren't across or down, in file order */
+    otherClues: RawOtherClue[]
     /** The '## Bars' section, and the lines its rows came from */
     bars?: { headerLine: number; rows: string[][]; lines: number[] }
   } = {
     tiles: [],
     tileLines: [],
     clues: [],
+    otherClues: [],
   }
 
   // Where each Start row came from, to point warnings at the cell once the grid is known
@@ -277,10 +280,13 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
           // A slot can have more than one clue, each is its own line: 'D1. Took a chair ~ SAT' and 'D1. Had dinner ~ EAT'
           // @ts-ignore This is fine, the next type expects this
           if (editorInfo) clue.metadata = { "body:line": line.toString() }
-          rawInput.clues.push(clue)
+          if (clue.dir) rawInput.clues.push(clue as RawClue)
+          else rawInput.otherClues.push(clue)
         } else {
           // Clue metadata belongs to the closest clue above it with the same reference
-          const existing = [...rawInput.clues].reverse().find((c) => c.dir === clue.dir && c.num === clue.num)
+          const existing = clue.dir
+            ? [...rawInput.clues].reverse().find((c) => c.dir === clue.dir && c.num === clue.num)
+            : [...rawInput.otherClues].reverse().find((c) => c.reference === clue.reference)
           if (!existing) {
             addSyntaxError(`Could not find the clue which this hint refers to above in the file`, line)
           } else {
@@ -288,7 +294,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
             existing.metadata[clue.metaKey] = clue.metaValue
             if (editorInfo) existing.metadata[clue.metaKey + ":line"] = line.toString()
             if (/^alt\d*$/.test(clue.metaKey)) {
-              addDeprecation(`'^${clue.metaKey}' answers are from pre-v4 Puzzmo xd, xd v4 lists every answer on the clue line: '${clue.dir}${clue.num}. ... ~ ${existing.answer} ~ ${clue.metaValue}'. xd-crossword-migrator can convert this file.`, line)
+              addDeprecation(`'^${clue.metaKey}' answers are from pre-v4 Puzzmo xd, xd v4 lists every answer on the clue line: '${clue.reference}. ... ~ ${existing.answer} ~ ${clue.metaValue}'. xd-crossword-migrator can convert this file.`, line)
             }
           }
         }
@@ -548,11 +554,12 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
   // Split characters go in an end-of-line annotation: 'A1. Clue ~ OKGO ~ OKAY // OK|GO OK|AY', each word in it
   // is the answer it spells written with splits. Pre-v4 files put them in the answer itself.
   // A file using annotations without declaring a split character gets '|'
-  const hasSplitAnnotations = rawInput.clues.some((c) => c.annotation.length)
+  const allRawClues = [...rawInput.clues, ...rawInput.otherClues]
+  const hasSplitAnnotations = allRawClues.some((c) => c.annotation.length)
   const splitChar = json.meta.splitcharacter || (hasSplitAnnotations ? "|" : undefined)
   const removeSplits = (answer: string) => (splitChar ? answer.split(splitChar).join("") : answer)
 
-  for (const clue of rawInput.clues) {
+  for (const clue of allRawClues) {
     clue.annotated = new Set()
     for (const word of clue.annotation) {
       const index = clue.answers.indexOf(removeSplits(word))
@@ -570,7 +577,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
       const line = `~ ${clue.answers.map(removeSplits).join(" ~ ")} // ${inAnswer.join(" ")}`
       addDeprecation(`Split characters inside an answer are pre-v4 Puzzmo xd, in xd v4 they go in an annotation at the end of the line: '${line}'. xd-crossword-migrator can convert this file.`, clue.line)
     }
-    clue.answer = clue.answers[0]
+    clue.answer = clue.answers[0] ?? ""
   }
 
   // Update the clues with position info and the right metadata, indexed by clue number
@@ -597,50 +604,47 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     }
 
 
-    if (editorInfo && clue.metadata) {
-      // The first answer with its split characters (as in 14.x), and everything after the ' ~ ' as written
-      clue.metadata["answer:unprocessed"] = clue.answer
-      clue.metadata["answers:unprocessed"] = clue.answersText
-    }
-
-    // Process hint and revealer metadata through xdown
-    const processedMetadata: typeof clue.metadata = clue.metadata ? { ...clue.metadata } : {}
-    if (clue.metadata) {
-      for (const key of ["hint", "revealer"] as const) {
-        if (!clue.metadata[key]) continue
-        const { media, onError } = xdownOptions(Number(clue.metadata[`${key}:line`] ?? clue.line))
-        const display = parseXDown(clue.metadata[key], { media, onError })
-        processedMetadata[`${key}:display`] = display
-        processedMetadata[`${key}:plain`] = xdownToPlainText(display)
-      }
-    }
-
-    const hasFields = Object.keys(processedMetadata).length > 0
-
-    // A Schrödinger slot lists each of its fills on the clue line. Only an answer from the annotation has splits
-    const answers: ClueAnswer[] = []
-    clue.answers.forEach((written, i) => {
-      const annotated = clue.annotated?.has(i)
-      const answer = annotated ? removeSplits(written) : written
-      if (answers.some((a) => a.answer === answer)) return
-      const { splits, rebusInternalSplits } = annotated ? parseSplitsFromAnswer(written, splitChar, tiles) : {}
-      answers.push({ answer, ...(splits ? { splits } : {}), ...(rebusInternalSplits ? { rebusInternalSplits } : {}) })
-    })
-    const [primary] = answers
+    const metadata = clueMetadata(clue)
+    const answers = clueAnswers(clue, tiles)
+    const primary = answers[0]
 
     arr.push({
       body: clue.question,
-      answer: primary.answer,
+      answer: primary?.answer ?? "",
       answers,
       number: clue.num,
       position: positionData.position,
       tiles,
-      metadata: hasFields ? processedMetadata : undefined,
+      metadata,
       display: clue.display,
       plain: xdownToPlainText(clue.display),
       direction: dirKey,
-      ...(primary.splits ? { splits: primary.splits } : {}),
-      ...(primary.rebusInternalSplits ? { rebusInternalSplits: primary.rebusInternalSplits } : {}),
+      ...(primary?.splits ? { splits: primary.splits } : {}),
+      ...(primary?.rebusInternalSplits ? { rebusInternalSplits: primary.rebusInternalSplits } : {}),
+    })
+  }
+
+  // Uniclues ('1. ...', for both entries starting at that square) and other references ('1-2. ...') aren't placed
+  if (rawInput.otherClues.length) {
+    json.clues.other = rawInput.otherClues.map((clue) => {
+      const other: OtherClue = {
+        reference: clue.reference,
+        body: clue.question,
+        display: clue.display,
+        plain: xdownToPlainText(clue.display),
+        answer: "",
+        answers: clueAnswers(clue),
+      }
+      other.answer = other.answers[0]?.answer ?? ""
+      if (clue.num !== undefined) {
+        other.number = clue.num
+        const square = positionsByClueNumber[clue.num]
+        if (square) other.position = square.position
+        else addSyntaxError(`There's no square numbered ${clue.num} for the uniclue '${clue.reference}.'`, clue.line)
+      }
+      const metadata = clueMetadata(clue)
+      if (metadata) other.metadata = metadata
+      return other
     })
   }
 
@@ -667,6 +671,44 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
 
   json.report.success = json.report.errors.length === 0
   return json
+
+  /** A clue's metadata, with the hint and revealer read as xdown, and the answers as written for an editor */
+  function clueMetadata(clue: RawClue | RawOtherClue) {
+    if (editorInfo && clue.metadata) {
+      // The first answer with its split characters (as in 14.x), and everything after the ' ~ ' as written
+      clue.metadata["answer:unprocessed"] = clue.answer
+      clue.metadata["answers:unprocessed"] = clue.answersText
+    }
+
+    // Process hint and revealer metadata through xdown
+    const processedMetadata: RawClue["metadata"] = clue.metadata ? { ...clue.metadata } : {}
+    if (clue.metadata) {
+      for (const key of ["hint", "revealer"] as const) {
+        if (!clue.metadata[key]) continue
+        const { media, onError } = xdownOptions(Number(clue.metadata[`${key}:line`] ?? clue.line))
+        const display = parseXDown(clue.metadata[key], { media, onError })
+        processedMetadata[`${key}:display`] = display
+        processedMetadata[`${key}:plain`] = xdownToPlainText(display)
+      }
+    }
+    return Object.keys(processedMetadata).length > 0 ? processedMetadata : undefined
+  }
+
+  /**
+   * A Schrödinger slot lists each of its fills on the clue line. Only an answer from the annotation has splits, and
+   * without tiles (a clue which isn't placed) a split is the index of the letter before it
+   */
+  function clueAnswers(clue: RawClue | RawOtherClue, tiles?: Tile[]) {
+    const answers: ClueAnswer[] = []
+    clue.answers.forEach((written, i) => {
+      const annotated = clue.annotated?.has(i)
+      const answer = annotated ? removeSplits(written) : written
+      if (answers.some((a) => a.answer === answer)) return
+      const { splits, rebusInternalSplits } = annotated ? parseSplitsFromAnswer(written, splitChar, tiles) : {}
+      answers.push({ answer, ...(splits ? { splits } : {}), ...(rebusInternalSplits ? { rebusInternalSplits } : {}) })
+    })
+    return answers
+  }
 
   /** Puts the '## Bars' section's bars on the tiles, as 'bar-left' and 'bar-top' */
   function applyBars() {
@@ -906,9 +948,12 @@ function getLine(body: string, substr: string) {
   return 1
 }
 
+/** Where a clue line belongs: across and down clues have a direction and number, a uniclue only a number */
+type ClueReference = { reference: string; dir?: "A" | "D"; num?: number }
+
 type ClueParserResponse =
-  | (Omit<RawClue, "metadata"> & { metadata?: RawClue["metadata"] })
-  | { dir: "D" | "A"; num: number; metaKey: string; metaValue: string }
+  | (Omit<RawClue, "metadata" | "dir" | "num"> & ClueReference & { metadata?: RawClue["metadata"] })
+  | (ClueReference & { metaKey: string; metaValue: string })
   | { dir: "D" | "A" | undefined; num: number | undefined; errorMessage: string }
 
 /**
@@ -921,35 +966,54 @@ type ClueParserResponse =
  * then each ' ~ ' separated segment is an answer - of which only the first word counts.
  * The rest of a segment is free-form, and an end-of-line ' // ' annotation carries the answers written with
  * split characters: 'A1. Clue ~ OKGO ~ OKAY // OK|GO OK|AY'
+ *
+ * A ' ~' which ends the line is an empty answer, listed last, and a line with no ' ~ ' has no answer. A reference
+ * which isn't across or down is a uniclue when it's a number alone ('1. ...'), or anything else ('1-2. ...').
  */
 const clueFromLine = (line: string, lineNumber: number, xdownOptions: XDownParseOptions): ClueParserResponse => {
-  const ref = line.match(/^([A-Za-z]?)(\d+)/)
-  const dir = ref?.[1].toUpperCase() as "A" | "D" | ""
-  if (!ref || (dir !== "A" && dir !== "D")) {
-    const message =
-      ref && dir === ""
-        ? `Uniclue clues (a clue number without an A or D) are not supported yet: '${line}'`
-        : `This clue doesn't start with A or D: '${line}'`
+  // A clue's reference runs to the first '.', and a metadata line's to its ' ^', whichever comes first
+  const dot = line.indexOf(".")
+  const hat = line.search(/\s\^/)
+  const isMeta = hat !== -1 && (dot === -1 || hat < dot)
+  if (!isMeta && dot === -1) {
+    // Most likely a clue which is missing the '.' after its reference
+    const start = line.match(/^([AD])(\d+)\b/i)
+    if (start) {
+      const ref = `${start[1].toUpperCase()}${start[2]}`
+      return { dir: ref[0] as "A" | "D", num: parseInt(start[2]), errorMessage: `This clue needs a '.' after its reference, like '${ref}. [clue] ~ [answer]'` }
+    }
+    const message = `This line isn't a clue, which is '[reference]. [clue] ~ [answer]' like 'A1. Big name in bricks? ~ LEGO', or a clue's metadata, '[reference] ^[key]: [value]'`
     return { dir: undefined, num: undefined, errorMessage: message }
   }
 
-  const num = parseInt(ref[2])
-  const rest = line.slice(ref[0].length)
+  const reference = line.slice(0, isMeta ? hat : dot).trim()
+  const acrossOrDown = reference.match(/^([AD])(\d+)$/i)
+  const dir = acrossOrDown?.[1].toUpperCase() as "A" | "D" | undefined
+  const num = acrossOrDown ? parseInt(acrossOrDown[2]) : /^\d+$/.test(reference) ? parseInt(reference) : undefined
+  // Across and down references are written in uppercase, other references are kept as written
+  const place: ClueReference = dir ? { reference: `${dir}${num}`, dir, num } : { reference, num }
+  if (!reference) {
+    return { dir, num, errorMessage: isMeta ? `This clue metadata needs the clue's reference before the '^', like 'A1 ^Hint: ...'` : `This clue needs a reference before the '.', like 'A1.'` }
+  }
 
   // Clue metadata: `A1 ^Key: value`, the key is case-insensitive
-  const meta = rest.match(/^\s+\^([^:]*):(.*)$/)
-  if (meta) {
-    return { dir, num, metaKey: meta[1].trim().toLowerCase(), metaValue: meta[2].trimStart() }
+  if (isMeta) {
+    const meta = line.slice(hat).trim().match(/^\^([^:]*):(.*)$/)
+    if (!meta) return { dir, num, errorMessage: `This clue metadata needs a ':' after its key, like '${reference} ^Hint: ...'` }
+    return { ...place, metaKey: meta[1].trim().toLowerCase(), metaValue: meta[2].trimStart() }
   }
 
-  const answerSeparator = rest.indexOf(" ~ ")
-  if (!rest.startsWith(".") || answerSeparator === -1) {
-    const message = `This clue does not match either the '${dir}${num}. [clue] ~ [answer]' for a clue, or '${dir}${num} ^[key]: [value]' for a clue's metadata.`
-    return { dir, num, errorMessage: message }
-  }
+  const rest = line.slice(dot + 1)
+  // An empty answer is a ' ~' which ends the line (the line is already trimmed)
+  const hasEmptyAnswer = rest.endsWith(" ~") || rest === "~"
+  const withoutEmptyAnswer = hasEmptyAnswer ? rest.slice(0, -1).trimEnd() : rest
+  const answerSeparator = withoutEmptyAnswer.indexOf(" ~ ")
 
-  const question = rest.slice(1, answerSeparator).trim()
-  const answersText = rest.slice(answerSeparator + 3).trim()
+  const question = (answerSeparator === -1 ? withoutEmptyAnswer : withoutEmptyAnswer.slice(0, answerSeparator)).trim()
+  const answersText = answerSeparator === -1 ? "" : withoutEmptyAnswer.slice(answerSeparator + 3).trim()
+  // For an editor, everything after the first ' ~ ' as written
+  const separatorAsWritten = rest.indexOf(" ~ ")
+  const answersAsWritten = separatorAsWritten === -1 ? "" : rest.slice(separatorAsWritten + 3).trim()
 
   // An end-of-line ' // ' annotation comes after all of the answers
   const annotationStart = answersText.indexOf(" // ")
@@ -965,18 +1029,18 @@ const clueFromLine = (line: string, lineNumber: number, xdownOptions: XDownParse
     .filter(Boolean)
   const annotation = annotationText ? annotationText.split(/\s+/) : []
 
-  if (!answers.length) {
+  if (answerSeparator !== -1 && !answers.length) {
     return { dir, num, errorMessage: `This clue is missing an answer after the ' ~ '` }
   }
+  if (hasEmptyAnswer) answers.push("")
 
   return {
-    dir,
-    num,
+    ...place,
     question,
-    answer: answers[0],
+    answer: answers[0] ?? "",
     answers,
     annotation,
-    answersText,
+    answersText: answersAsWritten,
     display: parseXDown(question, xdownOptions),
     line: lineNumber,
   }

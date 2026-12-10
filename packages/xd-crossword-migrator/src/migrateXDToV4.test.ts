@@ -443,6 +443,11 @@ GS
     const v4 = fixture("v4/design-variants.xd")
     expect(migrateXDToV4(v4)).toEqual(v4)
   })
+
+  it("leaves empty answers, clues without answers, uniclues and other references alone", () => {
+    const v4 = fixture("v4/clues.xd")
+    expect(migrateXDToV4(v4)).toEqual(v4)
+  })
 })
 
 describe("migrateXDToV4 with Windows line endings", () => {

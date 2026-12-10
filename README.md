@@ -5612,7 +5612,7 @@ lost // what 14.x won't read the same, e.g. [{ kind: "unfilled-cell", message: "
 - `decoration: circle` is written as `background: circle`, and a `background` color as `background-light`, with a `background-dark` from the `## Design: dark` section (or the same color when there isn't one)
 - Rebus keys and style characters which 14.x can't read as one cell, like emoji (it splits rows by UTF-16 code unit), get a new character
 
-When 14.x would read something differently it's listed in `lost`, and the xd is still written as well as it can be: unfilled `?` cells (read as the letter `?`), `_` spacers (written as black squares), linked rebus rules (each square keeps its options, in order), a slot's second clue (pre-v4 reads it as the first one's hint), splits 14.x would place elsewhere, xdown line breaks, sounds and videos (written as their text), markup 14.x would read differently (like a `|` in a link's text, which is written as plain text), design properties 14.x's style parser can't read (like `background-image: url(...)`), design variants other than a dark theme's background (like `## Design: solved`), a non-color background on a circled cell (14.x has one background), lines starting with `<!--` (left out, as 14.x skips them as comments), and barred grids with rebuses (14.x won't read those). Running `migrateXDToV4` on the result gives v4 which reads as the same puzzle, apart from what's in `lost`, and writing that as pre-v4 again gives the same file, so a tool which keeps saving pre-v4 doesn't change it each time. The tests check all three against 14.2.0 for every fixture.
+When 14.x would read something differently it's listed in `lost`, and the xd is still written as well as it can be: unfilled `?` cells (read as the letter `?`), `_` spacers (written as black squares), linked rebus rules (each square keeps its options, in order), a slot's second clue (pre-v4 reads it as the first one's hint), uniclues and other clues which aren't across or down, empty answers (a clue with no other answer gets the one its squares spell, as 14.x needs one), splits 14.x would place elsewhere, xdown line breaks, sounds and videos (written as their text), markup 14.x would read differently (like a `|` in a link's text, which is written as plain text), design properties 14.x's style parser can't read (like `background-image: url(...)`), design variants other than a dark theme's background (like `## Design: solved`), a non-color background on a circled cell (14.x has one background), lines starting with `<!--` (left out, as 14.x skips them as comments), and barred grids with rebuses (14.x won't read those). Running `migrateXDToV4` on the result gives v4 which reads as the same puzzle, apart from what's in `lost`, and writing that as pre-v4 again gives the same file, so a tool which keeps saving pre-v4 doesn't change it each time. The tests check all three against 14.2.0 for every fixture.
 
 ### `xd` Extensions
 
@@ -5644,6 +5644,26 @@ D3 ^Hint: Registering with a restaurant. ~ BOOK
 ```
 
 Keys are case-insensitive, they are always lowercase inside the JSON representation and `JSONToXD` writes them lowercase.
+
+#### Empty answers, uniclues and other clues
+
+A `' ~'` which ends a clue line is an empty answer, listed last in `answers` as `{ answer: "" }`, and a clue line with no `' ~ '` has no answers (`answers: []`, and `answer` is `""`):
+
+```
+A5. What's uttered by a mime ~
+A6. Number that pulled a disappearing act ~ TEN ~
+A7. Ten-four
+```
+
+A clue reference is everything before the first `.`. One that isn't across or down is in `clues.other`, which is only set when a puzzle has one, and isn't placed in the grid. A number alone is a [uniclue](https://www.xwordinfo.com/Uniclue), one clue for both entries starting at that square, which also gets the `number` and the square's `position`:
+
+```
+1. Reposition an icon, maybe ~ DRAGANDDROP
+1 ^Hint: Two ways
+1-2. A barber's implement ~ RAZOR
+```
+
+`JSONToXD` writes them after the down clues.
 
 #### Schrödinger Squares
 

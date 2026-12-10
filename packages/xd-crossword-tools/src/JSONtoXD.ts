@@ -1,5 +1,5 @@
 import { serializeDesignRules, spellLetterTile } from "xd-crossword-tools-parser"
-import type { Clue, CrosswordJSON, Tile } from "xd-crossword-tools-parser"
+import type { Clue, CrosswordJSON, OtherClue, Tile } from "xd-crossword-tools-parser"
 
 /** The letters a tile contributes to an answer, with the rest of the answer used to tell a Schrödinger square's values apart */
 const lettersForTile = (tile: Tile, restOfAnswer: string) => {
@@ -126,11 +126,35 @@ export const JSONToXD = (json: CrosswordJSON): string => {
   )
   if (barRows.some((row) => /[|+-]/.test(row))) xd += `\n\n## Bars\n\n${barRows.join("\n")}`
 
+  /**
+   * A clue line and its metadata lines. Answers written with split characters go in an end-of-line annotation
+   * ('~ OKGO ~ OKAY // OK|GO OK|AY'), an empty answer is a ' ~' which ends the line, and a clue with no answers
+   * has no ' ~ '
+   */
+  const clueLines = (reference: string, body: string, answers: { answer: string; withSplits: string }[], metadata: Clue["metadata"]) => {
+    const written = answers.filter((a) => a.answer !== "")
+    const annotation = written.filter((a) => a.withSplits !== a.answer).map((a) => a.withSplits)
+    let line = `${reference}. ${body}`
+    if (written.length) line += ` ~ ${written.map((a) => a.answer).join(" ~ ")}` + (annotation.length ? ` // ${annotation.join(" ")}` : "")
+    if (answers.some((a) => a.answer === "")) line += " ~"
+
+    if (metadata) {
+      let printed = false
+      for (const key of Object.keys(metadata)) {
+        if (key.includes(":")) continue
+        printed = true
+        line += `\n${reference} ^${key}: ${metadata[key]}`
+      }
+      if (printed) line += "\n"
+    }
+    return line
+  }
+
   const getCluesXD = (clues: Clue[], direction: "A" | "D") => {
     return clues
       .map((clue) => {
         const sc = splitChar || "|"
-        const answers = clue.answers?.length ? clue.answers : [{ answer: clue.answer }]
+        const answers = clue.answers?.length ? clue.answers : clue.answer ? [{ answer: clue.answer }] : []
 
         // Pre-v4 '^alt' answers are kept as metadata, so they aren't repeated on the clue line
         const altMetadata = Object.entries(clue.metadata || {})
@@ -138,25 +162,23 @@ export const JSONToXD = (json: CrosswordJSON): string => {
           .map(([_, value]) => String(value).split(sc).join(""))
         const lineAnswers = answers.filter((a, i) => i === 0 || !altMetadata.includes(a.answer))
 
-        // Split characters go in an end-of-line annotation: '~ OKGO ~ OKAY // OK|GO OK|AY'
-        const withSplits = lineAnswers.map((a, i) =>
-          resolveFullClueAnswer(i === 0 ? clue : { ...clue, answer: a.answer, splits: a.splits, rebusInternalSplits: a.rebusInternalSplits }, sc),
-        )
-        const plain = withSplits.map((a) => a.split(sc).join(""))
-        const annotation = withSplits.filter((a, i) => a !== plain[i])
-        const answerText = plain.join(" ~ ") + (annotation.length ? ` // ${annotation.join(" ")}` : "")
+        const withSplits = lineAnswers.map((a, i) => {
+          if (a.answer === "") return { answer: "", withSplits: "" }
+          const spelled = resolveFullClueAnswer(i === 0 ? clue : { ...clue, answer: a.answer, splits: a.splits, rebusInternalSplits: a.rebusInternalSplits }, sc)
+          return { answer: spelled.split(sc).join(""), withSplits: spelled }
+        })
+        return clueLines(`${direction}${clue.number}`, clue.body, withSplits, clue.metadata)
+      })
+      .join("\n")
+  }
 
-        let line = `${direction}${clue.number}. ${clue.body} ~ ${answerText}`
-        if (clue.metadata) {
-          let printed = false
-          for (const key of Object.keys(clue.metadata)) {
-            if (key.includes(":")) continue
-            printed = true
-            line += `\n${direction}${clue.number} ^${key}: ${clue.metadata[key]}`
-          }
-          if (printed) line += "\n"
-        }
-        return line
+  /** Clues which aren't placed have no tiles, so a split is the index of the letter before it */
+  const getOtherCluesXD = (clues: OtherClue[]) => {
+    const sc = splitChar || "|"
+    return clues
+      .map((clue) => {
+        const answers = clue.answers.map((a) => ({ answer: a.answer, withSplits: addSplits(a.answer, sc, a.splits) }))
+        return clueLines(clue.reference, clue.body, answers, clue.metadata)
       })
       .join("\n")
   }
@@ -166,6 +188,12 @@ export const JSONToXD = (json: CrosswordJSON): string => {
 
   xd += `\n\n`
   xd += getCluesXD(json.clues.down, "D")
+
+  // Uniclues and other references, which aren't placed in the grid
+  if (json.clues.other?.length) {
+    xd += `\n\n`
+    xd += getOtherCluesXD(json.clues.other)
+  }
 
   if (json.metapuzzle) {
     xd += `\n\n## Metapuzzle\n\n`

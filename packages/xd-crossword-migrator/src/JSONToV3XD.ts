@@ -12,6 +12,10 @@ export type V3LossKind =
   | "linked-rebus"
   /** A slot's second (and later) clues, as pre-v4 xd reads a repeated clue as the first one's hint */
   | "extra-clue"
+  /** Uniclues and other clues which aren't across or down, which pre-v4 xd doesn't have */
+  | "other-clue"
+  /** An empty answer (a ' ~' which ends the line), and a clue with no answer, which is written with the one its squares spell */
+  | "answer"
   /** Answers which can't be '^alt' answers, as 14.x would add values from them to the slot's Schrödinger squares */
   | "extra-answer"
   /** Splits which 14.x would put in a different place */
@@ -301,7 +305,9 @@ function writeMetadata(json: CrosswordJSON, extra: { rebus: string; splitChar?: 
 function writeClues(json: CrosswordJSON, grid: ReturnType<typeof writeGrid>, barred: boolean, splitChar: string, lost: V3Loss[]) {
   // 14.x only reads splits when the file has a split character, so one is added when an answer has splits. When there
   // isn't one, it uses '-' to line up '^alt' answers
-  const answersOf = (c: Clue) => (c.answers?.length ? c.answers : [{ answer: c.answer, splits: c.splits, rebusInternalSplits: c.rebusInternalSplits }])
+  // An empty answer ('A5. Mime ~') can't be written, so it's left out
+  const answersOf = (c: Clue) =>
+    (c.answers?.length ? c.answers : c.answer ? [{ answer: c.answer, splits: c.splits, rebusInternalSplits: c.rebusInternalSplits }] : []).filter((a) => a.answer !== "")
   const hasSplits = (a: ReturnType<typeof answersOf>[number]) => !!a.splits?.length || Object.values(a.rebusInternalSplits || {}).some((s) => s.length)
   const usesSplits = !barred && [...json.clues.across, ...json.clues.down].some((c) => answersOf(c).some(hasSplits))
   const legacySplitChar = json.meta.splitcharacter || (usesSplits ? splitChar : "-")
@@ -340,6 +346,17 @@ function writeClues(json: CrosswordJSON, grid: ReturnType<typeof writeGrid>, bar
       const splitsLost = (answer: string) => {
         if (barred) barredSplits.add(ref)
         else lost.push({ kind: "splits", message: `14.x would put the splits of ${ref}'s answer '${answer}' in different places, so they aren't written`, clues: [ref] })
+      }
+
+      // 14.x has no empty answers, and needs an answer, so a clue without one gets what its squares spell
+      const hasEmptyAnswer = clue.answers?.some((a) => a.answer === "")
+      if (!answers.length) {
+        const spelled = spellTiles(clue.tiles)
+        const why = hasEmptyAnswer ? "only has an empty answer" : "has no answer"
+        lost.push({ kind: "answer", message: `${ref} ${why}, so it's written with '${spelled}', what its squares spell, as pre-v4 xd needs one`, clues: [ref] })
+        answers.push({ answer: spelled })
+      } else if (hasEmptyAnswer) {
+        lost.push({ kind: "answer", message: `${ref}'s empty answer isn't written, pre-v4 xd doesn't have empty answers`, clues: [ref] })
       }
 
       const [primary, ...rest] = answers
@@ -410,6 +427,11 @@ function writeClues(json: CrosswordJSON, grid: ReturnType<typeof writeGrid>, bar
   const across = writeDirection(json.clues.across, "A")
   const down = writeDirection(json.clues.down, "D")
 
+  for (const clue of json.clues.other || []) {
+    const kind = clue.number !== undefined ? "uniclue" : "clue"
+    lost.push({ kind: "other-clue", message: `The ${kind} '${clue.reference}. ${clue.body}' isn't written, pre-v4 xd only has across and down clues` })
+  }
+
   if (barredSplits.size) {
     lost.push({
       kind: "splits",
@@ -419,6 +441,18 @@ function writeClues(json: CrosswordJSON, grid: ReturnType<typeof writeGrid>, bar
   }
 
   return { across, down, usesSplits }
+}
+
+/** What a clue's squares spell, a Schrödinger square giving its first option */
+function spellTiles(tiles: Tile[]) {
+  return tiles
+    .map((tile) => {
+      if (tile.type === "letter") return tile.unfilled ? "?" : tile.letter
+      if (tile.type === "rebus") return tile.word
+      if (tile.type === "schrodinger") return optionsOf(tile)[0] ?? ""
+      return ""
+    })
+    .join("")
 }
 
 /** The squares of a clue, as 14.x will read them */
