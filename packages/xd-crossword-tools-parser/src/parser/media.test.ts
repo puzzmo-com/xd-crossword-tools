@@ -53,9 +53,15 @@ describe("the Media section", () => {
     expect(errors(xd.replace(/^(bat|wave|petal-2): .*\n/gm, ""))).toEqual([
       ["title: Media {!a wave | ref: wave!}", "'ref: wave' isn't in the Media section"],
       [expect.stringContaining("A1. Pictured"), "'ref: bat' isn't in the Media section"],
-      ["## Design", "The 'P' style's 'ref(petal-2)' isn't in the Media section"],
+      ["The bat again: {!A small winged mammal | ref: bat!}", "'ref: bat' isn't in the Media section"],
+      ["## Design", "The 'P' style's 'background-image: ref(petal-2)' isn't in the Media section"],
       [expect.stringContaining("D1. Ship's front"), "'ref: wave' isn't in the Media section"],
     ])
+  })
+
+  it("checks a design's foreground-image ref too", () => {
+    const changed = xd.replace("P { background-image: ref(petal-2);", "P { foreground-image: ref(petal-3); background-image: ref(petal-2);")
+    expect(errors(changed)).toEqual([["## Design", "The 'P' style's 'foreground-image: ref(petal-3)' isn't in the Media section"]])
   })
 
   it("errors on lines it can't read, and repeated keys", () => {

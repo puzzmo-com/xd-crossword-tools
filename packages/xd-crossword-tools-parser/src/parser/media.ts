@@ -1,7 +1,6 @@
 /**
  * The `## Media` section holds a puzzle's images, sounds and videos by key, so that a clue or a design can name one
- * with `ref` instead of holding its (often very long) URI. It's from a v4 proposal which hasn't been merged yet:
- * https://github.com/century-arcade/xdformat/pull/43
+ * with `ref` instead of holding its (often very long) URI. Added to v4 in https://github.com/century-arcade/xdformat/pull/43
  *
  *     A17. Pictured: {!A sperm whale | ref: whale!} ~ AHAB
  *
@@ -69,10 +68,13 @@ export function findMedia(media: Media | undefined, key: string): string | undef
   return media && Object.prototype.hasOwnProperty.call(media, lower) ? media[lower] : undefined
 }
 
-/** The key in a design's `background-image: ref(petal)`, or undefined for anything else, like a `url('...')` */
+/** The design properties which hold an image, as `url('...')` or `ref(key)` */
+export const DESIGN_IMAGE_PROPERTIES = ["background-image", "foreground-image"] as const
+
+/** The key in a design image's `ref(petal)`, or undefined for anything else, like a `url('...')` */
 export const designImageRef = (value: string) => value.trim().match(/^ref\((.*)\)$/i)?.[1].trim()
 
-/** The URI of a design's `background-image`, from either `url('...')` or, through the Media section, `ref(key)` */
+/** The URI of a design's `background-image` or `foreground-image`, from either `url('...')` or, through the Media section, `ref(key)` */
 export function designImageURI(value: string, media?: Media): string | undefined {
   const ref = designImageRef(value)
   if (ref !== undefined) return findMedia(media, ref)

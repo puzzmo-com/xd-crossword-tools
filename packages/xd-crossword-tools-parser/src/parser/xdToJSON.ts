@@ -2,13 +2,13 @@ import { getCluePositionsForBoard, PositionWithTiles } from "../utils/clueNumber
 import type { Tile, CrosswordJSON, XDownComponent, ClueAnswer, SchrodingerTile, TileDesignFlags } from "../types"
 import { addHeadersToImplicitSections, hasImplicitSections } from "./implicitSections"
 import { parseXDown, xdownToPlainText, type XDownParseOptions } from "./xdown"
-import { designImageRef, findMedia, isMediaHeader, readMediaSection } from "./media"
+import { DESIGN_IMAGE_PROPERTIES, designImageRef, findMedia, isMediaHeader, readMediaSection } from "./media"
 import { parseDesignRules } from "./design"
 import { parseRebusField } from "./rebus"
 import { UNFILLED_CELL } from "../utils/unfilledCells"
 
 // These are all the sections supported by this parser, xd v4 defines metadata, grid, bars, clues, design and
-// notes - the rest are extensions, apart from media which is proposed for v4
+// media, and notes and start are community conventions - metapuzzle is a Puzzmo extension
 const knownHeaders = ["grid", "clues", "notes", "metadata", "metapuzzle", "start", "design", "bars", "media"] as const
 const mustHave = ["grid", "clues", "metadata"] as const
 
@@ -223,6 +223,8 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
       case "notes":
         // Keep the line breaks, but skip any blank lines before the notes start
         json.notes = json.notes ? json.notes + "\n" + content : content
+        // The notes are xdown, which is read when it's shown, but a 'ref' still has to be in the Media section
+        if (content.includes("{")) parseXDown(content, { media, onError: (msg) => addSyntaxError(msg, line) })
         continue
 
       // Store it for later parsing once we have rebuses
@@ -374,9 +376,11 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     }
 
     for (const [char, rule] of Object.entries(styles)) {
-      const ref = designImageRef(rule["background-image"] || "")
-      if (ref !== undefined && findMedia(media, ref) === undefined) {
-        addSyntaxError(`The '${char}' style's 'ref(${ref})' isn't in the Media section`, design.headerLine)
+      for (const property of DESIGN_IMAGE_PROPERTIES) {
+        const ref = designImageRef(rule[property] || "")
+        if (ref !== undefined && findMedia(media, ref) === undefined) {
+          addSyntaxError(`The '${char}' style's '${property}: ref(${ref})' isn't in the Media section`, design.headerLine)
+        }
       }
     }
 

@@ -5719,7 +5719,7 @@ Metadata values are parsed the same way into `metaDisplay`, e.g. `json.metaDispl
 - Small caps: `{=`<kbd>words</kbd>`=}`
 - Link: `{@`<kbd>words</kbd>` | href: `<kbd>url</kbd>`@}`
 - Image: `{!`<kbd>alt text</kbd>` | src: `<kbd>url</kbd>`; width: 100; height: 50!}` - add `display: block` to put it on its own line. Quote a value which contains a `;`, like a data URI: `src: 'data:image/png;base64,...'`
-- Sound or video: `{%`<kbd>text for when it can't be played</kbd>` | src: `<kbd>url</kbd>`; type: audio%}` - `type` is `audio` or `video` and has to be set. From the same proposal as the [Media section](#media)
+- Sound or video: `{%`<kbd>text for when it can't be played</kbd>` | src: `<kbd>url</kbd>`; type: audio%}` - `type` is `audio` or `video` and has to be set. From the same change as the [Media section](#media)
 - An image, sound or video can use `ref: `<kbd>key</kbd> instead of `src`, to name an item in the [Media section](#media)
 - Literal: `{\`<kbd>text</kbd>`\}` - nothing inside is interpreted, use `{\~\}` for a ` ~ ` in a clue body
 - Line break: `{\\}`
@@ -5876,7 +5876,7 @@ Cells are numbered with the bars in place, so a barred grid can hold rebuses lik
 
 #### Media
 
-A `## Media` section holds a puzzle's images, sounds and videos by key, which keeps long URIs out of the clues and design. This is [proposed for xd v4](https://github.com/century-arcade/xdformat/pull/43) but isn't merged yet, so it could still change.
+A `## Media` section holds a puzzle's images, sounds and videos by key, which keeps long URIs out of the clues and design. It was added to xd v4 in [xdformat#43](https://github.com/century-arcade/xdformat/pull/43).
 
 ```
 ## Clues
@@ -5897,7 +5897,7 @@ tune: data:audio/mpeg;base64,SUQzBAAAAAAA
 petal: data:image/png;base64,iVBORw0KGgo=
 ```
 
-Each value is a URI which runs to the end of the line, without quotes. Keys are letters, digits, `-` and `_`, in any case. The section goes last in the file (strict mode errors when it isn't), and a `ref` which isn't in it is an error.
+Each value is a URI which runs to the end of the line, without quotes. Keys are letters, digits, `-` and `_`, in any case. The section goes last in the file (strict mode errors when it isn't), and a `ref` which isn't in it is an error, in a clue, a metadata field, the notes or a design's `background-image` and `foreground-image`.
 
 The items are in `json.media`, keyed in lowercase. Images and clips in `clue.display` and `metaDisplay` already have their URI, with the `ref` after it, and `designImageURI(value, json.media)` gets the URI for a design's `background-image`. Notes aren't parsed, so pass `{ media: json.media }` to `parseXDown` if you show markup in them.
 

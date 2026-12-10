@@ -116,7 +116,7 @@ Sections are separated by `## Headers`. Grid uses `.` (or `#`) for black squares
 Special features:
 
 - xdown markup: `{/italic/}`, `{*bold*}`, `{@link | href: url@}`, `{!alt | src: url!}`, `{\literal\}` and more
-- The v4 `Rebus:` field (`parser/rebus.ts`) gives keys `|`-separated options (`2=EIGHT|8`), `()` for an empty cell, and links cells with multi-key rules (`12345=CIGAR|PENIS`). Barred grids have a `## Bars` section (`|` left, `-` top, `+` both), which the parser puts on tiles as `bar-left`/`bar-top`. A `## Media` section (`parser/media.ts`, from the unmerged xdformat#43) is last in the file and holds URIs by key, for `ref: key` in images and `{%clip%}`s and `ref(key)` in the design. Pre-v4 syntax (repeated rebus keys, `*` squares with `^alt:`, design bars, splits inside answers) isn't read, only warned about
+- The v4 `Rebus:` field (`parser/rebus.ts`) gives keys `|`-separated options (`2=EIGHT|8`), `()` for an empty cell, and links cells with multi-key rules (`12345=CIGAR|PENIS`). Barred grids have a `## Bars` section (`|` left, `-` top, `+` both), which the parser puts on tiles as `bar-left`/`bar-top`. A `## Media` section (`parser/media.ts`) is last in the file and holds URIs by key, for `ref: key` in images and `{%clip%}`s and `ref(key)` in the design. Pre-v4 syntax (repeated rebus keys, `*` squares with `^alt:`, design bars, splits inside answers) isn't read, only warned about
 
 
 ## Development Tips
