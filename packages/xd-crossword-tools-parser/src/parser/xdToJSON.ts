@@ -81,6 +81,9 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     otherClues: [],
   }
 
+  // Grid rows which already have an error for an emoji made of several code points
+  const gridRowsWithSplitEmoji = new Set<number>()
+
   // Where each Start row came from, to point warnings at the cell once the grid is known
   const startRows: { line: number; content: string; hasSplitEmoji: boolean }[] = []
 
@@ -255,7 +258,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         // One unicode codepoint per cell
         rawInput.tiles.push([...trimmed])
         rawInput.tileLines.push(line)
-        if (strict) addSplitEmojiErrors(content, line, "Grid")
+        if (strict && addSplitEmojiErrors(content, line, "Grid") > 0) gridRowsWithSplitEmoji.add(rawInput.tiles.length - 1)
         continue
       }
 
@@ -514,6 +517,18 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
       `'*' is a pre-v4 Puzzmo Schrödinger square, xd v4 gives the square a rebus key with its options instead: 'Rebus: 1=O|A'. xd-crossword-migrator can convert this file.`,
       rawInput.tileLines[starRow],
     )
+  }
+
+  // Every grid character other than A-Z and the block, spacer and unfilled cells is a rebus key, and should be declared
+  if (strict) {
+    const hasSpecialCells = ["circle", "shaded"].includes(json.meta.special?.trim().toLowerCase() || "")
+    const alreadyWarned = (char: string) => (char === "*" && starRow !== -1) || (hasSpecialCells && /^[a-z]$/.test(char))
+    for (const { char, y, x, count } of undeclaredGridKeys(rawInput.tiles, { ...rebuses, ...schrodingerRebuses }, gridRowsWithSplitEmoji)) {
+      if (alreadyWarned(char)) continue
+      const content = lines[rawInput.tileLines[y]] || ""
+      const col = content.length - content.trimStart().length + [...content.trim()].slice(0, x).join("").length
+      json.report.errors.push({ type: "syntax", position: { col, index: rawInput.tileLines[y] }, length: char.length, message: undeclaredGridKeyMessage(char, count) })
+    }
   }
 
   applyBars()
@@ -1044,6 +1059,33 @@ const clueFromLine = (line: string, lineNumber: number, xdownOptions: XDownParse
     display: parseXDown(question, xdownOptions),
     line: lineNumber,
   }
+}
+
+/** The grid characters which aren't rebus keys: A-Z, blocks, spacers and unfilled cells */
+const isGridLetterOrMarker = (char: string) => /^[A-Z]$/.test(char) || char === "#" || char === "." || char === "_" || char === UNFILLED_CELL
+
+/** Each grid character which is a rebus key without a declaration, at its first cell, with how many cells have it */
+function undeclaredGridKeys(tiles: string[][], declared: Record<string, unknown>, skipRows: Set<number>) {
+  const found = new Map<string, { char: string; y: number; x: number; count: number }>()
+  tiles.forEach((row, y) => {
+    if (skipRows.has(y)) return
+    row.forEach((char, x) => {
+      if (isGridLetterOrMarker(char) || char in declared) return
+      const existing = found.get(char)
+      if (existing) existing.count++
+      else found.set(char, { char, y, x, count: 1 })
+    })
+  })
+  return [...found.values()]
+}
+
+function undeclaredGridKeyMessage(char: string, count: number) {
+  const cells = count > 1 ? ` (in ${count} cells)` : ""
+  if (char === " " || char === "\t") return `The grid has a space${cells}, which isn't a cell: use '#' or '.' for a block, or '_' for a square which doesn't exist`
+  if (/^[a-z]$/.test(char)) {
+    return `The grid has '${char}'${cells}, which is a rebus key in xd v4 as only A-Z are letters, and the Rebus field doesn't declare it. Use '${char.toUpperCase()}', and a '## Design' section for a circled or shaded square`
+  }
+  return `The grid has '${char}'${cells}, which is a rebus key as only A-Z are letters, but the Rebus field doesn't declare it. Declare it, like 'Rebus: ${char}=${char}', or use a letter`
 }
 
 export const stringGridToTiles = (

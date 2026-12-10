@@ -5694,7 +5694,7 @@ D3. Complement to borrow ~ LEND
 D4. Former intimates ~ EXES
 ```
 
-Here the `1` cell accepts either `O` or `A`, and each clue line lists its slot's fills. Options can be more than one letter (`rebus: 1=OR|AR`), `()` is a cell which is correct when left empty (`rebus: 1=()|H`), and a rule with several keys links cells which change together: `rebus: 12345=CIGAR|PENIS` accepts CIGAR or PENIS, but never CEGIR.
+Here the `1` cell accepts either `O` or `A`, and each clue line lists its slot's fills. Any grid character other than A-Z, `#`, `.`, `_` and `?` is a rebus key, and strict mode errors for one the Rebus field doesn't declare. Options can be more than one letter (`rebus: 1=OR|AR`), `()` is a cell which is correct when left empty (`rebus: 1=()|H`), and a rule with several keys links cells which change together: `rebus: 12345=CIGAR|PENIS` accepts CIGAR or PENIS, but never CEGIR.
 
 In the JSON, these tiles carry `validOptions`: every option in order, the first being the solution. A tile from a rule with several keys is `linked`, and linked tiles are solved when they all hold their value from the same position in `validOptions`. `isGridSolved(tiles, entries)` checks a grid this way.
 
