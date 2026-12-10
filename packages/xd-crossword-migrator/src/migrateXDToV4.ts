@@ -2,6 +2,7 @@ import { addHeadersToImplicitSections, hasImplicitSections } from "./legacyParse
 import { parseXDown, serializeXDown } from "./legacyParser/xdown"
 import { type DesignStyles, parseDesignRules, serializeDesignRules } from "./legacyParser/design"
 import { parseRebusField, serializeRebusField, type RebusRule } from "./legacyParser/rebus"
+import { REBUS_KEY_CANDIDATES } from "./rebusKeys"
 import {
   type Cell,
   type LegacyPuzzle,
@@ -20,6 +21,16 @@ export interface MigrateOptions {
    * writers use titlecase (`Title:`, `A1 ^Hint:`).
    */
   keyCase?: "lowercase" | "titlecase"
+  /**
+   * How pre-v4 Puzzmo `*` squares are written. By default each square gets a rebus key with its own options,
+   * `❶=C|D ❷=A|O ❸=T|G` for CAT and DOG. In v4 those options are independent, so CAG reads as a fill too, and only a
+   * player which matches up the options' positions in a word (as Puzzmo's does) keeps to CAT and DOG.
+   *
+   * With `true`, `*` squares which share a word, or are joined through crossing words, become one linked rule
+   * which says that in v4: `❶❷❸=CAT|DOG`. Squares with different numbers of options can't be lined up, so
+   * they keep a key each. Only `*` squares are linked, a Rebus field's repeated keys (`1=O 1=A`) keep their rule.
+   */
+  linkSchrodingerSquares?: boolean
 }
 
 /** Keys with more than one word, so titlecase knows where the words start */
@@ -66,7 +77,7 @@ function formatKey(key: string, keyCase: "lowercase" | "titlecase") {
  * - `<!-- -->` comment lines are removed, xd doesn't support comments
  * - Pre-v4 xdown: `{@text|url@}` links, `{![url|alt]!}` images and `{#text|light|dark#}` colors become
  *   attribute based, and text which v4 would read as markup (`{$`, ` ~ ` in a clue body) is escaped
- * - A clue body which contained ' ~ ' (pre-v4 bodies ran to the last ' ~ ') gets it escaped
+ * - A clue body which contained ' ~ ', or starts or ends with '~', gets it escaped (pre-v4 bodies ran to the last ' ~ ')
  * - Split characters move out of answers into an end-of-line annotation: `~ OK|GO ~ OK|AY` becomes `~ OKGO ~ OKAY // OK|GO OK|AY`
  * - A duplicated clue line which repeats the answer, which pre-v4 Puzzmo used as a hint, becomes `^hint:` metadata
  * - The v3 `Special: circle|shaded` field and lowercase grid cells become a `## Design` section
@@ -75,7 +86,9 @@ function formatKey(key: string, keyCase: "lowercase" | "titlecase") {
  * - The `Rebus` field: repeated keys (`1=O 1=A`) become '|' options (`1=O|A`), rules joined with ',' are split
  *   up, values v4 can't read are escaped, and a `?` key moves to an unused character
  * - Pre-v4 Puzzmo `*` squares get a rebus key whose options come from the answers through them, and `^alt:`
- *   answers move onto the clue line: `C*NE` with `A6 ^alt: CANE` becomes `C1NE`, `1=O|A` and `~ CONE ~ CANE`
+ *   answers move onto the clue line: `C*NE` with `A6 ^alt: CANE` becomes `C❶NE`, `❶=O|A` and `~ CONE ~ CANE`.
+ *   With `{ linkSchrodingerSquares: true }` the squares of a word share a linked rule: `❶❷❸=CAT|DOG`
+ * - New rebus keys are circled numbers (❶, ❷…), which can't be mistaken for part of an answer
  * - Answers which spelled a rebus with its key (`~ C1NE`) spell it out
  * - Metadata field names and clue metadata keys are written in lowercase (`title:`, `A1 ^hint:`), or titlecase
  *   with `{ keyCase: "titlecase" }` (`Title:`, `A1 ^Hint:`)
@@ -107,7 +120,7 @@ export function migrateXDToV4(xd: string, options: MigrateOptions = {}): string 
   // Clues are read up-front, '*' squares get their values from every answer which goes through them
   const clueSection = section("clues")
   const clueLines = clueSection ? readClueSection(clueSection.lines, puzzle, splitChar) : new Map<number, ClueLine>()
-  const stars = migrateStarSquares(puzzle, clueLines, keys, splitChar)
+  const stars = migrateStarSquares(puzzle, clueLines, keys, splitChar, !!options.linkSchrodingerSquares)
 
   // Metadata
   const metadata = section("metadata")
@@ -228,12 +241,16 @@ export function migrateXDToV4(xd: string, options: MigrateOptions = {}): string 
  * understands the old positional links/images/colors, so if it doesn't complain the string is fine.
  */
 function migrateXDown(str: string, isClueBody = false) {
-  const needsEscaping = isClueBody && str.includes(" ~ ")
+  // A clue body sits between 'A1. ' and ' ~ ', so a '~' at either end of it would be read as the separator too
+  const needsEscaping = isClueBody && ` ${str} `.includes(" ~ ")
   if (!str.includes("{") && !needsEscaping) return str
 
   let deprecated = false
   const components = parseXDown(str, { onDeprecated: () => (deprecated = true) })
-  return deprecated || needsEscaping ? serializeXDown(components) : str
+  if (!deprecated && !needsEscaping) return str
+
+  const migrated = serializeXDown(components)
+  return isClueBody ? migrated.replace(/^~(?= |$)/, "{\\~\\}").replace(/(?<= )~$/, "{\\~\\}") : migrated
 }
 
 /** Adds a metadata field after the last one, indented like the others */
@@ -274,7 +291,7 @@ function readClueSection(lines: string[], puzzle: LegacyPuzzle, splitChar?: stri
 
 /**
  * Pre-v4 clue bodies ran to the *last* ' ~ ', in v4 they run to the first and each ' ~ ' after
- * that is another answer. When a line has more than one, use whichever reading fits the grid.
+ * that is another answer. When the two read a line differently, use whichever reading fits the grid.
  */
 function readClueLine(line: string, puzzle: LegacyPuzzle, splitChar?: string) {
   const ref = line.match(/^([AD])(\d+)\./i)
@@ -285,13 +302,14 @@ function readClueLine(line: string, puzzle: LegacyPuzzle, splitChar?: string) {
 
   const dir = ref[1]
   const num = Number(ref[2])
+  const v4 = { dir, num, body: segments[0].replace(/^\s/, ""), answers: segments.slice(1) }
+
+  // 14.x's clue regex: one space after the '.', then a body which can end in a '~' ('D6. ~ ~ TILDE' has the body '~')
+  const legacyParts = rest.match(/^\s(.*)\s~\s(.*)$/)
+  if (!legacyParts || (legacyParts[1] === v4.body && v4.answers.length === 1)) return v4
+
+  const legacy = { dir, num, body: legacyParts[1], answers: [legacyParts[2]] }
   const tiles = slotTiles(puzzle, `${dir.toUpperCase()}${num}`)
-
-  const body = (str: string) => str.replace(/^\s/, "")
-  const v4 = { dir, num, body: body(segments[0]), answers: segments.slice(1) }
-  if (segments.length === 2) return v4
-
-  const legacy = { dir, num, body: body(segments.slice(0, -1).join(" ~ ")), answers: segments.slice(-1) }
   const fits = (answer: string) => !!tiles && slotFits(tiles, answer, splitChar)
   return !fits(v4.answers[0]) && fits(legacy.answers[0]) ? legacy : v4
 }
@@ -355,9 +373,6 @@ function replaceFirstWord(segment: string, fn: (word: string) => string) {
 
 // Rebus keys
 
-/** Characters which can become a new rebus key, in the order they are used */
-const KEY_CANDIDATES = [..."123456789@$%&+!<>0", ...Array.from({ length: 20 }, (_, i) => String.fromCodePoint(0x2460 + i))]
-
 /** Hands out rebus keys which the file doesn't use yet */
 class KeyPicker {
   private used: Set<string>
@@ -365,7 +380,7 @@ class KeyPicker {
     this.used = new Set([...puzzle.grid.flat(), ...puzzle.rebus.rules.flatMap((r) => r.keys), ...puzzle.rebus.unreadable.map((r) => r.split("=")[0]).flatMap((k) => [...k])])
   }
   next() {
-    const key = KEY_CANDIDATES.find((c) => !this.used.has(c))
+    const key = REBUS_KEY_CANDIDATES.find((c) => !this.used.has(c))
     if (!key) throw new Error("xd-crossword-migrator: ran out of characters to use as rebus keys")
     this.used.add(key)
     return key
@@ -456,9 +471,11 @@ function spellOutRebusKeys(word: string, tiles: LegacyTile[] | undefined, puzzle
  * they were read: a clue's first answer and its '^alt's, then the rest of its answers. Like the parser did,
  * only a clue with more than one answer adds values. Squares with the same options share a key.
  *
+ * With `link`, squares in the same words share a linked rule instead, see `linkStarSquares`.
+ *
  * '^alt' answers through a square from the Rebus field add their values to its options too.
  */
-function migrateStarSquares(puzzle: LegacyPuzzle, clueLines: Map<number, ClueLine>, keys: KeyPicker, splitChar?: string) {
+function migrateStarSquares(puzzle: LegacyPuzzle, clueLines: Map<number, ClueLine>, keys: KeyPicker, splitChar: string | undefined, link: boolean) {
   const values = new Map<string, string[]>()
   const fallback = new Map<string, string>()
   const extraOptions = new Map<string, string[]>()
@@ -512,6 +529,10 @@ function migrateStarSquares(puzzle: LegacyPuzzle, clueLines: Map<number, ClueLin
     tiles.forEach((tile, t) => tile.type === "star" && first[t] !== undefined && !fallback.has(cellKey(cells[t])) && fallback.set(cellKey(cells[t]), first[t]!))
   }
 
+  const optionsOf = (cell: string) => values.get(cell) || (fallback.has(cell) ? [fallback.get(cell)!] : [])
+  const linked = new Map<string, LinkedSquares>()
+  if (link) for (const group of linkStarSquares(puzzle, optionsOf)) group.cells.forEach((cell) => linked.set(cell, group))
+
   // Give each set of options a key, a single letter can go straight into the grid
   const cells = new Map<string, string>()
   const rules: RebusRule[] = []
@@ -519,7 +540,19 @@ function migrateStarSquares(puzzle: LegacyPuzzle, clueLines: Map<number, ClueLin
   puzzle.tiles.forEach((row, y) =>
     row.forEach((tile, x) => {
       if (tile.type !== "star") return
-      const options = values.get(cellKey([y, x])) || (fallback.has(cellKey([y, x])) ? [fallback.get(cellKey([y, x]))!] : [])
+
+      // A linked rule's keys are handed out together at its first square, which comes first in reading order
+      const group = linked.get(cellKey([y, x]))
+      if (group) {
+        if (cellKey([y, x]) === group.cells[0]) {
+          const groupKeys = group.cells.map(() => keys.next())
+          group.cells.forEach((cell, i) => cells.set(cell, groupKeys[i]))
+          rules.push({ keys: groupKeys, options: group.options })
+        }
+        return
+      }
+
+      const options = optionsOf(cellKey([y, x]))
       if (!options.length) return
       if (options.length === 1 && /^[A-Z]$/.test(options[0])) {
         cells.set(cellKey([y, x]), options[0])
@@ -539,6 +572,43 @@ function migrateStarSquares(puzzle: LegacyPuzzle, clueLines: Map<number, ClueLin
 }
 
 const cellKey = ([y, x]: Cell) => `${y},${x}`
+
+/** '*' squares (as `cellKey`s) in reading order which share a linked rule, each option has a value for every square */
+type LinkedSquares = { cells: string[]; options: string[][] }
+
+/**
+ * For `linkSchrodingerSquares`. Puzzmo's player takes a Schrödinger square's options as going with the options in
+ * the same position in the other Schrödinger squares of its across and down words, so `❶=G|B ❷=O|L ❸=L|U ❹=D|E`
+ * in one word only allows GOLD or BLUE. This finds the '*' squares which that joins together, through the words
+ * they share, and gives each group a linked rule with an option per position: `❶❷❸❹=GOLD|BLUE`.
+ *
+ * A group whose squares have different numbers of options isn't linked, as not every option has a partner in each
+ * of the other squares, and a square on its own isn't either. Those squares keep a key each.
+ */
+function linkStarSquares(puzzle: LegacyPuzzle, optionsOf: (cell: string) => string[]): LinkedSquares[] {
+  // Squares sharing a word end up with the same root, '*' squares with one value are letters or a plain rebus
+  const parent = new Map<string, string>()
+  const root = (cell: string): string => (parent.get(cell) === cell ? cell : root(parent.get(cell)!))
+  puzzle.tiles.forEach((row, y) =>
+    row.forEach((tile, x) => {
+      if (tile.type === "star" && optionsOf(cellKey([y, x])).length > 1) parent.set(cellKey([y, x]), cellKey([y, x]))
+    }),
+  )
+  for (const slot of [...puzzle.slots.across.values(), ...puzzle.slots.down.values()]) {
+    const [first, ...others] = slot.map(cellKey).filter((cell) => parent.has(cell))
+    for (const cell of others) parent.set(root(cell), root(first))
+  }
+
+  const groups = new Map<string, string[]>()
+  for (const cell of parent.keys()) groups.set(root(cell), [...(groups.get(root(cell)) || []), cell])
+
+  return [...groups.values()].flatMap((cells) => {
+    const count = optionsOf(cells[0]).length
+    if (cells.length < 2 || cells.some((cell) => optionsOf(cell).length !== count)) return []
+    return [{ cells, options: Array.from({ length: count }, (_, i) => cells.map((cell) => optionsOf(cell)[i])) }]
+  })
+}
+
 const isOneKeyRule = (puzzle: LegacyPuzzle, key: string) => puzzle.rebus.rules.some((r) => r.keys.length === 1 && r.keys[0] === key)
 
 /** What an answer puts in each square of its slot, a rebus key in a square's place is that rebus */

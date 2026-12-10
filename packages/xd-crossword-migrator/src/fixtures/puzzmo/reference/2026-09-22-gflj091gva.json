@@ -1,6 +1,6 @@
 {
   "errors": [],
-  "reread": [],
+  "reread": ["across4"],
   "keyed": [],
   "puzzle": {
     "tiles": [
@@ -12,7 +12,7 @@
     ],
     "clues": [
       {"direction":"across","number":1,"answers":[["FAM",null]],"display":[["text","People who feel like home, for short"]]},
-      {"direction":"across","number":4,"answers":[["~",null]],"display":[["text",""]]},
+      {"direction":"across","number":4},
       {"direction":"across","number":6,"answers":[["SHOES",null]],"display":[["text","Foot prisons"]]},
       {"direction":"across","number":7,"answers":[["POOLS",null]],"display":[["text","Settings for some summer parties"]]},
       {"direction":"across","number":8,"answers":[["PRAY",null]],"display":[["text","\"I was staring at the sky, just looking for a star / To ___ on, or wish on, or something like that\" (Fiona Apple lyric)"]]},

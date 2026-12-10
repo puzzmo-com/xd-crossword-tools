@@ -16,7 +16,7 @@ splitcharacter: |
 emoji: 👋
 originaltitle: 01 ?? Qué onda?
 publishdate: 2026-07-01
-rebus: 1=A|E|O
+rebus: ❶=A|E|O
 
 ## Grid
 
@@ -24,7 +24,7 @@ AYE..
 HOLA.
 AGILE
 .AXIS
-AMIG1
+AMIG❶
 DARN.
 OTS..
 

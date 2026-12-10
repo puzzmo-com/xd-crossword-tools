@@ -1,9 +1,13 @@
 import { readFileSync } from "fs"
+import { createRequire } from "module"
 import { join } from "path"
 import { describe, it, expect } from "vitest"
 // The parser is only a dev dependency, it checks that the migrated files read as v4
 import { xdToJSON, type CrosswordJSON } from "xd-crossword-tools-parser"
 import { migrateXDToV4 } from "./migrateXDToV4"
+
+/** 14.2.0, the last parser which only read pre-v4 xd */
+const v14: { xdToJSON: (xd: string) => any } = createRequire(import.meta.url)("xd-crossword-tools-parser-v14")
 
 const fixture = (name: string) => readFileSync(join(__dirname, "fixtures", name), "utf8")
 
@@ -153,8 +157,8 @@ D4. Former intimates ~ EXES
 
   it("gives pre-v4 Puzzmo '*' squares a rebus key, and moves '^alt' answers onto the clue line", () => {
     const migrated = migrateXDToV4(legacy)
-    expect(migrated).toContain("rebus: 1=O|A\n")
-    expect(migrated).toContain("C1NE\n")
+    expect(migrated).toContain("rebus: ❶=O|A\n")
+    expect(migrated).toContain("C❶NE\n")
     expect(migrated).toContain("A6. Sugar ____ ~ CONE ~ CANE\n")
     expect(migrated).toContain("D2. Apple tech ~ IPOD ~ IPAD\n")
     expect(migrated).not.toContain("^alt")
@@ -163,9 +167,78 @@ D4. Former intimates ~ EXES
   it("spells out rebuses which an answer wrote with their key", () => {
     const xd = `## Metadata\n\ntitle: Rebus inside\nrebus: 1=AR 2=OR\n\n## Grid\n\nTILE\nAPEX\nC*NE\nODDS\n\n## Clues\n\nA6. Sugar ____ ~ C1NE\nA6 ^alt: C2NE\n`
     const migrated = migrateXDToV4(xd)
-    expect(migrated).toContain("rebus: 1=AR 2=OR 3=AR|OR\n")
-    expect(migrated).toContain("C3NE\n")
+    expect(migrated).toContain("rebus: 1=AR 2=OR ❶=AR|OR\n")
+    expect(migrated).toContain("C❶NE\n")
     expect(migrated).toContain("A6. Sugar ____ ~ CARNE ~ CORNE\n")
+  })
+
+  describe("with linkSchrodingerSquares", () => {
+    // GOLD or BLUE across, and each down has the letter of one of them
+    const goldBlue = `## Metadata
+
+title: Gold or blue
+
+## Grid
+
+****
+AREA
+SEAL
+HAYS
+
+## Clues
+
+A1. Medal colour ~ GOLD
+A1 ^alt: BLUE
+A5. Region ~ AREA
+A6. Arctic swimmer ~ SEAL
+A7. Barn bales ~ HAYS
+
+D1. Cut ~ GASH
+D1 ^alt: BASH
+D2. Second down ~ OREA
+D2 ^alt: LREA
+D3. Third down ~ LEAY
+D3 ^alt: UEAY
+D4. Fourth down ~ DALS
+D4 ^alt: EALS
+`
+
+    it("links the '*' squares of a word, which Puzzmo's player matches up by position", () => {
+      expect(migrateXDToV4(goldBlue)).toContain("rebus: ❶=G|B ❷=O|L ❸=L|U ❹=D|E\n")
+
+      const migrated = migrateXDToV4(goldBlue, { linkSchrodingerSquares: true })
+      expect(migrated).toContain("rebus: ❶❷❸❹=GOLD|BLUE\n")
+      expect(migrated).toContain("\n❶❷❸❹\n")
+      expect(migrated).toContain("A1. Medal colour ~ GOLD ~ BLUE\n")
+      expect(migrated).toContain("D1. Cut ~ GASH ~ BASH\n")
+
+      const json = xdToJSON(migrated)
+      expect(json.report.errors).toEqual([])
+      expect(json.tiles[0].map((t) => t.type === "schrodinger" && [t.validOptions, t.linked])).toEqual([
+        [["G", "B"], "❶❷❸❹"],
+        [["O", "L"], "❶❷❸❹"],
+        [["L", "U"], "❶❷❸❹"],
+        [["D", "E"], "❶❷❸❹"],
+      ])
+    })
+
+    it("links squares joined through a crossing word", () => {
+      // Each across word has one '*' square, and the down word goes through both
+      const xd = `## Metadata\n\ntitle: Crossing\n\n## Grid\n\nC*T\nAXA\nB*B\n\n## Clues\n\nA1. Pet ~ CAT\nA1 ^alt: COT\nA4. Middle ~ AXA\nA5. Bottom ~ BIB\nA5 ^alt: BOB\n\nD1. Taxi ~ CAB\nD2. Middle ~ AXI\nD2 ^alt: OXO\nD3. Bill ~ TAB\n`
+      const migrated = migrateXDToV4(xd, { linkSchrodingerSquares: true })
+      expect(migrated).toContain("rebus: ❶❷=AI|OO\n")
+      expect(migrated).toContain("\nC❶T\nAXA\nB❷B\n")
+      expect(xdToJSON(migrated).report.errors).toEqual([])
+    })
+
+    it("leaves squares with different numbers of options with a key each", () => {
+      const xd = `## Metadata\n\ntitle: Uneven\n\n## Grid\n\n**\nAB\n\n## Clues\n\nA1. Top ~ OX\nA1 ^alt: AY\nA1 ^alt2: UY\nA3. Bottom ~ AB\n\nD1. Left ~ OA\nD2. Right ~ XB\n`
+      expect(migrateXDToV4(xd, { linkSchrodingerSquares: true })).toContain("rebus: ❶=O|A|U ❷=X|Y\n")
+    })
+
+    it("leaves a '*' square on its own with its own key", () => {
+      expect(migrateXDToV4(legacy, { linkSchrodingerSquares: true })).toEqual(migrateXDToV4(legacy))
+    })
   })
 
   it("copies sections it doesn't know about as they are", () => {
@@ -187,6 +260,34 @@ C1NE
 A1. Sugar ____ ~ CONE ~ CANE
 `
     expect(migrateXDToV4(xd)).toEqual(xd)
+  })
+
+  it("escapes a '~' at either end of a clue body, which v4 would read as the answer separator", () => {
+    const xd = `## Metadata
+
+title: Tildes
+
+## Grid
+
+TILDE
+.....
+ESC..
+.....
+ESC..
+
+## Clues
+
+A1. ~ ~ TILDE
+A2. ~ neighbor ~ ESC
+A3. Key above ~ ~ ESC
+`
+    const migrated = migrateXDToV4(xd)
+    expect(migrated).toContain("A1. {\\~\\} ~ TILDE\nA2. {\\~\\} neighbor ~ ESC\nA3. Key above {\\~\\} ~ ESC\n")
+
+    // 14.x, which these files were written for, reads the same clues as v4 does now
+    const clues = (json: any) => json.clues.across.map((c: any) => ({ display: c.display, answer: c.answer }))
+    expect(clues(xdToJSON(migrated))).toEqual(clues(v14.xdToJSON(xd)))
+    expect(migrateXDToV4(migrated)).toEqual(migrated)
   })
 
   it("converts an image written without square brackets, which is how the pre-v4 docs had it", () => {
@@ -304,10 +405,10 @@ describe("migrateXDToV4 and '?'", () => {
   it("moves a '?' rebus key to an unused character, as '?' is reserved for unfilled cells", () => {
     const xd = `## Metadata\n\ntitle: Old\nrebus: ?=HEART 2=X?Y\n\n## Grid\n\n?S2\n\n## Clues\n\nA1. Lonely ~ HEARTSX?Y\n`
     const migrated = migrateXDToV4(xd)
-    expect(migrated).toContain("rebus: 1=HEART 2=X?Y\n")
-    expect(migrated).toContain("\n1S2\n")
+    expect(migrated).toContain("rebus: ❶=HEART 2=X?Y\n")
+    expect(migrated).toContain("\n❶S2\n")
     expect(xdToJSON(migrated).report.warnings).toEqual([])
-    expect(xdToJSON(migrated).tiles[0][0]).toEqual({ type: "rebus", symbol: "1", word: "HEART" })
+    expect(xdToJSON(migrated).tiles[0][0]).toEqual({ type: "rebus", symbol: "❶", word: "HEART" })
   })
 })
 

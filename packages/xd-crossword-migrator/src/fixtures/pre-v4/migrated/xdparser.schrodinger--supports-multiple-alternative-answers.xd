@@ -2,10 +2,10 @@
 ## Metadata
 title: Multiple Alternatives
 author: Test
-rebus: 1=A|X|Y|Z
+rebus: ❶=A|X|Y|Z
 
 ## Grid
-1BC
+❶BC
 DEF
 GHI
 

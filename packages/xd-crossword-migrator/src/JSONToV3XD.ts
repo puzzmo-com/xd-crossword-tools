@@ -1,5 +1,6 @@
 import type { Clue, CrosswordJSON, Position, Tile, XDownComponent } from "xd-crossword-tools-parser"
 import { parseXDown } from "./legacyParser/xdown"
+import { REBUS_KEY_CANDIDATES } from "./rebusKeys"
 
 /** The kinds of xd v4 features which pre-v4 xd has no way to write */
 export type V3LossKind =
@@ -134,13 +135,6 @@ type V3Tile =
   | { type: "rebus"; symbol: string; word: string }
   | { type: "schrodinger"; symbol: string; validOptions: string[] }
 
-/** Characters which can become a rebus key, in the order they are used. 14.x splits grid rows by UTF-16 code unit, so they're all in the BMP */
-const KEY_CANDIDATES = [
-  ..."123456789@$%&+!<>0",
-  ...Array.from({ length: 20 }, (_, i) => String.fromCharCode(0x2460 + i)),
-  ...Array.from({ length: 10 }, (_, i) => String.fromCharCode(0x2776 + i)),
-]
-
 /** Hands out characters which the file doesn't use yet, falling back to the Private Use Area */
 function charPicker(candidates: string[], used: Set<string>) {
   return () => {
@@ -179,7 +173,7 @@ function writeGrid(json: CrosswordJSON, lost: V3Loss[]) {
       if ((tile.type === "rebus" || tile.type === "schrodinger") && tile.symbol) used.add(tile.symbol)
     }
   }
-  const nextKey = charPicker(KEY_CANDIDATES, used)
+  const nextKey = charPicker(REBUS_KEY_CANDIDATES, used)
 
   /** The grid character for each v4 symbol, letter or set of options which needs a rebus key */
   const keys = new Map<string, string>()
