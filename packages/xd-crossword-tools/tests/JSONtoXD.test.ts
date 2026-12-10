@@ -707,6 +707,21 @@ describe("xd v4", () => {
     expect(JSONToXD(json)).toEqual(xd.trimEnd() + "\n")
   })
 
+  it("round-trips a Media section, its refs and clips", () => {
+    const xd = readFileSync(__dirname + "/v4/media.xd", "utf8")
+    const json = xdToJSON(xd, true)
+    expect(json.report.errors).toEqual([])
+    expect(json.report.warnings).toEqual([])
+    expect(JSONToXD(json)).toEqual(xd)
+  })
+
+  it("writes Media after every other section", () => {
+    const xd = readFileSync(__dirname + "/v4/media.xd", "utf8").replace("## Notes", "## Credits\n\nThanks\n\n## Notes")
+    const headers = JSONToXD(xdToJSON(xd)).match(/^## .*/gm)!
+    expect(headers).toContain("## Credits")
+    expect(headers[headers.length - 1]).toBe("## Media")
+  })
+
   it("round-trips splits which fall inside a rebus or Schrödinger square", () => {
     const xd = readFileSync(__dirname + "/v4/splits-in-squares.xd", "utf8")
     const json = xdToJSON(xd, true)

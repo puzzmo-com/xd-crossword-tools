@@ -44,6 +44,12 @@ export type CrosswordJSON = {
     positions: string[][]
   }
 
+  /**
+   * The `## Media` section: the URI of each image, sound and video, keyed by its lowercased name. Images and clips in
+   * `display` already have their URI, use `designImageURI` for a design's `background-image: ref(key)`.
+   */
+  media?: Record<string, string>
+
   /** Info generated during parse which can be passed when
    *  figuring out what is under the cursor. There is an argument in xdToJSON
    * which will have this info included in the results. */
@@ -180,7 +186,10 @@ export interface Position {
 export type XDownComponent =
   | [type: "text", text: string]
   | [type: "linebreak"]
-  | [type: "img", url: string, alt: string, block: boolean, width?: string, height?: string]
+  /** With a `ref` (its key in the Media section) the url is the one from there, and an unset width or height is an empty string */
+  | [type: "img", url: string, alt: string, block: boolean, width?: string, height?: string, ref?: string]
+  /** A sound or a video, the children are what to show when it can't be played. With a `ref` the url is the one from the Media section */
+  | [type: "clip", /** @deprecated  */ text: string, url: string, media: "audio" | "video", children: XDownComponent[], ref?: string]
   | [type: "italics", /** @deprecated  */ text: string, children: XDownComponent[]]
   | [type: "bold", /** @deprecated  */ text: string, children: XDownComponent[]]
   | [type: "strike", /** @deprecated  */ text: string, children: XDownComponent[]]

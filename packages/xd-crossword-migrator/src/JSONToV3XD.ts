@@ -15,7 +15,7 @@ export type V3LossKind =
   | "extra-answer"
   /** Splits which 14.x would put in a different place */
   | "splits"
-  /** xdown which 14.x's markup can't say, like line breaks */
+  /** xdown which 14.x's markup can't say, like line breaks and clips */
   | "xdown"
   /** Design properties which 14.x's style parser can't read */
   | "design"
@@ -56,6 +56,8 @@ export interface V3XDResult {
  *   after the first move to `^alt:`, `^alt1:` lines when 14.x won't read them as more values for the squares
  * - Split characters go back inside the answer (`~ OK|GO`), and `splitcharacter: |` is added when it isn't set
  * - xdown is written in the pre-v4 markup: `{@text|url@}`, `{![url|alt|width|height]!}`, `{#text|light|dark#}`
+ * - Images which name an item in the Media section (`ref: whale`) get its URI. 14.x keeps the section as one it
+ *   doesn't know, so what else uses it (the design and notes) still works once the file is migrated back to v4
  * - The design is wrapped in `<style>`, with a rule per character, and a barred grid gets `form: barred` with its
  *   bars as `bar-left` and `bar-top` styles
  * - Rebus keys which 14.x can't read as one grid cell (like emoji) are given another character
@@ -101,6 +103,9 @@ export function JSONToV3XD(json: CrosswordJSON): V3XDResult {
     }
     sections.push(section(unknown.title, checkComments(unknown.content, `'## ${unknown.title}'`, lost)))
   }
+
+  const media = Object.entries(json.media || {})
+  if (media.length) sections.push(section("Media", media.map(([key, uri]) => `${key}: ${uri}`)))
 
   return { xd: sections.join("\n\n") + "\n", lost }
 }
@@ -563,6 +568,7 @@ function writeMarkup(raw: string, display: XDownComponent[] | undefined): { text
   const components = (display || parseXDown(raw)) as XDownComponent[]
   const lost: string[] = []
   let lineBreaks = false
+  let clips = false
 
   const write = (components: XDownComponent[]): string =>
     components
@@ -593,6 +599,9 @@ function writeMarkup(raw: string, display: XDownComponent[] | undefined): { text
             if (height) parts.push(height)
             return `{!${block ? "!" : ""}[${parts.join("|")}]!}`
           }
+          case "clip":
+            clips = true
+            return write(clipAsText(c))
           case "color":
             return `{#${write(c[4])}|${c[2]}|${c[3]}#}`
         }
@@ -601,6 +610,7 @@ function writeMarkup(raw: string, display: XDownComponent[] | undefined): { text
 
   const text = write(components)
   if (lineBreaks) lost.push("line breaks ('{\\\\}') are written as spaces, pre-v4 markup doesn't have them")
+  if (clips) lost.push("sounds and videos ('{%clip%}') are written as their text, pre-v4 markup doesn't have them")
 
   const reads = (written: string) => JSON.stringify(normaliseMarkup(parseXDown(written, { legacy: true }) as XDownComponent[]))
   if (reads(text) === JSON.stringify(normaliseMarkup(components))) return { text, lost }
@@ -629,6 +639,8 @@ const plainText = (components: XDownComponent[]): string =>
           return c[2]
         case "link":
           return plainText(c[3])
+        case "clip":
+          return plainText(clipAsText(c))
         case "color":
           return plainText(c[4])
         default:
@@ -637,10 +649,14 @@ const plainText = (components: XDownComponent[]): string =>
     })
     .join("")
 
-/** Markup as what it shows: line breaks as the spaces they're written as, neighbouring text joined, the raw text of spans dropped */
+/** A clip's text is for when it can't be played, one without any is '[audio]' or '[video]' so the clue still says it's there */
+const clipAsText = (c: Extract<XDownComponent, [type: "clip", ...unknown[]]>): XDownComponent[] => (plainText(c[4]) ? c[4] : [["text", `[${c[3]}]`]])
+const clipsAsText = (c: XDownComponent): XDownComponent[] => (c[0] === "clip" ? clipAsText(c).flatMap(clipsAsText) : [c])
+
+/** Markup as what it shows: line breaks and clips as the text they're written as, neighbouring text joined, the raw text of spans dropped */
 function normaliseMarkup(components: XDownComponent[]): unknown[] {
   const out: unknown[] = []
-  for (const c of components) {
+  for (const c of components.flatMap(clipsAsText)) {
     const node: unknown =
       c[0] === "text" || c[0] === "linebreak"
         ? ["text", c[0] === "text" ? c[1] : " "]
@@ -650,7 +666,7 @@ function normaliseMarkup(components: XDownComponent[]): unknown[] {
             ? ["color", c[2], c[3], normaliseMarkup(c[4])]
             : c[0] === "img"
               ? ["img", c[1], c[2], !!c[3], c[4] || "", c[5] || ""]
-              : [c[0], normaliseMarkup(c[2])]
+              : [c[0], normaliseMarkup(c[2] as XDownComponent[])]
 
     const last = out[out.length - 1] as unknown[] | undefined
     if ((node as unknown[])[0] === "text" && last?.[0] === "text") last[1] = (last[1] as string) + (node as string[])[1]

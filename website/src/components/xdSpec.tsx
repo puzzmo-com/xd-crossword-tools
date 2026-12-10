@@ -528,6 +528,30 @@ A3. First line{\\\\}second line ~ BREAK`}
         warnings. The migration converts them.
       </p>
 
+      <h3>Media (optional section, proposed)</h3>
+
+      <p>
+        This is <a href="https://github.com/century-arcade/xdformat/pull/43">proposed for v4</a> and not merged yet. A{" "}
+        <code>## Media</code> section, last in the file, holds a puzzle's images, sounds and videos as <code>key: URI</code> lines. An
+        image can use <code>ref</code> instead of <code>src</code> to name one, and so can a clip (<code>{`{%text%}`}</code>), which is a
+        sound or a video with the text to show when it can't be played. A clip needs <code>type: audio</code> or <code>type: video</code>.
+        In the Design section it's <code>background-image: ref(key)</code>.
+      </p>
+
+      <div className="example-block">
+        <pre>
+          {`## Clues
+
+A17. Pictured: {!A sperm whale | ref: whale!} ~ AHAB
+A18. Name this tune: {%Listen | ref: tune; type: audio%} ~ YESTERDAY
+
+## Media
+
+whale: https://example.com/whale.png
+tune: data:audio/mpeg;base64,SUQzBAAAAAAA`}
+        </pre>
+      </div>
+
       <h2>Puzzmo extensions</h2>
 
       <p>

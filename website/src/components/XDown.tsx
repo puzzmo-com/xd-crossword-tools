@@ -50,10 +50,21 @@ const renderComponent = (component: XDownComponent, key: number): React.ReactNod
           key={key}
           src={src}
           alt={alt}
-          width={width}
-          height={height}
+          width={width || undefined}
+          height={height || undefined}
           style={{ display: block ? "block" : "inline", maxWidth: "100%", verticalAlign: "middle" }}
         />
+      )
+    }
+    case "clip": {
+      const [, , src, media, children] = component
+      const fallback = <XDown components={children} />
+      if (!src) return <React.Fragment key={key}>{fallback}</React.Fragment>
+      const Player = media
+      return (
+        <Player key={key} controls preload="none" src={src} style={{ maxWidth: "100%", verticalAlign: "middle" }}>
+          {fallback}
+        </Player>
       )
     }
     default: {

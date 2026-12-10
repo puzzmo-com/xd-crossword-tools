@@ -32,6 +32,24 @@ describe("migrateXDToV4", () => {
     await expect(migrateXDToV4(legacy)).toMatchFileSnapshot("./fixtures/outputs/pre-v4-puzzmo-migrated.xd")
   })
 
+  it("leaves a v4 file's Media section, refs and clips alone", () => {
+    const media = fixture("v4/media.xd")
+    expect(migrateXDToV4(media)).toEqual(media)
+
+    // A pre-v4 link in the same clue means its markup is written out again
+    const mixed = media.replace("Name this kind of poem: ", "Name {@this|https://example.com@} ").replace("Pictured: ", "{@Pictured|https://example.com@} ")
+    const migrated = migrateXDToV4(mixed)
+    expect(migrated).toContain("{%{/Listen/} closely | ref: poem; type: audio%}")
+    expect(migrated).toContain("{!A small winged mammal | ref: bat; width: 20; display: block!}")
+  })
+
+  it("escapes '{%' which was text before v4", () => {
+    const migrated = migrateXDToV4(fixture("v4/media.xd").replace("Ship's front", "About {%5%} of a ship"))
+    const json = xdToJSON(migrated, true)
+    expect(json.report.errors).toEqual([])
+    expect(json.clues.down[0].plain).toBe("About {%5%} of a ship")
+  })
+
   it("removes comments", () => {
     expect(legacy).toContain("<!--")
     expect(migrateXDToV4(legacy)).not.toContain("<!--")

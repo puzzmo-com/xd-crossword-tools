@@ -139,8 +139,8 @@ export const XDEditor = (props: {}) => {
             // xdown: {\literal\} passes through untouched, '{\\}' is a line break
             [/\{\\.*?\\\}/, "xdown-literal"],
             // xdown attributes, e.g. "{@text | href: https://x.com@}" or "{!alt | src: https://x.png; display: block!}"
-            [/\|\s*(href|src|width|height|display|light|dark)\s*:/, "xdown-attr"],
-            [/;\s*(href|src|width|height|display|light|dark)\s*:/, "xdown-attr"],
+            [/\|\s*(href|src|ref|type|width|height|display|light|dark)\s*:/, "xdown-attr"],
+            [/;\s*(href|src|ref|type|width|height|display|light|dark)\s*:/, "xdown-attr"],
             // xdown span delimiters, any ASCII punctuation is a type character
             [/\{[!-\/:-@[-`{-~]/, "xdown"],
             [/[!-\/:-@[-`{-~]\}/, "xdown"],

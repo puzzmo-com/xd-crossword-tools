@@ -220,5 +220,9 @@ export const JSONToXD = (json: CrosswordJSON): string => {
     xd += section.content
   }
 
+  // Media has to be the last section in the file
+  const media = Object.entries(json.media || {})
+  if (media.length) xd = `${xd.trimEnd()}\n\n## Media\n\n${media.map(([key, uri]) => `${key}: ${uri}`).join("\n")}\n`
+
   return xd
 }

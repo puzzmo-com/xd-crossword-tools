@@ -5603,10 +5603,11 @@ lost // what 14.x won't read the same, e.g. [{ kind: "unfilled-cell", message: "
 - Schrödinger squares repeat their rebus key (`1=O 1=A`), and the answers after a clue's first become `^alt:`, `^alt1:` lines, unless 14.x would read them as more values for the squares (it lines answers up with squares one character at a time)
 - Split characters go back inside the answer (`~ OK|GO`), and `splitcharacter: |` is added when it isn't set
 - xdown uses the pre-v4 markup: `{@text|url@}`, `{![url|alt|width|height]!}`, `{#text|light|dark#}`
+- Images which use a `ref` get the URI from the `## Media` section. 14.x keeps the section as one it doesn't know, so the design and notes can still use it once the file is migrated back
 - The design is wrapped in `<style>` with a rule per character, and a barred grid has `form: barred` with its bars as `bar-left` and `bar-top` styles
 - Rebus keys and style characters which 14.x can't read as one cell, like emoji (it splits rows by UTF-16 code unit), get a new character
 
-When 14.x would read something differently it's listed in `lost`, and the xd is still written as well as it can be: unfilled `?` cells (read as the letter `?`), `_` spacers (written as black squares), linked rebus rules (each square keeps its options, in order), a slot's second clue (pre-v4 reads it as the first one's hint), splits 14.x would place elsewhere, xdown line breaks, markup 14.x would read differently (like a `|` in a link's text, which is written as plain text), design properties 14.x's style parser can't read (like `background-image: url(...)`), lines starting with `<!--` (left out, as 14.x skips them as comments), and barred grids with rebuses (14.x won't read those). Running `migrateXDToV4` on the result gives v4 which reads as the same puzzle, apart from what's in `lost`, and writing that as pre-v4 again gives the same file, so a tool which keeps saving pre-v4 doesn't change it each time. The tests check all three against 14.2.0 for every fixture.
+When 14.x would read something differently it's listed in `lost`, and the xd is still written as well as it can be: unfilled `?` cells (read as the letter `?`), `_` spacers (written as black squares), linked rebus rules (each square keeps its options, in order), a slot's second clue (pre-v4 reads it as the first one's hint), splits 14.x would place elsewhere, xdown line breaks, sounds and videos (written as their text), markup 14.x would read differently (like a `|` in a link's text, which is written as plain text), design properties 14.x's style parser can't read (like `background-image: url(...)`), lines starting with `<!--` (left out, as 14.x skips them as comments), and barred grids with rebuses (14.x won't read those). Running `migrateXDToV4` on the result gives v4 which reads as the same puzzle, apart from what's in `lost`, and writing that as pre-v4 again gives the same file, so a tool which keeps saving pre-v4 doesn't change it each time. The tests check all three against 14.2.0 for every fixture.
 
 ### `xd` Extensions
 
@@ -5715,6 +5716,8 @@ Metadata values are parsed the same way into `metaDisplay`, e.g. `json.metaDispl
 - Small caps: `{=`<kbd>words</kbd>`=}`
 - Link: `{@`<kbd>words</kbd>` | href: `<kbd>url</kbd>`@}`
 - Image: `{!`<kbd>alt text</kbd>` | src: `<kbd>url</kbd>`; width: 100; height: 50!}` - add `display: block` to put it on its own line. Quote a value which contains a `;`, like a data URI: `src: 'data:image/png;base64,...'`
+- Sound or video: `{%`<kbd>text for when it can't be played</kbd>` | src: `<kbd>url</kbd>`; type: audio%}` - `type` is `audio` or `video` and has to be set. From the same proposal as the [Media section](#media)
+- An image, sound or video can use `ref: `<kbd>key</kbd> instead of `src`, to name an item in the [Media section](#media)
 - Literal: `{\`<kbd>text</kbd>`\}` - nothing inside is interpreted, use `{\~\}` for a ` ~ ` in a clue body
 - Line break: `{\\}`
 - Inline colours (a Puzzmo extension, still being discussed for the spec): `{#`<kbd>text</kbd>` | light: `<kbd>colour</kbd>`; dark: `<kbd>colour</kbd>`#}`
@@ -5822,6 +5825,7 @@ CSS Properties supported in style:
 - `background: circle` - a circle in the cell
 - `background: shaded` - a shaded cell
 - `background-image: url('...')` - an image drawn in the cell, prefer a data URI
+- `background-image: ref(key)` - the same, with the image from the [Media section](#media)
 - `background-size: N M` - the image spans N cells across and M down, marked on its top-left cell
 - `background-light: #[hex]` - sets the tile's background when in light mode (Puzzmo extension)
 - `background-dark: #[hex]` - sets the tile's background when in dark mode (Puzzmo extension)
@@ -5866,6 +5870,33 @@ DOHI
 ```
 
 Cells are numbered with the bars in place, so a barred grid can hold rebuses like any other. The parser puts the bars on each tile as `design: ["bar-left", "bar-top"]`, and `JSONToXD` writes them back as a Bars section. Pre-v4 Puzzmo files put bars in the design (`bar-top`, `bar-left`) with `form: barred` metadata, which the parser warns about and `migrateXDToV4` converts.
+
+#### Media
+
+A `## Media` section holds a puzzle's images, sounds and videos by key, which keeps long URIs out of the clues and design. This is [proposed for xd v4](https://github.com/century-arcade/xdformat/pull/43) but isn't merged yet, so it could still change.
+
+```
+## Clues
+
+A17. Pictured: {!A sperm whale | ref: whale!} ~ AHAB
+A18. Name this tune: {%Listen | ref: tune; type: audio%} ~ YESTERDAY
+
+## Design
+
+A { background-image: ref(petal) }
+
+A...
+
+## Media
+
+whale: https://example.com/whale.png
+tune: data:audio/mpeg;base64,SUQzBAAAAAAA
+petal: data:image/png;base64,iVBORw0KGgo=
+```
+
+Each value is a URI which runs to the end of the line, without quotes. Keys are letters, digits, `-` and `_`, in any case. The section goes last in the file (strict mode errors when it isn't), and a `ref` which isn't in it is an error.
+
+The items are in `json.media`, keyed in lowercase. Images and clips in `clue.display` and `metaDisplay` already have their URI, with the `ref` after it, and `designImageURI(value, json.media)` gets the URI for a design's `background-image`. Notes aren't parsed, so pass `{ media: json.media }` to `parseXDown` if you show markup in them.
 
 - `## Start`
 
@@ -5935,6 +5966,7 @@ The `xd-crossword-tools-parser` package exports several utility functions for wo
 | `migrateXDToV4`                             | Rewrites an older xd file in xd v4 syntax                            | `xd: string`                                                                              | `string`                                               |
 | `JSONToV3XD`                                | Writes a v4 puzzle as pre-v4 xd, with what that couldn't keep        | `json: CrosswordJSON`                                                                     | `{ xd: string, lost: V3Loss[] }`                       |
 | `parseDesignRules`                          | Parses the style rules from a `## Design` section                    | `text: string`                                                                            | `{ styles, errors }`                                   |
+| `designImageURI`                            | The URI of a design's `background-image`, from a `url()` or `ref()`  | `value: string`, `media?: Record<string, string>`                                         | `string \| undefined`                                  |
 | `isBarredGrid`                              | Whether a crossword uses bars rather than blocks                     | `json: CrosswordJSON`                                                                     | `boolean`                                              |
 | `EditorError`                               | Custom error class for XD parsing errors with line numbers           | `message: string`, `line: number`                                                         | `EditorError`                                          |
 | `hasImplicitSections`                       | Checks if an xd file uses implicit (header-less) sections            | `xd: string`                                                                              | `boolean`                                              |

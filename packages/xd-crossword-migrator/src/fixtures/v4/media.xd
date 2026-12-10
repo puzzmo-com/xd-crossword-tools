@@ -1,0 +1,45 @@
+## Metadata
+
+title: Media {!a wave | ref: wave!}
+author: Orta
+date: 2026-12-08
+editor: Not set
+
+## Grid
+
+BAT
+ODE
+WED
+
+## Clues
+
+A1. Pictured: {!A small winged mammal | ref: bat; width: 20; display: block!} ~ BAT
+A4. Name this kind of poem: {%{/Listen/} closely | ref: poem; type: audio%} ~ ODE
+A5. What they just did: {%| src: https://example.com/wedding.mp4; type: video%} ~ WED
+
+D1. Ship's front ~ BOW
+D1 ^hint: It goes first through {!the sea | ref: wave!}
+
+D2. Fruity drink suffix ~ ADE
+D3. Lasso of TV ~ TED
+
+## Design
+
+P { background-image: ref(petal-2); background-size: 2 2 }
+
+P..
+...
+...
+
+
+## Notes
+
+The bat again: {!A small winged mammal | ref: bat!}
+
+## Media
+
+bat: https://example.com/bat.png?size=1;format=png
+poem: data:audio/mpeg;base64,SUQzBAAAAAAA
+wave: https://example.com/wave.png
+petal-2: data:image/png;base64,iVBORw0KGgo=
+not_used: https://example.com/unused.png

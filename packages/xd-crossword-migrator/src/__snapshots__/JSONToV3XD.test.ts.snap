@@ -12,6 +12,25 @@ exports[`JSONToV3XD > v4/barred.xd 2`] = `
 ]
 `;
 
+exports[`JSONToV3XD > v4/media.xd 2`] = `
+[
+  {
+    "clues": [
+      "A4",
+    ],
+    "kind": "xdown",
+    "message": "A4's clue: sounds and videos ('{%clip%}') are written as their text, pre-v4 markup doesn't have them",
+  },
+  {
+    "clues": [
+      "A5",
+    ],
+    "kind": "xdown",
+    "message": "A5's clue: sounds and videos ('{%clip%}') are written as their text, pre-v4 markup doesn't have them",
+  },
+]
+`;
+
 exports[`JSONToV3XD > v4/rebus-rules.xd 2`] = `
 [
   {

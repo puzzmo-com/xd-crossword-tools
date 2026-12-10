@@ -1,14 +1,15 @@
 import { getCluePositionsForBoard, PositionWithTiles } from "../utils/clueNumbersFromBoard"
 import type { Tile, CrosswordJSON, XDownComponent, ClueAnswer, SchrodingerTile, TileDesignFlags } from "../types"
 import { addHeadersToImplicitSections, hasImplicitSections } from "./implicitSections"
-import { parseXDown, xdownToPlainText } from "./xdown"
+import { parseXDown, xdownToPlainText, type XDownParseOptions } from "./xdown"
+import { designImageRef, findMedia, isMediaHeader, readMediaSection } from "./media"
 import { parseDesignRules } from "./design"
 import { parseRebusField } from "./rebus"
 import { UNFILLED_CELL } from "../utils/unfilledCells"
 
 // These are all the sections supported by this parser, xd v4 defines metadata, grid, bars, clues, design and
-// notes - the rest are extensions
-const knownHeaders = ["grid", "clues", "notes", "metadata", "metapuzzle", "start", "design", "bars"] as const
+// notes - the rest are extensions, apart from media which is proposed for v4
+const knownHeaders = ["grid", "clues", "notes", "metadata", "metapuzzle", "start", "design", "bars", "media"] as const
 const mustHave = ["grid", "clues", "metadata"] as const
 
 export type ParseMode = (typeof knownHeaders)[number] | "unknown"
@@ -144,6 +145,18 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     return json
   }
 
+  // Media is the last section, but the clues and metadata need it for their refs
+  const { media, errors: mediaErrors, notLast } = readMediaSection(lines)
+  if (media) json.media = media
+  mediaErrors.forEach((e) => addSyntaxError(e.message, e.line))
+  if (strict) notLast.forEach((line) => addSyntaxError(`The Media section should be the last section in the file`, line))
+
+  const xdownOptions = (line: number): XDownParseOptions => ({
+    media,
+    onDeprecated: (msg) => addDeprecation(msg, line),
+    onError: (msg) => addSyntaxError(msg, line),
+  })
+
   const seenMetaKeys = new Set<string>()
 
   let mode: ParseMode = "unknown"
@@ -227,7 +240,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
       case "clues": {
         if (trimmed === "") continue
 
-        const clue = clueFromLine(trimmed, line, (msg) => addDeprecation(msg, line))
+        const clue = clueFromLine(trimmed, line, xdownOptions(line))
         if ("errorMessage" in clue) {
           json.report.errors.push({
             type: "clue_msg",
@@ -278,7 +291,8 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         seenMetaKeys.add(key)
 
         json.meta[key] = value
-        json.metaDisplay[key] = parseXDown(value, { onDeprecated: (msg) => addDeprecation(msg, line) })
+        // The Rebus field is plain text, so what looks like markup in it can't be wrong
+        json.metaDisplay[key] = parseXDown(value, { ...xdownOptions(line), ...(key === "rebus" ? { onError: undefined } : {}) })
         if (editorInfo) {
           json.meta[key + ":line"] = line.toString()
         }
@@ -309,6 +323,10 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         json.start.push(newLine)
         continue
       }
+
+      // Already read, see readMediaSection
+      case "media":
+        continue
 
       // A grid of '.', '|' (a bar on the cell's left edge), '-' (on its top edge) and '+' (both)
       case "bars": {
@@ -353,6 +371,13 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     errors.forEach((e) => addSyntaxError(e, design.headerLine))
     if (!Object.keys(styles).length) {
       addSyntaxError(`This design section has no style definitions, it should start with rules like 'O { background: circle }'`, design.headerLine)
+    }
+
+    for (const [char, rule] of Object.entries(styles)) {
+      const ref = designImageRef(rule["background-image"] || "")
+      if (ref !== undefined && findMedia(media, ref) === undefined) {
+        addSyntaxError(`The '${char}' style's 'ref(${ref})' isn't in the Media section`, design.headerLine)
+      }
     }
 
     json.design = {
@@ -507,7 +532,8 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     if (clue.metadata) {
       for (const key of ["hint", "revealer"] as const) {
         if (!clue.metadata[key]) continue
-        const display = parseXDown(clue.metadata[key])
+        const { media, onError } = xdownOptions(Number(clue.metadata[`${key}:line`] ?? clue.line))
+        const display = parseXDown(clue.metadata[key], { media, onError })
         processedMetadata[`${key}:display`] = display
         processedMetadata[`${key}:plain`] = xdownToPlainText(display)
       }
@@ -610,6 +636,8 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     } else if (title.trim() === "meta") {
       addDeprecation(`'## Meta' is from pre-v4 Puzzmo xd, xd v4 calls this section '## Metadata'. xd-crossword-migrator can convert this file.`, num)
       return "unknown"
+    } else if (isMediaHeader(lineText)) {
+      return "media"
     } else if (title.startsWith("design")) {
       return "design"
     } else if (title.startsWith("bars")) {
@@ -817,7 +845,7 @@ type ClueParserResponse =
  * The rest of a segment is free-form, and an end-of-line ' // ' annotation carries the answers written with
  * split characters: 'A1. Clue ~ OKGO ~ OKAY // OK|GO OK|AY'
  */
-const clueFromLine = (line: string, lineNumber: number, onDeprecated: (msg: string) => void): ClueParserResponse => {
+const clueFromLine = (line: string, lineNumber: number, xdownOptions: XDownParseOptions): ClueParserResponse => {
   const ref = line.match(/^([A-Za-z]?)(\d+)/)
   const dir = ref?.[1].toUpperCase() as "A" | "D" | ""
   if (!ref || (dir !== "A" && dir !== "D")) {
@@ -872,7 +900,7 @@ const clueFromLine = (line: string, lineNumber: number, onDeprecated: (msg: stri
     answers,
     annotation,
     answersText,
-    display: parseXDown(question, { onDeprecated }),
+    display: parseXDown(question, xdownOptions),
     line: lineNumber,
   }
 }

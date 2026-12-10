@@ -52,7 +52,9 @@ const markup = (components: any[] | undefined): unknown[] | undefined => {
             ? ["color", c[2], c[3], markup(c[4])]
             : c[0] === "img"
               ? ["img", c[1], c[2], !!c[3], c[4] || "", c[5] || ""]
-              : [c[0], markup(c[2])]
+              : c[0] === "clip"
+                ? ["clip", c[2], c[3], markup(c[4])]
+                : [c[0], markup(c[2])]
     const last = out[out.length - 1]
     if (node[0] === "text" && last?.[0] === "text") last[1] += node[1]
     else out.push(node)
@@ -135,7 +137,9 @@ function puzzle(json: any, version: Version) {
     start: json.start?.map((row: string[]) => json.tiles[0].map((_: unknown, x: number) => (row[x] ? (symbols[row[x]] ?? row[x]) : ".")).join(" ")),
     metapuzzle: json.metapuzzle,
     notes: json.notes,
-    unknownSections: Object.values(json.unknownSections),
+    unknownSections: Object.values(json.unknownSections).filter((s: any) => s.title !== "Media"),
+    // 14.x has the Media section as text, in a section it doesn't know
+    media: version === "v4" ? json.media && Object.entries(json.media).map(([k, v]) => `${k}: ${v}`).join("\n") : json.unknownSections.media?.content,
   }
 }
 

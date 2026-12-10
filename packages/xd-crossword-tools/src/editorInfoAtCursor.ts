@@ -21,6 +21,7 @@ export const editorInfoAtCursor =
     switch (section.type) {
       case "bars":
       case "design":
+      case "media":
       case "metapuzzle":
       case "notes":
       case "start":
