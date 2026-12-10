@@ -6,12 +6,12 @@ date: Not set
 editor: Not set
 description: Uses {/everything/} which {*pre-v4*} xd can't say
 copyright: © 2026 All rights reserved
-rebus: 1=S 1=E 3=PIZZA 2=EIGHT 2=8
+rebus: 1=S 1=E ❶=PIZZA 2=EIGHT 2=8
 
 ## Grid
 
 1AT
-A3E
+A❶E
 2.N
 
 ## Clues
@@ -47,7 +47,7 @@ O..
 ## Start
 
 .A.
-.3.
+.❶.
 .#.
 
 ## Notes

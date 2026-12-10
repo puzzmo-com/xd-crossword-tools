@@ -15,14 +15,14 @@ size: 7x7
 splitcharacter: |
 emoji: 🤔
 publishdate: 2026-04-29
-rebus: 1=C|D 2=A|O 3=T|G
+rebus: ❶=C|D ❷=A|O ❸=T|G
 
 ## Grid
 
 ....COO
 ...SLAW
 ...TOTE
-..123..
+..❶❷❸..
 TEAM...
 WARP...
 ORE....

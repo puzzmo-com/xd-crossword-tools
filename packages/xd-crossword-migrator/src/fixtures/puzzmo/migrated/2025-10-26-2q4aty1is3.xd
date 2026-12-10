@@ -17,14 +17,14 @@ feature: A7 D3 D5
 hintlabel: Learn 🤓
 reveallabel: Just tell me 🙄
 maxhintsuntildelay: 100
-rebus: 1=E|K 2=A|Y
+rebus: ❶=E|K ❷=A|Y
 
 ## Grid
 
 ESC.
 SAAB
 ELSA
-.S12
+.S❶❷
 .ASS
 
 ## Clues

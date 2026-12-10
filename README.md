@@ -5566,7 +5566,9 @@ It isn't a complete v3 reader: it handles the pre-v4 syntax in Puzzmo's puzzles 
 - The v3 `Special: circle|shaded` field with lowercase grid cells becomes a `## Design` section
 - `## Design` sections lose their `<style>` wrapper, and use `.` for unstyled cells and `#` for the black squares
 - In the `Rebus` field, repeated keys (`1=O 1=A`) become options (`1=O|A`), rules joined with `,` are split up, values v4 can't read are escaped, and a `?` key moves to an unused character, as v4 reserves `?` for unfilled cells
-- Pre-v4 Puzzmo `*` squares get a rebus key whose options come from the answers through them, and `^alt:` answers move onto the clue line: `C*NE` with `A6 ^alt: CANE` becomes `C1NE` with `Rebus: 1=O|A` and `A6. Sugar ____ ~ CONE ~ CANE`
+- Pre-v4 Puzzmo `*` squares get a rebus key whose options come from the answers through them, and `^alt:` answers move onto the clue line: `C*NE` with `A6 ^alt: CANE` becomes `C❶NE` with `Rebus: ❶=O|A` and `A6. Sugar ____ ~ CONE ~ CANE`
+- A word with several `*` squares gets a key for each, `❶=G|B ❷=O|L ❸=L|U ❹=D|E` for GOLD and BLUE. In v4 those options are independent, so GOLE is a fill too, and only a player which matches up the options' positions in a word, as Puzzmo's does, keeps to GOLD and BLUE. Pass `{ linkSchrodingerSquares: true }` (or `--link-schrodinger` to the CLI) to link the squares of a word, and of the words crossing it, into one rule instead: `❶❷❸❹=GOLD|BLUE`. Squares with different numbers of options can't be lined up, and keep a key each
+- New rebus keys are circled numbers, `❶` to `➓`, then `✪` to `❋` and `①` to `⑳`: the symbols Puzzmo's crossword uses, which can't be mistaken for part of an answer. `JSONToV3XD` uses them too
 - Answers which spelled a rebus with its key (`~ C1NE`) spell it out
 - Metadata field names and clue metadata keys are written in lowercase (`title:`, `A1 ^hint:`), like the rest of these tools write them. Pass `{ keyCase: "titlecase" }` (or `--titlecase` to the CLI) for `Title:` and `A1 ^Hint:`, which the spec suggests
 
@@ -5586,6 +5588,7 @@ Or from the command line, which updates the files in place (or writes them to `-
 xd-crossword-tools migrate puzzles/*.xd
 xd-crossword-tools migrate puzzles/*.xd --check
 xd-crossword-tools migrate puzzles/*.xd --titlecase
+xd-crossword-tools migrate puzzles/*.xd --link-schrodinger
 ```
 
 ### Writing pre-v4 xd

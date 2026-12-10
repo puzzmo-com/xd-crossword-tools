@@ -38,11 +38,13 @@ Examples:
   xd-crossword-tools https://puzzleme.amuselabs.com/pmm/crossword?id=abc -o ./converted
 
 Migrating .xd files to xd v4:
-  xd-crossword-tools migrate <xd-files...> [-o <output-dir>] [--check] [--titlecase]
+  xd-crossword-tools migrate <xd-files...> [-o <output-dir>] [--check] [--titlecase] [--link-schrodinger]
 
   Rewrites each file in xd v4 syntax. Without -o the files are updated in place,
   --check only lists the files which need migrating (exiting with 1 if any do).
   Metadata keys are written in lowercase (title:, ^hint:), --titlecase writes Title:, ^Hint:.
+  Pre-v4 '*' squares get a rebus key each (❶=G|B ❷=O|L ...), --link-schrodinger links
+  the squares of a word into one rule (❶❷❸❹=GOLD|BLUE).
 
   xd-crossword-tools migrate puzzles/*.xd
   xd-crossword-tools migrate puzzles/*.xd --check`)
@@ -97,6 +99,7 @@ function migrate(args: string[]) {
   let check = false
   // Metadata keys are written in lowercase unless asked for titlecase
   let keyCase: "lowercase" | "titlecase" = "lowercase"
+  let linkSchrodingerSquares = false
   const inputs: string[] = []
 
   for (let i = 0; i < args.length; i++) {
@@ -110,6 +113,8 @@ function migrate(args: string[]) {
       check = true
     } else if (args[i] === "--titlecase") {
       keyCase = "titlecase"
+    } else if (args[i] === "--link-schrodinger") {
+      linkSchrodingerSquares = true
     } else if (args[i].startsWith("-")) {
       console.error(`Unknown option: ${args[i]}`)
       process.exit(1)
@@ -129,7 +134,7 @@ function migrate(args: string[]) {
   for (const input of inputs) {
     try {
       const xd = fs.readFileSync(input, "utf8")
-      const migrated = migrateXDToV4(xd, { keyCase })
+      const migrated = migrateXDToV4(xd, { keyCase, linkSchrodingerSquares })
       const outputPath = outputDir ? path.join(outputDir, path.basename(input)) : input
 
       if (migrated === xd) {

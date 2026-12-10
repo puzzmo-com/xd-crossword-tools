@@ -202,27 +202,36 @@ describe("migrating fixtures", () => {
     const migrated = migrateXDToV4(original)
     await expect(migrated).toMatchFileSnapshot(join(dir, "migrated", name))
 
+    // Linking the '*' squares of a word only changes files with more than one in a word, which are in `migrated/linked`
+    const linked = migrateXDToV4(original, { linkSchrodingerSquares: true })
+    if (linked !== migrated) await expect(linked).toMatchFileSnapshot(join(dir, "migrated", "linked", name))
+
     const after = xdToJSON(migrated)
     const referencePath = join(dir, "reference", name.replace(/\.xd$/, ".json"))
     if (!existsSync(referencePath)) writeReference(referencePath, original, after)
     const reference: Reference = JSON.parse(readFileSync(referencePath, "utf8"))
 
-    // It reads as v4, migrating can fix an error (like a comment the parser now reads as a line) but never adds one
-    expect(after.report.warnings.filter((w) => w.type === "deprecation").map((w) => w.message)).toEqual([])
-    if (!inconsistentBars.includes(name)) {
-      expect(after.report.errors.map((e) => e.message).filter((e) => !reference.errors.includes(e))).toEqual([])
-    }
-    expect(after.tiles.flat().filter((t) => t.type === "schrodinger" && !t.symbol)).toEqual([])
-    for (const clue of [...after.clues.across, ...after.clues.down]) expect(Object.keys(clue.metadata || {}).filter((k) => /^alt\d*$/.test(k))).toEqual([])
+    for (const [xd, json] of [
+      [migrated, after],
+      [linked, xdToJSON(linked)],
+    ] as const) {
+      // It reads as v4, migrating can fix an error (like a comment the parser now reads as a line) but never adds one
+      expect(json.report.warnings.filter((w) => w.type === "deprecation").map((w) => w.message)).toEqual([])
+      if (!inconsistentBars.includes(name)) {
+        expect(json.report.errors.map((e) => e.message).filter((e) => !reference.errors.includes(e))).toEqual([])
+      }
+      expect(json.tiles.flat().filter((t) => t.type === "schrodinger" && !t.symbol)).toEqual([])
+      for (const clue of [...json.clues.across, ...json.clues.down]) expect(Object.keys(clue.metadata || {}).filter((k) => /^alt\d*$/.test(k))).toEqual([])
 
-    // It's the same puzzle as the original was, when it could be read
-    if (reference.puzzle && !inconsistentBars.includes(name)) {
-      const now = JSON.parse(JSON.stringify(puzzle(after, reference.reread, new Set(reference.keyed))))
-      const refs = secondClues[name]
-      expect(withoutSecondClues(withBarsApart(now, barsOnTiles(after)), refs)).toEqual(withoutSecondClues(withBarsApart(reference.puzzle), refs))
-    }
+      // It's the same puzzle as the original was, when it could be read
+      if (reference.puzzle && !inconsistentBars.includes(name)) {
+        const now = JSON.parse(JSON.stringify(puzzle(json, reference.reread, new Set(reference.keyed))))
+        const refs = secondClues[name]
+        expect(withoutSecondClues(withBarsApart(now, barsOnTiles(json)), refs)).toEqual(withoutSecondClues(withBarsApart(reference.puzzle), refs))
+      }
 
-    // And migrating it again changes nothing
-    expect(migrateXDToV4(migrated)).toEqual(migrated)
+      // And migrating it again changes nothing
+      expect(migrateXDToV4(xd)).toEqual(xd)
+    }
   })
 })
