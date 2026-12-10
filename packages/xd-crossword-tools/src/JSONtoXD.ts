@@ -185,6 +185,12 @@ export const JSONToXD = (json: CrosswordJSON): string => {
         return tileRow.map((tile, i) => row[i] || (tile.type === "blank" ? "#" : ".")).join("")
       })
       .join("\n")}\n`
+
+    // '## Design: dark' and the like only have style rules, the Design section's grid marks the cells
+    for (const variant of json.design.variants || []) {
+      xd += `\n## Design: ${variant.modes.join(" ")}\n\n`
+      xd += `${serializeDesignRules(variant.styles)}\n`
+    }
   }
 
   if (json.start) {

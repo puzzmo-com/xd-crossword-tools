@@ -64,7 +64,7 @@ yarn dev  # Starts on http://localhost:5173
 
 - The parser (`parser/xdToJSON.ts`) returns comprehensive JSON with pre-computed information for runtime efficiency
 - Editor support (cursor positions, linting) is opt-in via the `supportCursorPosition` flag
-- xdown (inline markup) lives in `parser/xdown.ts`, the Design rule parser in `parser/design.ts`, and the Rebus field in `parser/rebus.ts`
+- xdown (inline markup) lives in `parser/xdown.ts`, the Design rule parser in `parser/design.ts` (with `designStylesFor`, which applies the `## Design: dark|solved` variants), and the Rebus field in `parser/rebus.ts`
 - The migrator handles the pre-v4 syntax in Puzzmo's puzzles rather than all of v3. Every pre-v4 test input is in `packages/xd-crossword-migrator/src/fixtures/pre-v4/`, and `fixtures/puzzmo/` has Puzzmo daily crosswords picked to cover every unusual feature in the puzzle DB. Each must migrate to v4 which reads as the same puzzle (`preV4Fixtures.test.ts`), so add a fixture there for new pre-v4 cases
 - Format converters are in `packages/xd-crossword-tools/src/` (e.g., importPuz.ts, exportPuz.ts)
 - Tests use Vitest with extensive snapshot testing for format conversions
@@ -104,7 +104,7 @@ D3. AAA's counterpart across the pond ~ RAC
 
 ## Design
 
-O { background: circle }
+O { decoration: circle }
 
 O..O..O.O..O..O
 ...............

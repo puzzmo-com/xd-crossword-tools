@@ -7,6 +7,7 @@ import { describe, it, expect } from "vitest"
 import { xdToJSON, type CrosswordJSON } from "xd-crossword-tools-parser"
 import { JSONToV3XD, type V3Loss } from "./JSONToV3XD"
 import { migrateXDToV4 } from "./migrateXDToV4"
+import { cellStyles, preV4StyleAsV4 } from "./testDesignStyles"
 
 const v14: { xdToJSON: (xd: string) => any; xdMarkupProcessor: (s: string) => any[] } = createRequire(import.meta.url)("xd-crossword-tools-parser-v14")
 
@@ -108,11 +109,14 @@ function puzzle(json: any, version: Version) {
     }
   }
 
+  // 14.x has the pre-v4 properties, which are compared in v4 terms
+  const styles: Record<string, Record<string, string>> | undefined =
+    json.design && (version === "v4" ? cellStyles(json.design) : Object.fromEntries(Object.entries(json.design.styles).map(([k, s]: [string, any]) => [k, preV4StyleAsV4(s)])))
   const design: Record<string, string> = {}
   const bars: Record<string, string> = {}
   json.tiles.forEach((row: any[], y: number) =>
     row.forEach((t, x) => {
-      const style = json.design?.styles[json.design.positions[y]?.[x]]
+      const style = styles?.[json.design.positions[y]?.[x]]
       const { "bar-left": _l, "bar-top": _t, ...rest } = style || {}
       if (Object.keys(rest).length) design[`${y},${x}`] = JSON.stringify(Object.entries(rest).sort())
       if (t.design?.length) bars[`${y},${x}`] = [...t.design].sort().join(" ")

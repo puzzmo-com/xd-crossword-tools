@@ -3,7 +3,7 @@ import { createRequire } from "module"
 import { join } from "path"
 import { describe, it, expect } from "vitest"
 // The parser is only a dev dependency, it checks that the migrated files read as v4
-import { xdToJSON, type CrosswordJSON } from "xd-crossword-tools-parser"
+import { designStylesFor, xdToJSON, type CrosswordJSON } from "xd-crossword-tools-parser"
 import { migrateXDToV4 } from "./migrateXDToV4"
 
 /** 14.2.0, the last parser which only read pre-v4 xd */
@@ -383,6 +383,65 @@ D2. Fourth ~ BD
     const json = xdToJSON(migrated)
     expect(json.report.warnings).toEqual([])
     expect(json.design?.positions).toEqual([["S"], [undefined, "S"]])
+  })
+
+  it("moves pre-v4 Puzzmo design properties to v4, with a dark variant for dark colors", () => {
+    const xd = `## Metadata
+
+title: Colors
+
+## Grid
+
+AB
+CD
+
+## Clues
+
+A1. First ~ AB
+A3. Second ~ CD
+
+D1. Third ~ AC
+D2. Fourth ~ BD
+
+## Design
+
+O { background: circle }
+R { background-light: #FF69B4; background-dark: #C71585 }
+G { background-light: #00FF00 }
+S { background: shade }
+
+OR
+GS
+`
+    const migrated = migrateXDToV4(xd)
+    expect(migrated.slice(migrated.indexOf("## Design"))).toMatchInlineSnapshot(`
+      "## Design
+
+      O { decoration: circle }
+      R { background: #FF69B4 }
+      G { background: #00FF00 }
+      S { background: shaded }
+
+      OR
+      GS
+
+      ## Design: dark
+
+      R { background: #C71585 }
+      G { background: none }
+      "
+    `)
+
+    const json = xdToJSON(migrated)
+    expect(json.report.errors).toEqual([])
+    expect(json.report.warnings).toEqual([])
+    expect(designStylesFor(json.design!, { dark: true })).toEqual({ O: { decoration: "circle" }, R: { background: "#C71585" }, G: {}, S: { background: "shaded" } })
+    expect(migrateXDToV4(migrated)).toEqual(migrated)
+  })
+
+  it("leaves a v4 design with variants alone", () => {
+    const v4 = fixture("v4/design-variants.xd")
+    expect(migrateXDToV4(v4)).toEqual(v4)
   })
 })
 

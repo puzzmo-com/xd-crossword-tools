@@ -38,10 +38,16 @@ export type CrosswordJSON = {
   }
   /** Aesthetics */
   design?: {
-    /** CSS-like rules, keyed by their single character selector, e.g. `{ O: { background: "circle" } }` */
+    /** CSS-like rules, keyed by their single character selector, e.g. `{ O: { decoration: "circle" } }` */
     styles: Record<string, Record<string, string>>
     /** A sparse array of strings for where the design elements should exist */
     positions: string[][]
+    /**
+     * `## Design: dark`, `## Design: solved` and so on, in file order: style definitions which override the Design
+     * section's for a reader in those modes. Modes are lowercased, in the order the heading has them. Use
+     * `designStylesFor` to get the styles for a reader's state.
+     */
+    variants?: DesignVariant[]
   }
 
   /**
@@ -69,6 +75,14 @@ export type CrosswordJSON = {
    * the title and use it as the key, then add the text content as the value
    */
   unknownSections: Record<string, { title: string; content: string }>
+}
+
+/** A `## Design: dark solved` section */
+export interface DesignVariant {
+  /** The modes from the heading, lowercased: `["dark", "solved"]` */
+  modes: string[]
+  /** Only the properties it changes, `none` turns one off */
+  styles: Record<string, Record<string, string>>
 }
 
 export type Report =

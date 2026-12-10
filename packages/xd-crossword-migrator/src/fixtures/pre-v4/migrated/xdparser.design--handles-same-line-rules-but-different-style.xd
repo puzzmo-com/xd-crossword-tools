@@ -3,8 +3,7 @@
 ## Grid
 ## Design
 
-      O { background: circle; foreground: hello }
-      
+O { decoration: circle; foreground: hello }
 
 ...............
 ...............

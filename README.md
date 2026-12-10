@@ -139,7 +139,7 @@ D70. Sonic ___ ~ SEZ
 
 ## Design
 
-O { background: circle }
+O { decoration: circle }
 
 O..O..O.O..O..O
 ...............
@@ -5247,7 +5247,7 @@ O..O..O.O..O..O
       "",
       "## Design",
       "",
-      "<style>O { background: circle }</style>",
+      "O { decoration: circle }",
       "",
       "O..O##O.O#.O..O",
       ".....#...#.....",
@@ -5270,7 +5270,7 @@ O..O..O.O..O..O
   "design": {
     "styles": {
       "O": {
-        "background": "circle"
+        "decoration": "circle"
       }
     },
     "positions": [
@@ -5565,6 +5565,7 @@ It isn't a complete v3 reader: it handles the pre-v4 syntax in Puzzmo's puzzles 
 - Barred grids: the design's `bar-left` and `bar-top` move to a `## Bars` section, and `form: barred` goes
 - The v3 `Special: circle|shaded` field with lowercase grid cells becomes a `## Design` section
 - `## Design` sections lose their `<style>` wrapper, and use `.` for unstyled cells and `#` for the black squares
+- Pre-v4 Puzzmo design properties: `background: circle` becomes `decoration: circle`, `background: shade` becomes `shaded`, and `background-light` becomes `background`. A `background-dark` which differs goes into a `## Design: dark` section, and a light color without a dark one gets `background: none` there, as Puzzmo's player showed no color
 - In the `Rebus` field, repeated keys (`1=O 1=A`) become options (`1=O|A`), rules joined with `,` are split up, values v4 can't read are escaped, and a `?` key moves to an unused character, as v4 reserves `?` for unfilled cells
 - Pre-v4 Puzzmo `*` squares get a rebus key whose options come from the answers through them, and `^alt:` answers move onto the clue line: `C*NE` with `A6 ^alt: CANE` becomes `C❶NE` with `Rebus: ❶=O|A` and `A6. Sugar ____ ~ CONE ~ CANE`
 - A word with several `*` squares gets a key for each, `❶=G|B ❷=O|L ❸=L|U ❹=D|E` for GOLD and BLUE. In v4 those options are independent, so GOLE is a fill too, and only a player which matches up the options' positions in a word, as Puzzmo's does, keeps to GOLD and BLUE. Pass `{ linkSchrodingerSquares: true }` (or `--link-schrodinger` to the CLI) to link the squares of a word, and of the words crossing it, into one rule instead: `❶❷❸❹=GOLD|BLUE`. Squares with different numbers of options can't be lined up, and keep a key each
@@ -5608,9 +5609,10 @@ lost // what 14.x won't read the same, e.g. [{ kind: "unfilled-cell", message: "
 - xdown uses the pre-v4 markup: `{@text|url@}`, `{![url|alt|width|height]!}`, `{#text|light|dark#}`
 - Images which use a `ref` get the URI from the `## Media` section. 14.x keeps the section as one it doesn't know, so the design and notes can still use it once the file is migrated back
 - The design is wrapped in `<style>` with a rule per character, and a barred grid has `form: barred` with its bars as `bar-left` and `bar-top` styles
+- `decoration: circle` is written as `background: circle`, and a `background` color as `background-light`, with a `background-dark` from the `## Design: dark` section (or the same color when there isn't one)
 - Rebus keys and style characters which 14.x can't read as one cell, like emoji (it splits rows by UTF-16 code unit), get a new character
 
-When 14.x would read something differently it's listed in `lost`, and the xd is still written as well as it can be: unfilled `?` cells (read as the letter `?`), `_` spacers (written as black squares), linked rebus rules (each square keeps its options, in order), a slot's second clue (pre-v4 reads it as the first one's hint), splits 14.x would place elsewhere, xdown line breaks, sounds and videos (written as their text), markup 14.x would read differently (like a `|` in a link's text, which is written as plain text), design properties 14.x's style parser can't read (like `background-image: url(...)`), lines starting with `<!--` (left out, as 14.x skips them as comments), and barred grids with rebuses (14.x won't read those). Running `migrateXDToV4` on the result gives v4 which reads as the same puzzle, apart from what's in `lost`, and writing that as pre-v4 again gives the same file, so a tool which keeps saving pre-v4 doesn't change it each time. The tests check all three against 14.2.0 for every fixture.
+When 14.x would read something differently it's listed in `lost`, and the xd is still written as well as it can be: unfilled `?` cells (read as the letter `?`), `_` spacers (written as black squares), linked rebus rules (each square keeps its options, in order), a slot's second clue (pre-v4 reads it as the first one's hint), splits 14.x would place elsewhere, xdown line breaks, sounds and videos (written as their text), markup 14.x would read differently (like a `|` in a link's text, which is written as plain text), design properties 14.x's style parser can't read (like `background-image: url(...)`), design variants other than a dark theme's background (like `## Design: solved`), a non-color background on a circled cell (14.x has one background), lines starting with `<!--` (left out, as 14.x skips them as comments), and barred grids with rebuses (14.x won't read those). Running `migrateXDToV4` on the result gives v4 which reads as the same puzzle, apart from what's in `lost`, and writing that as pre-v4 again gives the same file, so a tool which keeps saving pre-v4 doesn't change it each time. The tests check all three against 14.2.0 for every fixture.
 
 ### `xd` Extensions
 
@@ -5804,7 +5806,7 @@ Describes the visual aspects of individual cells. This started as a Puzzmo exten
 ```md
 ## Design
 
-O { background: circle }
+O { decoration: circle }
 
 ....###...#....
 ....##....#....
@@ -5825,32 +5827,53 @@ O { background: circle }
 
 CSS Properties supported in style:
 
-- `background: circle` - a circle in the cell
-- `background: shaded` - a shaded cell
-- `background-image: url('...')` - an image drawn in the cell, prefer a data URI
-- `background-image: ref(key)` - the same, with the image from the [Media section](#media)
+- `decoration: circle` - a circle in the cell
+- `background: shaded` - a shaded cell, the renderer picks the color
+- `background: #RRGGBB` - the cell's background color
+- `color: #RRGGBB` - the color of the cell's letter
+- `background-image: url('...')` - an image drawn under the cell's letter, prefer a data URI
+- `foreground-image: url('...')` - an image drawn over the cell's letter
+- `ref(key)` in place of `url('...')` - the image is from the [Media section](#media)
 - `background-size: N M` - the image spans N cells across and M down, marked on its top-left cell
-- `background-light: #[hex]` - sets the tile's background when in light mode (Puzzmo extension)
-- `background-dark: #[hex]` - sets the tile's background when in dark mode (Puzzmo extension)
 - `border-top: true` - a line drawn on the top edge of this tile
 - `border-left: true` - a line drawn on the left edge of this tile
 
-Borders are only drawn, the bars which end entries in a barred grid go in a [Bars section](#bars). Rules can span lines, list many selectors (`A, B { ... }`), be re-opened, and use quoted values. For example:
+A color is `#` and six hex digits. A cell can be circled and colored, and a block can be styled like any other cell. Borders are only drawn, the bars which end entries in a barred grid go in a [Bars section](#bars). Rules can span lines, list many selectors (`A, B { ... }`), be re-opened, and use quoted values. For example:
 
 <!-- prettier-ignore -->
 ```css
-O { background: circle }
-R { background-light: #FF69B4; background-dark: #C71585 }
-G { background-light: #00FF00; background-dark: #008000 }
-B { background-light: #00FFFF; background-dark: #00008B }
+O { decoration: circle }
+R { decoration: circle; background: #FF69B4 }
+W { background: #000000; color: #FFFFFF }
 T, U { border-top: true }
 U { border-left: true }
 P { background-image: url('data:image/png;base64,iVBORw0KGgo='); background-size: 2 2 }
 ```
 
-`JSONToXD` writes these rules in a canonical, compact form: properties shared by the same characters are grouped into one rule (`A, B, C { background: circle }`, `A, C { border-top: true }`), keeping the characters as they are. A hand-written design section can come back laid out differently, but it means the same thing.
+`JSONToXD` writes these rules in a canonical, compact form: properties shared by the same characters are grouped into one rule (`A, B, C { decoration: circle }`, `A, C { border-top: true }`), keeping the characters as they are. A hand-written design section can come back laid out differently, but it means the same thing.
 
-Pre-v4 design sections wrapped the rules in a `<style>` tag, which v4 doesn't read: the parser warns about it, and `migrateXDToV4` removes it.
+A design can change for a dark theme, or once the puzzle is solved, with `## Design: dark`, `## Design: solved` and `## Design: dark solved` sections after it. They only have style rules, which override the properties they name, and `none` turns a property off:
+
+```md
+## Design
+
+R { background: #FF69B4 }
+
+.R.
+.C.
+
+## Design: dark
+
+R { background: #C71585 }
+
+## Design: solved
+
+C { decoration: circle }
+```
+
+They're in `design.variants` (`[{ modes: ["dark"], styles }]`), and `designStylesFor(design, { dark, solved })` gives the styles for a reader, applying `dark`, then `solved`, then `dark solved`, and skipping a variant with a mode it doesn't know. A variant can't mark cells, but the design grid can use a character only a variant defines, like `C` above.
+
+Pre-v4 design sections wrapped the rules in a `<style>` tag, which v4 doesn't read, and Puzzmo used `background: circle` for circles and `background-light`/`background-dark` for colors: the parser warns about them, and `migrateXDToV4` converts them.
 
 #### Bars
 

@@ -35,7 +35,7 @@ PIZZA
 ## Design
 
 🟥 { background: shaded }
-O { background: circle }
+O { decoration: circle }
 
 O..
 .🟥.

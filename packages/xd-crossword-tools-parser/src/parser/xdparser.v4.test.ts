@@ -219,7 +219,7 @@ describe("deprecations", () => {
 
 describe("design positions", () => {
   it("have a row for every grid row, even when the design grid is shorter", () => {
-    const json = xdToJSON(`## Grid\n\nAB\nCD\nEF\n\n## Design\n\nO { background: circle }\n\nO.\n`)
+    const json = xdToJSON(`## Grid\n\nAB\nCD\nEF\n\n## Design\n\nO { decoration: circle }\n\nO.\n`)
     expect(json.design?.positions).toEqual([["O"], [], []])
   })
 

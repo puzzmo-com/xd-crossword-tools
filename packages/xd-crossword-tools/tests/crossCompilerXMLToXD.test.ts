@@ -314,7 +314,7 @@ describe(crossCompilerXMLToXD.name, () => {
 </crossword-compiler>`
 
     const res = crossCompilerXMLToXD(xml)
-    expect(xdToJSON(res).design).toEqual({ styles: { O: { background: "circle" } }, positions: [["O"], [undefined, "O"]] })
+    expect(xdToJSON(res).design).toEqual({ styles: { O: { decoration: "circle" } }, positions: [["O"], [undefined, "O"]] })
     expect(res).toContain("## Bars\n\n.|\n.-\n")
   })
 

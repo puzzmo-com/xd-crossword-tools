@@ -343,8 +343,9 @@ A1 ^Refs: A2 D4`}
       <h3>Design (optional section)</h3>
 
       <p>
-        A <code>## Design</code> section describes per-cell visual attributes: circles, shading, bars, and images. It replaces the v3{" "}
-        <code>Special:</code> field which marked lowercase grid cells as "shaded" or "circle".
+        A <code>## Design</code> section describes per-cell visual attributes: circles, shading, colors, borders, and images. It replaces
+        the v3 <code>Special:</code> field which marked lowercase grid cells as "shaded" or "circle". It is presentation only: it changes
+        nothing about the solution, the entries, the numbering or the clues.
       </p>
 
       <p>
@@ -358,7 +359,7 @@ A1 ^Refs: A2 D4`}
         <pre>
           {`## Design
 
-O { background: circle }
+O { decoration: circle }
 S { background: shaded }
 
 ...O...
@@ -371,14 +372,26 @@ S { background: shaded }
 
       <ul>
         <li>
-          <code>background: circle</code> - a circle in the cell
+          <code>decoration: circle</code> - a circle in the cell
         </li>
         <li>
           <code>background: shaded</code> - the cell is shaded; the renderer chooses the color
         </li>
         <li>
-          <code>background-image: url('...')</code> - an image drawn in the cell, either a data URI (preferred, it keeps the file
+          <code>background: #RRGGBB</code> - the cell has this background color
+        </li>
+        <li>
+          <code>color: #RRGGBB</code> - the cell's letter is drawn in this color
+        </li>
+        <li>
+          <code>background-image: url('...')</code> - an image drawn under the cell's letter, either a data URI (preferred, it keeps the file
           self-contained) or a link. The quotes are required
+        </li>
+        <li>
+          <code>foreground-image: url('...')</code> - an image drawn over the cell's letter
+        </li>
+        <li>
+          <code>ref(key)</code> in place of <code>url('...')</code> - the image is in the Media section
         </li>
         <li>
           <code>background-size: N M</code> - the image spans N cells to the right and M cells downward, defaults to <code>1 1</code>. A
@@ -393,8 +406,25 @@ S { background: shaded }
       </ul>
 
       <p>
-        Borders are only drawn. The bars which end entries in a barred grid go in the Bars section, and pre-v4 Puzzmo files which
-        used <code>bar-top</code>/<code>bar-left</code> here (with <code>form: barred</code>) can be migrated.
+        A color is a <code>#</code> and six hex digits, as published: where the source only says a cell is shaded, use{" "}
+        <code>background: shaded</code>. A cell may be circled and colored together, and a block may be styled like any other cell:
+      </p>
+
+      <div className="example-block">
+        <pre>{`R { decoration: circle; background: #FF69B4 }
+W { background: #000000; color: #FFFFFF }`}</pre>
+      </div>
+
+      <p>
+        A cell is drawn in this order: its background (or the fill of a block), <code>background-image</code>, its circle, borders, number
+        and letter, then <code>foreground-image</code>. A reader ignores a property it doesn't know, and a value it doesn't understand.
+      </p>
+
+      <p>
+        Borders are only drawn. The bars which end entries in a barred grid go in the Bars section. Pre-v4 Puzzmo files used{" "}
+        <code>background: circle</code> for circles, <code>background-light</code>/<code>background-dark</code> for colors, and{" "}
+        <code>bar-top</code>/<code>bar-left</code> (with <code>form: barred</code>) for bars. The parser warns about them, and{" "}
+        <code>migrateXDToV4</code> converts them.
       </p>
 
       <p>The rule parser handles:</p>
@@ -405,13 +435,13 @@ S { background: shaded }
           <code>background-size: 2 2</code>). Rules may span several lines
         </li>
         <li>
-          Re-opening a character: <code>{`A { background: circle }`}</code> then <code>{`A { border-top: true }`}</code>
+          Re-opening a character: <code>{`A { decoration: circle }`}</code> then <code>{`A { border-top: true }`}</code>
         </li>
         <li>
-          Many characters at once with a comma: <code>{`A, B { background: circle }`}</code>
+          Many characters at once with a comma: <code>{`A, B { decoration: circle }`}</code>
         </li>
         <li>
-          Many properties separated by semicolons, with an optional trailing semicolon: <code>{`A { background: circle; border-top: true; }`}</code>
+          Many properties separated by semicolons, with an optional trailing semicolon: <code>{`A { decoration: circle; border-top: true; }`}</code>
         </li>
         <li>
           Quoted values, inside which <code>{`}`}</code>, <code>:</code>, <code>;</code> and <code>,</code> are not delimiters
@@ -426,7 +456,7 @@ S { background: shaded }
           {`## Design
 
 A, B {
-  background: circle;
+  decoration: circle;
   border-top: true;
 }
 I { background-image: url('https://example.com/petal.png'); background-size: 2 2 }
@@ -436,6 +466,42 @@ I....
 .B...`}
         </pre>
       </div>
+
+      <h4>Design variants</h4>
+
+      <p>
+        A design can change with the state of the reader. A variant is a section headed <code>## Design:</code> and one or more modes, with
+        style rules and no design grid. The modes are <code>dark</code> (a dark theme) and <code>solved</code> (the puzzle has been solved).
+      </p>
+
+      <div className="example-block">
+        <pre>
+          {`## Design
+
+R { background: #FF69B4 }
+
+.....
+.RRR.
+..C..
+
+## Design: dark
+
+R { background: #C71585 }
+
+## Design: solved
+
+C { decoration: circle }`}
+        </pre>
+      </div>
+
+      <p>
+        A variant applies when all of its modes hold. A reader starts from the Design section and applies <code>dark</code>, then{" "}
+        <code>solved</code>, then <code>dark solved</code>, each overriding only the properties it names. <code>none</code> turns a
+        property off. A variant can't mark new cells, but the design grid can use a character which only a variant defines, like C above.
+        A variant with a mode the reader doesn't know is skipped, and modes are case-insensitive and in any order. In the JSON the variants
+        are in <code>design.variants</code>, and <code>designStylesFor(design, {`{ dark, solved }`})</code> gives the styles for a
+        reader's modes.
+      </p>
 
       <h3 id="xdown">xdown formatting</h3>
 
@@ -616,16 +682,10 @@ D26. Band ~ OKGO ~ OKAY // OK|GO OK|AY`}</pre>
 
       <h3>Extension: Colors</h3>
 
-      <p>Inline text colors in xdown, with a color for light and dark themes:</p>
+      <p>Inline text colors in xdown, with a color for light and dark themes (cell colors are in the Design section):</p>
 
       <div className="example-block">
         <pre>{`A18. The {#red | light: #c00000; dark: #ff6666#} planet ~ MARS`}</pre>
-      </div>
-
-      <p>And per-cell background colors in the Design section:</p>
-
-      <div className="example-block">
-        <pre>{`R { background-light: #FF69B4; background-dark: #C71585 }`}</pre>
       </div>
 
       <h3>Extension: Schrödinger squares</h3>
@@ -684,7 +744,19 @@ D2 ^alt: IPAD`}
           The <code>## Design</code> section (adopted from Puzzmo's extension, without its <code>&lt;style&gt;</code> wrapper) replaces the
           'Special' field and lowercase special cells
         </li>
-        <li>Barred grids and background images can be represented</li>
+        <li>
+          A <code>## Bars</code> section holds the bars of a barred grid. [BREAKING] The Design properties <code>bar-top</code> and{" "}
+          <code>bar-left</code> are renamed <code>border-top</code> and <code>border-left</code>, and are only drawn
+        </li>
+        <li>
+          A design cell may carry a background color and a letter color, as published. A circle is <code>decoration: circle</code>, so that
+          a cell can be circled and colored
+        </li>
+        <li>Images can be drawn in the grid, under or over the letters</li>
+        <li>
+          <code>## Design: dark</code> and <code>## Design: solved</code> sections override the Design section in a dark theme and once the
+          puzzle is solved
+        </li>
         <li>
           A clue line holds a <code> ~ </code>-separated list of answers; an answer is a single word and text following it is ignored
         </li>

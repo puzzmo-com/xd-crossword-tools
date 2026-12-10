@@ -374,7 +374,7 @@ describe(editorInfoAtCursor.name, () => {
              | 
              | ## Design
              | 
-             | O { background: circle }
+             | O { decoration: circle }
              | 
              | O..O##O.O#.O..O
              | .....#...#.....

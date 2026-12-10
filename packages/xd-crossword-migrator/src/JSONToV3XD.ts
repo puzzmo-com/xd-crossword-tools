@@ -678,8 +678,52 @@ const unreadableDeclaration = (text: string) => /[:;,{}\n]|<\/?style>/.test(text
 
 const STYLE_CANDIDATES = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"]
 
+/**
+ * Pre-v4 Puzzmo circled a cell with `background: circle`, and colored one with `background-light` and
+ * `background-dark`, using each in its own theme. v4 has `decoration: circle`, a `background` color, and a
+ * `## Design: dark` section with the dark theme's colors. Other variants, and anything else in the dark one,
+ * can't be written. The colors go last in a rule, where migrating puts them back, so writing again changes nothing.
+ */
+function v3DesignStyles(design: CrosswordJSON["design"], lost: V3Loss[]) {
+  if (!design) return {}
+
+  const dark: Record<string, string> = {}
+  for (const variant of design.variants || []) {
+    const isDark = [...new Set(variant.modes)].join(" ") === "dark"
+    for (const [char, rule] of Object.entries(variant.styles)) {
+      for (const [key, value] of Object.entries(rule)) {
+        if (isDark && key === "background") dark[char] = value
+        else {
+          const why = isDark ? "14.x only has a background color for a dark theme" : `14.x has no '${variant.modes.join(" ")}' design`
+          lost.push({ kind: "design", message: `The '## Design: ${variant.modes.join(" ")}' section's '${char} { ${key}: ${value} }' isn't written, ${why}`, style: char })
+        }
+      }
+    }
+  }
+
+  const isColor = (value: string) => value.trim().startsWith("#")
+  const styles: Record<string, Record<string, string>> = {}
+  for (const char of new Set([...Object.keys(design.styles), ...Object.keys(dark)])) {
+    const rule = design.styles[char] || {}
+    const circle = rule.decoration?.trim().toLowerCase() === "circle"
+    const v3: Record<string, string> = {}
+    let light: string | undefined
+    for (const [key, value] of Object.entries(rule)) {
+      if (key === "decoration" && circle) v3.background = "circle"
+      else if (key === "background" && isColor(value)) light = value
+      else if (key === "background" && circle) lost.push({ kind: "design", message: `The '${char}' style's 'background: ${value}' isn't written, a 14.x style has one background and this one is circled`, style: char })
+      else v3[key] = value
+    }
+    const darkColor = char in dark ? (dark[char].trim().toLowerCase() === "none" ? undefined : dark[char]) : light
+    if (light !== undefined) v3["background-light"] = light
+    if (darkColor !== undefined) v3["background-dark"] = darkColor
+    styles[char] = v3
+  }
+  return styles
+}
+
 function writeDesign(json: CrosswordJSON, barred: boolean, lost: V3Loss[]) {
-  const styles = json.design?.styles || {}
+  const styles = v3DesignStyles(json.design, lost)
   const used = new Set(Object.keys(styles))
   const nextChar = charPicker(STYLE_CANDIDATES, used)
 

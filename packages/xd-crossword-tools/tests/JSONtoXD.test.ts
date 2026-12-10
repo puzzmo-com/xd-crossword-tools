@@ -278,7 +278,7 @@ D3 ^hint: Registering with a restaurant. `
     json.design = {
       styles: {
         A: {
-          background: "circle",
+          decoration: "circle",
         },
         B: {
           background: "dot",
@@ -288,7 +288,7 @@ D3 ^hint: Registering with a restaurant. `
     }
     const newXD = JSONToXD(json)
     expect(newXD.split("## Design")[1].trim()).toMatchInlineSnapshot(`
-      "A { background: circle }
+      "A { decoration: circle }
       B { background: dot }
 
       ....

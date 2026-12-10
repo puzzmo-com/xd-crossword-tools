@@ -12,6 +12,26 @@ exports[`JSONToV3XD > v4/barred.xd 2`] = `
 ]
 `;
 
+exports[`JSONToV3XD > v4/design-variants.xd 2`] = `
+[
+  {
+    "kind": "design",
+    "message": "The '## Design: dark' section's 'W { color: none }' isn't written, 14.x only has a background color for a dark theme",
+    "style": "W",
+  },
+  {
+    "kind": "design",
+    "message": "The '## Design: solved' section's 'C { decoration: circle }' isn't written, 14.x has no 'solved' design",
+    "style": "C",
+  },
+  {
+    "kind": "design",
+    "message": "The '## Design: dark solved' section's 'C { background: #444444 }' isn't written, 14.x has no 'dark solved' design",
+    "style": "C",
+  },
+]
+`;
+
 exports[`JSONToV3XD > v4/media.xd 2`] = `
 [
   {

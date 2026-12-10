@@ -132,7 +132,7 @@ it("can handle going back to an xd file", () => {
 
     ## Design
 
-    O { background: circle }
+    O { decoration: circle }
 
     O..O##O.O#.O..O
     .....#...#.....
@@ -279,7 +279,7 @@ it("doesnt include the editor metadata", () => {
 
     ## Design
 
-    O { background: circle }
+    O { decoration: circle }
 
     O..O##O.O#.O..O
     .....#...#.....
@@ -429,7 +429,7 @@ it("doesnt include the editor metadata", () => {
 
     ## Design
 
-    O { background: circle }
+    O { decoration: circle }
 
     O..O##O.O#.O..O
     .....#...#.....

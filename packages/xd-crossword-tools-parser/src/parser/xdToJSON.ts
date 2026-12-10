@@ -3,7 +3,7 @@ import type { Tile, CrosswordJSON, XDownComponent, ClueAnswer, SchrodingerTile, 
 import { addHeadersToImplicitSections, hasImplicitSections } from "./implicitSections"
 import { parseXDown, xdownToPlainText, type XDownParseOptions } from "./xdown"
 import { DESIGN_IMAGE_PROPERTIES, designImageRef, findMedia, isMediaHeader, readMediaSection } from "./media"
-import { parseDesignRules } from "./design"
+import { designVariantModes, parseDesignRules, type DesignStyles } from "./design"
 import { parseRebusField } from "./rebus"
 import { UNFILLED_CELL } from "../utils/unfilledCells"
 
@@ -32,6 +32,16 @@ type RawClue = {
   display: XDownComponent[]
   line: number
 }
+
+/** The values xd v4 gives the Design properties which take a keyword or a color ('#RRGGBB'), 'none' turns one off */
+const DESIGN_VALUES: Record<string, string[]> = {
+  decoration: ["circle", "none"],
+  background: ["shaded", "#RRGGBB", "none"],
+  color: ["#RRGGBB", "none"],
+}
+
+/** A clue whose reference isn't an across or down one, like a uniclue ('1. ...') or '1-2. ...' */
+type RawOtherClue = Omit<RawClue, "dir" | "num"> & { reference: string; num?: number }
 
 /**
  * Converts an xd file into a JSON representation, the JSON aims to be
@@ -79,6 +89,11 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     scan: { insideRule: false, quote: undefined as string | undefined },
     grid: [] as string[],
   }
+
+  /** '## Design: dark' sections, which only have style rules. `variant` is the one being read */
+  type VariantInput = { modes: string[]; headerLine: number; rules: string; scan: typeof design.scan; gridLine?: number }
+  const designVariants: VariantInput[] = []
+  let variant: VariantInput | undefined
 
   let lines = xd.split("\n")
 
@@ -183,7 +198,10 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         currentUnknownSectionTitle = undefined
       }
 
-      if (mode === "design") design.headerLine = line
+      const variantModes = mode === "design" ? designVariantModes(content) : undefined
+      variant = variantModes ? { modes: variantModes, headerLine: line, rules: "", scan: { insideRule: false, quote: undefined } } : undefined
+      if (variant) designVariants.push(variant)
+      else if (mode === "design") design.headerLine = line
       if (mode === "bars") rawInput.bars = { headerLine: line, rows: [], lines: [] }
 
       // Provide enough info for another tool to not need to parse the file
@@ -340,6 +358,17 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
 
       // Style definitions, then a grid of style characters
       case "design": {
+        // A variant only has style definitions, anything else would be marking cells
+        if (variant) {
+          if (!variant.scan.insideRule && trimmed && !trimmed.includes("{")) {
+            variant.gridLine ??= line
+            continue
+          }
+          variant.rules += content + "\n"
+          scanDesignRuleText(content + "\n", variant.scan)
+          continue
+        }
+
         // Once we have hit the grid, everything else is grid
         if (design.grid.length) {
           if (trimmed) design.grid.push(trimmed)
@@ -368,21 +397,48 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
 
   // Now that we have a mostly fleshed out file parse, do extra work to bring it all together
 
-  if (design.rules.trim() || design.grid.length) {
-    const { styles, errors } = parseDesignRules(design.rules)
-    errors.forEach((e) => addSyntaxError(e, design.headerLine))
-    if (!Object.keys(styles).length) {
-      addSyntaxError(`This design section has no style definitions, it should start with rules like 'O { background: circle }'`, design.headerLine)
-    }
-
+  /** Errors for a design's image refs which aren't in the Media section, and warnings for pre-v4 Puzzmo properties */
+  const checkDesignStyles = (styles: DesignStyles, headerLine: number) => {
     for (const [char, rule] of Object.entries(styles)) {
       for (const property of DESIGN_IMAGE_PROPERTIES) {
         const ref = designImageRef(rule[property] || "")
         if (ref !== undefined && findMedia(media, ref) === undefined) {
-          addSyntaxError(`The '${char}' style's '${property}: ref(${ref})' isn't in the Media section`, design.headerLine)
+          addSyntaxError(`The '${char}' style's '${property}: ref(${ref})' isn't in the Media section`, headerLine)
+        }
+      }
+      if (rule.background?.trim().toLowerCase() === "circle") {
+        addDeprecation(`'background: circle' is from pre-v4 Puzzmo xd, xd v4 circles a cell with 'decoration: circle'. xd-crossword-migrator can convert this file.`, headerLine)
+      }
+      if ("background-light" in rule || "background-dark" in rule) {
+        addDeprecation(
+          `'background-light' and 'background-dark' are from pre-v4 Puzzmo xd, xd v4 colors a cell with 'background: #RRGGBB', and a '## Design: dark' section gives the color for a dark theme. xd-crossword-migrator can convert this file.`,
+          headerLine,
+        )
+      }
+
+      // A reader ignores a value it doesn't understand, so an editor should point it out
+      if (strict) {
+        for (const [property, value] of Object.entries(rule)) {
+          const allowed = DESIGN_VALUES[property]
+          const v = value.trim().toLowerCase()
+          const isColor = allowed?.includes("#RRGGBB") && /^#[0-9a-f]{6}$/.test(v)
+          if (!allowed || isColor || allowed.includes(v) || (property === "background" && v === "circle")) continue
+          const message = allowed.includes("#RRGGBB")
+            ? `The '${char}' style's '${property}: ${value}' isn't a color xd reads, which is '#' and six hex digits, like '#FF69B4'${property === "background" ? ", or 'shaded'" : ""}`
+            : `The '${char}' style's '${property}: ${value}' isn't one xd reads, which is ${allowed.map((a) => `'${a}'`).join(" or ")}`
+          json.report.warnings.push({ type: "syntax", position: { col: 0, index: headerLine }, length: -1, message })
         }
       }
     }
+  }
+
+  if (design.rules.trim() || design.grid.length) {
+    const { styles, errors } = parseDesignRules(design.rules)
+    errors.forEach((e) => addSyntaxError(e, design.headerLine))
+    if (!Object.keys(styles).length) {
+      addSyntaxError(`This design section has no style definitions, it should start with rules like 'O { decoration: circle }'`, design.headerLine)
+    }
+    checkDesignStyles(styles, design.headerLine)
 
     json.design = {
       styles,
@@ -405,6 +461,22 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
       `'Special: ${special}' with lowercase grid letters is xd v3 syntax, xd v4 reads those as lowercase letters and puts circles and shading in a '## Design' section. xd-crossword-migrator can convert this file.`,
       getLine(xd.toLowerCase(), "special:") || 0,
     )
+  }
+
+  // '## Design: dark' and the like override the Design section's styles, and can't mark cells of their own
+  if (designVariants.length) {
+    if (!json.design) {
+      addSyntaxError(`A '## Design: ${designVariants[0].modes.join(" ")}' section changes the styles of the Design section, which this file doesn't have`, designVariants[0].headerLine)
+      json.design = { styles: {}, positions: [] }
+    }
+    json.design.variants = designVariants.map((v) => {
+      const { styles, errors } = parseDesignRules(v.rules)
+      errors.forEach((e) => addSyntaxError(e, v.headerLine))
+      if (!v.modes.length) addSyntaxError(`A design variant's heading needs its modes after the ':', like '## Design: dark'`, v.headerLine)
+      if (v.gridLine !== undefined) addSyntaxError(`A design variant only changes styles, it can't mark cells: the Design section's grid says which cells have a style`, v.gridLine)
+      checkDesignStyles(styles, v.headerLine)
+      return { modes: v.modes, styles }
+    })
   }
 
   // Every grid row gets a (possibly empty) row of design positions, so 'positions[y][x]' is always safe
@@ -642,7 +714,8 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
       return "unknown"
     } else if (isMediaHeader(lineText)) {
       return "media"
-    } else if (title.startsWith("design")) {
+    } else if (/^design\s*(:|$)/.test(title.trim())) {
+      // '## Design', and its variants like '## Design: dark'
       return "design"
     } else if (title.startsWith("bars")) {
       return "bars"

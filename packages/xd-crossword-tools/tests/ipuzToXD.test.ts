@@ -73,7 +73,7 @@ describe(ipuzToXD.name, () => {
 
       ## Design
 
-      O { background: circle }
+      O { decoration: circle }
 
       ...
       .O.

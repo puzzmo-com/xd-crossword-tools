@@ -421,7 +421,7 @@ export function crossCompilerXMLToXD(xmlString: string): string {
       const [y, x] = cellKey.split(",").map(Number)
       if (decor.circle) positions[y][x] = "O"
     }
-    design = { styles: { O: { background: "circle" } }, positions }
+    design = { styles: { O: { decoration: "circle" } }, positions }
   }
 
   // Rebus map goes through meta.rebus, joined as "0=AB 1=CD".

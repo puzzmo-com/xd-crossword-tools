@@ -119,7 +119,7 @@ D70. Sonic ___ ~ SEZ
 
 ## Design
 
-O { background: circle }
+O { decoration: circle }
 
 O..O..O.O..O..O
 ...............
