@@ -66,7 +66,7 @@ function formatKey(key: string, keyCase: "lowercase" | "titlecase") {
  * - `<!-- -->` comment lines are removed, xd doesn't support comments
  * - Pre-v4 xdown: `{@text|url@}` links, `{![url|alt]!}` images and `{#text|light|dark#}` colors become
  *   attribute based, and text which v4 would read as markup (`{$`, ` ~ ` in a clue body) is escaped
- * - A clue body which contained ' ~ ' (pre-v4 bodies ran to the last ' ~ ') gets it escaped
+ * - A clue body which contained ' ~ ', or starts or ends with '~', gets it escaped (pre-v4 bodies ran to the last ' ~ ')
  * - Split characters move out of answers into an end-of-line annotation: `~ OK|GO ~ OK|AY` becomes `~ OKGO ~ OKAY // OK|GO OK|AY`
  * - A duplicated clue line which repeats the answer, which pre-v4 Puzzmo used as a hint, becomes `^hint:` metadata
  * - The v3 `Special: circle|shaded` field and lowercase grid cells become a `## Design` section
@@ -227,12 +227,16 @@ export function migrateXDToV4(xd: string, options: MigrateOptions = {}): string 
  * understands the old positional links/images/colors, so if it doesn't complain the string is fine.
  */
 function migrateXDown(str: string, isClueBody = false) {
-  const needsEscaping = isClueBody && str.includes(" ~ ")
+  // A clue body sits between 'A1. ' and ' ~ ', so a '~' at either end of it would be read as the separator too
+  const needsEscaping = isClueBody && ` ${str} `.includes(" ~ ")
   if (!str.includes("{") && !needsEscaping) return str
 
   let deprecated = false
   const components = parseXDown(str, { onDeprecated: () => (deprecated = true) })
-  return deprecated || needsEscaping ? serializeXDown(components) : str
+  if (!deprecated && !needsEscaping) return str
+
+  const migrated = serializeXDown(components)
+  return isClueBody ? migrated.replace(/^~(?= |$)/, "{\\~\\}").replace(/(?<= )~$/, "{\\~\\}") : migrated
 }
 
 /** Adds a metadata field after the last one, indented like the others */
@@ -273,7 +277,7 @@ function readClueSection(lines: string[], puzzle: LegacyPuzzle, splitChar?: stri
 
 /**
  * Pre-v4 clue bodies ran to the *last* ' ~ ', in v4 they run to the first and each ' ~ ' after
- * that is another answer. When a line has more than one, use whichever reading fits the grid.
+ * that is another answer. When the two read a line differently, use whichever reading fits the grid.
  */
 function readClueLine(line: string, puzzle: LegacyPuzzle, splitChar?: string) {
   const ref = line.match(/^([AD])(\d+)\./i)
@@ -284,13 +288,14 @@ function readClueLine(line: string, puzzle: LegacyPuzzle, splitChar?: string) {
 
   const dir = ref[1]
   const num = Number(ref[2])
+  const v4 = { dir, num, body: segments[0].replace(/^\s/, ""), answers: segments.slice(1) }
+
+  // 14.x's clue regex: one space after the '.', then a body which can end in a '~' ('D6. ~ ~ TILDE' has the body '~')
+  const legacyParts = rest.match(/^\s(.*)\s~\s(.*)$/)
+  if (!legacyParts || (legacyParts[1] === v4.body && v4.answers.length === 1)) return v4
+
+  const legacy = { dir, num, body: legacyParts[1], answers: [legacyParts[2]] }
   const tiles = slotTiles(puzzle, `${dir.toUpperCase()}${num}`)
-
-  const body = (str: string) => str.replace(/^\s/, "")
-  const v4 = { dir, num, body: body(segments[0]), answers: segments.slice(1) }
-  if (segments.length === 2) return v4
-
-  const legacy = { dir, num, body: body(segments.slice(0, -1).join(" ~ ")), answers: segments.slice(-1) }
   const fits = (answer: string) => !!tiles && slotFits(tiles, answer, splitChar)
   return !fits(v4.answers[0]) && fits(legacy.answers[0]) ? legacy : v4
 }

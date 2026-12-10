@@ -5559,7 +5559,7 @@ It isn't a complete v3 reader: it handles the pre-v4 syntax in Puzzmo's puzzles 
 - Implicit (header-less) sections get `## Headings`, and `## Meta` becomes `## Metadata`
 - `<!-- -->` comment lines are removed, xd doesn't support comments
 - Pre-v4 xdown links `{@text|url@}`, images `{!url|alt!}` / `{!![url]!}` (with or without the square brackets) and colours `{#text|light|dark#}` move to the attribute syntax, and text which v4 would read as markup is escaped
-- Clue bodies containing ` ~ ` (pre-v4 bodies ran to the _last_ ` ~ `) get it escaped as `{\~\}`
+- Clue bodies containing ` ~ `, or starting or ending with `~`, get it escaped as `{\~\}` (pre-v4 bodies ran to the _last_ ` ~ `): `D6. ~ ~ TILDE` becomes `D6. {\~\} ~ TILDE`
 - Split characters move out of answers into an end-of-line annotation: `~ OK|GO ~ OK|AY` becomes `~ OKGO ~ OKAY // OK|GO OK|AY`
 - A duplicated clue line which repeats the answer, which pre-v4 Puzzmo used as a hint, becomes `^hint:` metadata. One with answers of its own stays a clue, as v4 lets a slot have a clue per fill
 - Barred grids: the design's `bar-left` and `bar-top` move to a `## Bars` section, and `form: barred` goes

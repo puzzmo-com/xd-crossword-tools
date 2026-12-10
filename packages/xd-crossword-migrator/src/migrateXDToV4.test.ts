@@ -1,9 +1,13 @@
 import { readFileSync } from "fs"
+import { createRequire } from "module"
 import { join } from "path"
 import { describe, it, expect } from "vitest"
 // The parser is only a dev dependency, it checks that the migrated files read as v4
 import { xdToJSON, type CrosswordJSON } from "xd-crossword-tools-parser"
 import { migrateXDToV4 } from "./migrateXDToV4"
+
+/** 14.2.0, the last parser which only read pre-v4 xd */
+const v14: { xdToJSON: (xd: string) => any } = createRequire(import.meta.url)("xd-crossword-tools-parser-v14")
 
 const fixture = (name: string) => readFileSync(join(__dirname, "fixtures", name), "utf8")
 
@@ -169,6 +173,34 @@ C1NE
 A1. Sugar ____ ~ CONE ~ CANE
 `
     expect(migrateXDToV4(xd)).toEqual(xd)
+  })
+
+  it("escapes a '~' at either end of a clue body, which v4 would read as the answer separator", () => {
+    const xd = `## Metadata
+
+title: Tildes
+
+## Grid
+
+TILDE
+.....
+ESC..
+.....
+ESC..
+
+## Clues
+
+A1. ~ ~ TILDE
+A2. ~ neighbor ~ ESC
+A3. Key above ~ ~ ESC
+`
+    const migrated = migrateXDToV4(xd)
+    expect(migrated).toContain("A1. {\\~\\} ~ TILDE\nA2. {\\~\\} neighbor ~ ESC\nA3. Key above {\\~\\} ~ ESC\n")
+
+    // 14.x, which these files were written for, reads the same clues as v4 does now
+    const clues = (json: any) => json.clues.across.map((c: any) => ({ display: c.display, answer: c.answer }))
+    expect(clues(xdToJSON(migrated))).toEqual(clues(v14.xdToJSON(xd)))
+    expect(migrateXDToV4(migrated)).toEqual(migrated)
   })
 
   it("converts an image written without square brackets, which is how the pre-v4 docs had it", () => {
