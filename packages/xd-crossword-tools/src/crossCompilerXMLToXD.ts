@@ -371,7 +371,7 @@ export function crossCompilerXMLToXD(xmlString: string): string {
     }
     if (splits.length > 0) anySplits = true
 
-    // Per-clue metadata (citation, hint URL, tags, theme flag, enumeration).
+    // Per-clue metadata (citation, hint URL, tags, theme flag, enumeration...).
     const metadata: Record<string, string> = {}
     const citation = attr(clueEl, "citation")
     if (citation) metadata.citation = citation
