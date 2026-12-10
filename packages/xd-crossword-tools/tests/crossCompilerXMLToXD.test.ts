@@ -450,6 +450,19 @@ describe(crossCompilerXMLToXD.name, () => {
     expect(res).toContain("A2. Plain word ~ ABCDE")
   })
 
+  it("attaches a clue's format attribute as enumeration metadata when it differs from the answer length", () => {
+    const res = crossCompilerXMLToXD(globeXML)
+    expect(res).not.toContain("A1 ^enumeration")
+    expect(res).toContain("A4 ^enumeration: 4-4")
+    expect(res).toContain("A15 ^enumeration: 7,12")
+
+    const parsed = xdToJSON(res)
+    expect(parsed.clues.across.find((c) => c.number === 4)?.metadata?.enumeration).toBe("4-4")
+    expect(JSONToXD(parsed)).toBe(res)
+
+    expect(crossCompilerXMLToXD(globeAndMailXML)).not.toContain("^enumeration")
+  })
+
   it("attaches clue metadata for citation, hint-url, tags, and is-theme", () => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <crossword-compiler>
