@@ -380,7 +380,7 @@ export function crossCompilerXMLToXD(xmlString: string): string {
     const tags = attr(clueEl, "tags")
     if (tags) metadata.tags = tags
     if (word.isTheme) metadata.theme = "true"
-    if (format) metadata.enumeration = format
+    if (format && format !== String(answer.length)) metadata.enumeration = format
 
     const first = word.cells[0]
     const clue: Clue = {
