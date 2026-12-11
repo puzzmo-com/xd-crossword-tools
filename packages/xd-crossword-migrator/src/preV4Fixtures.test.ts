@@ -109,6 +109,18 @@ const inconsistentBars = [
   "xdparser.barred--supports-comma-separated-selectors-in-the-design-section.xd",
 ]
 
+/**
+ * The parser at b179f90 said a clue had no entry in the grid with 'The clue across1 is malformed: ...', and now says
+ * which square it looked for, so both become `no entry for across1`
+ */
+const sameError = (message: string) => {
+  const before = message.match(/^The clue (across|down)(\d+) is malformed: Could not find (tiles|positioning data)/)
+  if (before) return `no entry for ${before[1]}${before[2]}`
+  const now = message.match(/so the clue '([AD])(\d+)\.' has no entry$/)
+  if (now) return `no entry for ${now[1] === "A" ? "across" : "down"}${now[2]}`
+  return message
+}
+
 type Shape = ReturnType<typeof puzzle>
 
 /**
@@ -217,7 +229,8 @@ describe("migrating fixtures", () => {
       // It reads as v4, migrating can fix an error (like a comment the parser now reads as a line) but never adds one
       expect(json.report.warnings.filter((w) => w.type === "deprecation").map((w) => w.message)).toEqual([])
       if (!inconsistentBars.includes(name)) {
-        expect(json.report.errors.map((e) => e.message).filter((e) => !reference.errors.includes(e))).toEqual([])
+        const before = reference.errors.map(sameError)
+        expect(json.report.errors.map((e) => sameError(e.message)).filter((e) => !before.includes(e))).toEqual([])
       }
       expect(json.tiles.flat().filter((t) => t.type === "schrodinger" && !t.symbol)).toEqual([])
       for (const clue of [...json.clues.across, ...json.clues.down]) expect(Object.keys(clue.metadata || {}).filter((k) => /^alt\d*$/.test(k))).toEqual([])

@@ -1,0 +1,37 @@
+## Metadata
+
+Author: Orta
+Date: 11 Dec 2026
+Rebus: 1=HEART 9=NINE
+
+## Grid
+
+CAT1
+ARE.
+BET.
+x..?
+
+## Clues
+
+A1. Feline friend ~ CATHEARX
+A4. Exist ~ ARE
+A5. Wager, see 99-Across ~ BET
+
+D1. Taxi ~ CABX
+D2. ARE you there? ~ ARE
+D3 Vietnamese new year ~ TET
+D9. Nowhere ~ NOPE
+D4 ^hint: Orphan
+
+## Design
+
+O { decoration: circle }
+P { background: red }
+
+O.P.
+.Z..
+....
+
+## Media
+
+whale: https://example.com/whale.png

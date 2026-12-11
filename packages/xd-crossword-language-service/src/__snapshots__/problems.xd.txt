@@ -1,0 +1,58 @@
+## Metadata
+^^^^^^^^^^^ info missing-metadata: The metadata has no Title
+
+Author: Orta
+Date: 11 Dec 2026
+      ^^^^^^^^^^^ info metadata-date: Dates are written YYYY-MM-DD, like 1955-01-01
+Rebus: 1=HEART 9=NINE
+               ^ warning unused-rebus-key: The rebus key '9' isn't in the grid
+
+## Grid
+
+CAT1
+  ^ warning entry-without-clue: D3 (TET) has no clue
+   ^ hint unchecked-square: This square is only in A1, it's unchecked
+ARE.
+BET.
+x..?
+^ error undeclared-rebus-key: The grid has 'x', which is a rebus key in xd v4 as only A-Z are letters, and the Rebus field doesn't declare it. Use 'X', and a '## Design' section for a circled or shaded square
+^ hint unchecked-square: This square is only in D1, it's unchecked
+   ^ hint unchecked-square: This square isn't in any entry
+
+## Clues
+
+A1. Feline friend ~ CATHEARX
+                    ^^^^^^^^ error answer-mismatch: A1's answer 'CATHEARX' doesn't fit the grid, which has 'CAT(HEART)'
+A4. Exist ~ ARE
+            ^^^ warning duplicate-answer: 'ARE' is in the grid more than once, it's also D2
+A5. Wager, see 99-Across ~ BET
+               ^^^^^^^^^ warning clue-reference: There's no 99-Across in the grid
+
+D1. Taxi ~ CABX
+           ^^^^ error answer-mismatch: D1's answer 'CABX' doesn't fit the grid, which has 'CABx'
+D2. ARE you there? ~ ARE
+    ^^^ warning answer-in-clue: 'ARE' in D2's clue gives away its answer, which has 'ARE' in it
+                     ^^^ warning duplicate-answer: 'ARE' is in the grid more than once, it's also A4
+D3 Vietnamese new year ~ TET
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^ error invalid-clue: This clue needs a '.' after its reference, like 'D3. [clue] ~ [answer]'
+D9. Nowhere ~ NOPE
+^^ error clue-not-in-grid: There's no square numbered 9 in the grid, so the clue 'D9.' has no entry
+D4 ^hint: Orphan
+^^^^^^^^^^^^^^^^ error orphan-clue-metadata: Could not find the clue which this hint refers to above in the file
+
+## Design
+
+O { decoration: circle }
+P { background: red }
+    ^^^^^^^^^^^^^^^ warning design-value: The 'P' style's 'background: red' isn't a color xd reads, which is '#' and six hex digits, like '#FF69B4', or 'shaded'
+
+O.P.
+.Z..
+ ^ warning undefined-design-style: 'Z' has no style rule, so its cells aren't styled
+....
+^^^^ warning design-grid-shape: The Design grid is 4×3, but the puzzle's Grid is 4×4
+
+## Media
+
+whale: https://example.com/whale.png
+^^^^^ info unused-media: Nothing uses 'whale', with 'ref: whale' or 'ref(whale)'

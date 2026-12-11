@@ -19,6 +19,9 @@ puzs.forEach((file) => {
       // The xd which the test above writes
       const puz = readFileSync(`${__dirname}/output/${file}.xd`, "utf8")
       const json = xdToJSON(puz, false, true)
+      // The source ranges in editorInfo are checked in the parser's xdparser.editor.test.ts
+      const { sections, lines } = json.editorInfo!
+      json.editorInfo = { sections, lines } as typeof json.editorInfo
       await expect(JSON.stringify(json, null, "  ")).toMatchFileSnapshot(`${__dirname}/output/${file}.json`)
     })
   })

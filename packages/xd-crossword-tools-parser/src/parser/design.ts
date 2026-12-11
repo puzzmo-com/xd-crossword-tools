@@ -1,5 +1,5 @@
-import type { DesignVariant } from "../types"
-import { indexOutsideQuotes, parseDeclarations, serializeDeclarations } from "./declarations"
+import type { DesignVariant, EditorDesignRule, SourceRange } from "../types"
+import { indexOutsideQuotes, parseDeclarations, serializeDeclarations, splitOutsideQuotes } from "./declarations"
 
 export type DesignStyles = Record<string, Record<string, string>>
 
@@ -96,6 +96,72 @@ export function parseDesignRules(text: string): { styles: DesignStyles; errors: 
   }
 
   return { styles, errors }
+}
+
+/**
+ * Where the selectors and declarations of style rules are, for an editor. It reads the rules the same way as
+ * `parseDesignRules`, and `text` is the section's rule lines joined with (and ending in) newlines.
+ *
+ * @param text the style rules, as given to `parseDesignRules`
+ * @param fileLines the line of the file which each line of `text` came from
+ * @param modes for a `## Design: dark` section, its modes
+ */
+export function designRulePositions(text: string, fileLines: number[], modes?: string[]): EditorDesignRule[] {
+  const lineStarts = [0]
+  for (let i = 0; i < text.length; i++) if (text[i] === "\n") lineStarts.push(i + 1)
+
+  /** The range of `text` from start to end, which is cut off at the end of the line it starts on */
+  const at = (start: number, end: number): SourceRange => {
+    let index = lineStarts.length - 1
+    while (index > 0 && lineStarts[index] > start) index--
+    const lineEnd = index + 1 < lineStarts.length ? lineStarts[index + 1] - 1 : text.length
+    return { line: fileLines[index] ?? fileLines[fileLines.length - 1] ?? 0, start: start - lineStarts[index], end: Math.min(end, lineEnd) - lineStarts[index] }
+  }
+
+  const rules: EditorDesignRule[] = []
+  let i = 0
+  while (i < text.length) {
+    const open = text.indexOf("{", i)
+    if (open === -1) break
+    const close = indexOutsideQuotes(text, "}", open + 1)
+    if (close === -1) break
+
+    const selectors: EditorDesignRule["selectors"] = []
+    let partStart = i
+    for (const part of text.slice(i, open).split(",")) {
+      const char = part.trim()
+      const start = partStart + (part.length - part.trimStart().length)
+      if (char) selectors.push({ char, range: at(start, start + char.length) })
+      partStart += part.length + 1
+    }
+
+    const declarations: EditorDesignRule["declarations"] = []
+    let declarationStart = open + 1
+    for (const declaration of splitOutsideQuotes(text.slice(open + 1, close), ";")) {
+      const colon = indexOutsideQuotes(declaration, ":")
+      const parsed = parseDeclarations(declaration).declarations[0]
+      if (colon !== -1 && parsed) {
+        const property = declaration.slice(0, colon)
+        const value = declaration.slice(colon + 1)
+        const propertyStart = declarationStart + (property.length - property.trimStart().length)
+        const valueStart = declarationStart + colon + 1 + (value.length - value.trimStart().length)
+        const valueEnd = valueStart + value.trim().length
+        declarations.push({
+          property: parsed[0],
+          value: parsed[1],
+          range: at(propertyStart, valueEnd),
+          propertyRange: at(propertyStart, propertyStart + property.trim().length),
+          valueRange: at(valueStart, valueEnd),
+        })
+      }
+      declarationStart += declaration.length + 1
+    }
+
+    rules.push({ ...(modes ? { modes } : {}), selectors, declarations })
+    i = close + 1
+  }
+
+  return rules
 }
 
 /**

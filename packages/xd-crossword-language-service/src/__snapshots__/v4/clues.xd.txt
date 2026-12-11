@@ -1,0 +1,32 @@
+## Metadata
+
+title: Clues
+author: Orta
+date: 2026-12-10
+editor: Not set
+
+## Grid
+
+CAT
+ARE
+^ warning duplicate-answer: 'ARE' is in the grid more than once, it's also D2
+BET
+
+## Clues
+
+A1. Feline ~ CAT ~
+A4. Exist
+A5. What's said by a mime ~
+
+D1. Taxi ~ CAB
+D2. Exist ~ ARE
+            ^^^ warning duplicate-answer: 'ARE' is in the grid more than once, it's also A4
+D2 ^hint: Plural
+
+D3. Vietnamese new year ~ TET
+
+1. Feline taxi ~ CATCAB
+1 ^hint: {/Both/} ways
+
+1-2. Two in one ~ TWOINONE // TWO|IN|ONE
+Bonus. Spot the theme ~ CATS

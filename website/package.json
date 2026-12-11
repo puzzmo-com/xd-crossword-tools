@@ -33,6 +33,7 @@
     "react-textarea-autosize": "^8.5.7",
     "vitest": "^3.2.4",
     "wouter": "^3.7.1",
+    "xd-crossword-language-service": "workspace:*",
     "xd-crossword-tools": "workspace:*",
     "xd-crossword-tools-parser": "workspace:*"
   },

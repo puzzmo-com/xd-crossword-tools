@@ -14,6 +14,8 @@
  *     petal: data:image/png;base64,iVBORw0KGgo=
  */
 
+import type { ReportCode, SourceRange } from "../types"
+
 /** Each item's URI, by its key. Keys are lowercased because they are case-insensitive in xd */
 export type Media = Record<string, string>
 
@@ -28,7 +30,9 @@ const mediaKey = /^[\p{L}\p{N}_-]+$/u
  */
 export function readMediaSection(lines: string[]) {
   let media: Media | undefined
-  const errors: { message: string; line: number }[] = []
+  const errors: { message: string; line: number; code: ReportCode }[] = []
+  /** Where each item's key and URI are, keys are lowercased */
+  const entries: { key: string; range: SourceRange; value: SourceRange }[] = []
   /** Media sections which have another section after them */
   const notLast: number[] = []
 
@@ -49,17 +53,23 @@ export function readMediaSection(lines: string[]) {
     const key = trimmed.slice(0, colon).trim()
     const uri = trimmed.slice(colon + 1).trim()
     if (colon === -1 || !uri) {
-      errors.push({ message: `A line in the Media section should be a key and a URI, like 'whale: https://example.com/whale.png'`, line })
+      errors.push({ message: `A line in the Media section should be a key and a URI, like 'whale: https://example.com/whale.png'`, line, code: "media-line" })
     } else if (!mediaKey.test(key)) {
-      errors.push({ message: `'${key}' can't be a key in the Media section, keys are made of letters, digits, '-' and '_'`, line })
+      errors.push({ message: `'${key}' can't be a key in the Media section, keys are made of letters, digits, '-' and '_'`, line, code: "media-key" })
     } else if (findMedia(media, key) !== undefined) {
-      errors.push({ message: `'${key}' is already in the Media section, a key can only be used once`, line })
+      errors.push({ message: `'${key}' is already in the Media section, a key can only be used once`, line, code: "media-duplicate-key" })
     } else {
       media![key.toLowerCase()] = uri
+      const leading = content.length - content.trimStart().length
+      entries.push({
+        key: key.toLowerCase(),
+        range: { line, start: leading, end: leading + key.length },
+        value: { line, start: leading + trimmed.length - uri.length, end: leading + trimmed.length },
+      })
     }
   })
 
-  return { media, errors, notLast }
+  return { media, errors, notLast, entries }
 }
 
 /** The URI for a key in the Media section, in any case */

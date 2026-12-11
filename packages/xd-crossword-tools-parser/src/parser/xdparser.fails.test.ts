@@ -3,18 +3,19 @@ import { xdToJSON } from "./xdToJSON"
 describe("errors", () => {
   it("blanks give errors", () => {
     expect(throwsWithError("")).toMatchInlineSnapshot(`
-[
-  {
-    "length": -1,
-    "message": "xd is an empty file",
-    "position": {
-      "col": 0,
-      "index": 0,
-    },
-    "type": "syntax",
-  },
-]
-`)
+      [
+        {
+          "code": "empty-file",
+          "length": -1,
+          "message": "xd is an empty file",
+          "position": {
+            "col": 0,
+            "index": 0,
+          },
+          "type": "syntax",
+        },
+      ]
+    `)
   })
 
   it("headers with indentation get a specific error", () => {
@@ -24,27 +25,29 @@ asda asdasda
   `
 
     expect(throwsWithError(xd)).toMatchInlineSnapshot(`
-[
-  {
-    "length": -1,
-    "message": "This header has spaces before it, this is likely an accidental indentation",
-    "position": {
-      "col": 0,
-      "index": 1,
-    },
-    "type": "syntax",
-  },
-  {
-    "length": -1,
-    "message": "This crossword has missing sections: 'Grid, Clues & Metadata' - saw no section",
-    "position": {
-      "col": 0,
-      "index": 4,
-    },
-    "type": "syntax",
-  },
-]
-`)
+      [
+        {
+          "code": "indented-header",
+          "length": -1,
+          "message": "This header has spaces before it, this is likely an accidental indentation",
+          "position": {
+            "col": 0,
+            "index": 1,
+          },
+          "type": "syntax",
+        },
+        {
+          "code": "missing-sections",
+          "length": -1,
+          "message": "This crossword has missing sections: 'Grid, Clues & Metadata' - saw no section",
+          "position": {
+            "col": 0,
+            "index": 4,
+          },
+          "type": "syntax",
+        },
+      ]
+    `)
   })
 
   it("meta needs the colon", () => {
@@ -54,27 +57,29 @@ asda asdasda
   `
 
     expect(throwsWithError(xd)).toMatchInlineSnapshot(`
-[
-  {
-    "length": -1,
-    "message": "Could not find a ':' separating the meta item's name from its value",
-    "position": {
-      "col": 0,
-      "index": 2,
-    },
-    "type": "syntax",
-  },
-  {
-    "length": -1,
-    "message": "This crossword has missing sections: 'Grid & Clues' - saw Metadata",
-    "position": {
-      "col": 0,
-      "index": 4,
-    },
-    "type": "syntax",
-  },
-]
-`)
+      [
+        {
+          "code": "metadata-missing-colon",
+          "length": -1,
+          "message": "Could not find a ':' separating the meta item's name from its value",
+          "position": {
+            "col": 0,
+            "index": 2,
+          },
+          "type": "syntax",
+        },
+        {
+          "code": "missing-sections",
+          "length": -1,
+          "message": "This crossword has missing sections: 'Grid & Clues' - saw Metadata",
+          "position": {
+            "col": 0,
+            "index": 4,
+          },
+          "type": "syntax",
+        },
+      ]
+    `)
   })
 
   it("Throws when you have an unknown subheading", () => {
@@ -89,6 +94,7 @@ asda asdasda
     expect(throwsWithError(xd, true)).toMatchInlineSnapshot(`
       [
         {
+          "code": "empty-grid",
           "length": -1,
           "message": "This crossword does not have a working grid",
           "position": {
@@ -108,27 +114,29 @@ asda asdasda
 this line needs a colon`
 
     expect(throwsWithError(xd)).toMatchInlineSnapshot(`
-[
-  {
-    "length": -1,
-    "message": "Could not find a ':' separating the meta item's name from its value",
-    "position": {
-      "col": 0,
-      "index": 3,
-    },
-    "type": "syntax",
-  },
-  {
-    "length": -1,
-    "message": "This crossword has missing sections: 'Grid & Clues' - saw Metadata",
-    "position": {
-      "col": 0,
-      "index": 4,
-    },
-    "type": "syntax",
-  },
-]
-`)
+      [
+        {
+          "code": "metadata-missing-colon",
+          "length": -1,
+          "message": "Could not find a ':' separating the meta item's name from its value",
+          "position": {
+            "col": 0,
+            "index": 3,
+          },
+          "type": "syntax",
+        },
+        {
+          "code": "missing-sections",
+          "length": -1,
+          "message": "This crossword has missing sections: 'Grid & Clues' - saw Metadata",
+          "position": {
+            "col": 0,
+            "index": 4,
+          },
+          "type": "syntax",
+        },
+      ]
+    `)
   })
 })
 
@@ -140,18 +148,19 @@ it("checks that the grid is set up", () => {
 `
 
   expect(throwsWithError(xd)).toMatchInlineSnapshot(`
-[
-  {
-    "length": -1,
-    "message": "This crossword does not have a working grid",
-    "position": {
-      "col": 0,
-      "index": 2,
-    },
-    "type": "syntax",
-  },
-]
-`)
+    [
+      {
+        "code": "empty-grid",
+        "length": -1,
+        "message": "This crossword does not have a working grid",
+        "position": {
+          "col": 0,
+          "index": 2,
+        },
+        "type": "syntax",
+      },
+    ]
+  `)
 })
 
 it("checks that all the sections are there", () => {
@@ -161,27 +170,29 @@ it("checks that all the sections are there", () => {
 `
 
   expect(throwsWithError(xd)).toMatchInlineSnapshot(`
-[
-  {
-    "length": -1,
-    "message": "This crossword has missing sections: 'Clues' - saw Metadata & Grid",
-    "position": {
-      "col": 0,
-      "index": 4,
-    },
-    "type": "syntax",
-  },
-  {
-    "length": -1,
-    "message": "This crossword does not have a working grid",
-    "position": {
-      "col": 0,
-      "index": 2,
-    },
-    "type": "syntax",
-  },
-]
-`)
+    [
+      {
+        "code": "missing-sections",
+        "length": -1,
+        "message": "This crossword has missing sections: 'Clues' - saw Metadata & Grid",
+        "position": {
+          "col": 0,
+          "index": 4,
+        },
+        "type": "syntax",
+      },
+      {
+        "code": "empty-grid",
+        "length": -1,
+        "message": "This crossword does not have a working grid",
+        "position": {
+          "col": 0,
+          "index": 2,
+        },
+        "type": "syntax",
+      },
+    ]
+  `)
 })
 
 it("checks that all the sections are there", () => {
@@ -196,8 +207,9 @@ a2. asda
   expect(throwsWithError(xd)).toMatchInlineSnapshot(`
     [
       {
-        "length": -1,
-        "message": "The clue across2 is malformed: Could not find positioning data",
+        "code": "clue-not-in-grid",
+        "length": 2,
+        "message": "There's no square numbered 2 in the grid, so the clue 'A2.' has no entry",
         "position": {
           "col": 0,
           "index": 5,
@@ -205,6 +217,7 @@ a2. asda
         "type": "syntax",
       },
       {
+        "code": "empty-grid",
         "length": -1,
         "message": "This crossword does not have a working grid",
         "position": {

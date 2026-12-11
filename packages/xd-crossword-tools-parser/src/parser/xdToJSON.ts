@@ -1,9 +1,22 @@
 import { getCluePositionsForBoard, PositionWithTiles } from "../utils/clueNumbersFromBoard"
-import type { Tile, CrosswordJSON, XDownComponent, ClueAnswer, SchrodingerTile, TileDesignFlags, OtherClue } from "../types"
+import type {
+  Tile,
+  CrosswordJSON,
+  XDownComponent,
+  ClueAnswer,
+  SchrodingerTile,
+  TileDesignFlags,
+  OtherClue,
+  ReportCode,
+  SourceRange,
+  EditorCellRow,
+  EditorDesignRule,
+  EditorMetadataLine,
+} from "../types"
 import { addHeadersToImplicitSections, hasImplicitSections } from "./implicitSections"
 import { parseXDown, xdownToPlainText, type XDownParseOptions } from "./xdown"
 import { DESIGN_IMAGE_PROPERTIES, designImageRef, findMedia, isMediaHeader, readMediaSection } from "./media"
-import { designVariantModes, parseDesignRules, type DesignStyles } from "./design"
+import { designRulePositions, designVariantModes, parseDesignRules, type DesignStyles } from "./design"
 import { parseRebusField } from "./rebus"
 import { UNFILLED_CELL } from "../utils/unfilledCells"
 
@@ -31,6 +44,8 @@ type RawClue = {
   dir: "A" | "D"
   display: XDownComponent[]
   line: number
+  /** Where the parts of the clue are on its line, see `ClueLineRanges` */
+  ranges?: ClueLineRanges
 }
 
 /** The values xd v4 gives the Design properties which take a keyword or a color ('#RRGGBB'), 'none' turns one off */
@@ -91,13 +106,15 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
   const design = {
     headerLine: -1,
     rules: "",
+    /** The line of the file each line of `rules` came from */
+    ruleLines: [] as number[],
     /** Where the rule text so far ends: inside a `{ ... }`, and inside a quoted value */
     scan: { insideRule: false, quote: undefined as string | undefined },
     grid: [] as string[],
   }
 
   /** '## Design: dark' sections, which only have style rules. `variant` is the one being read */
-  type VariantInput = { modes: string[]; headerLine: number; rules: string; scan: typeof design.scan; gridLine?: number }
+  type VariantInput = { modes: string[]; headerLine: number; rules: string; ruleLines: number[]; scan: typeof design.scan; gridLine?: number }
   const designVariants: VariantInput[] = []
   let variant: VariantInput | undefined
 
@@ -125,15 +142,18 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
       errors: [],
       warnings: [],
     },
-    editorInfo: editorInfo ? { sections: [], lines } : undefined,
+    editorInfo: editorInfo
+      ? { sections: [], lines, metadata: [], clues: [], cells: { grid: [], start: [], design: [], bars: [] }, rebusKeys: [], media: [], designRules: [] }
+      : undefined,
   }
 
-  const addSyntaxError = (msg: string, line: number) => {
+  /** An error on a line, or on part of one */
+  const addSyntaxError = (msg: string, where: number | SourceRange, code: ReportCode) => {
     json.report.errors.push({
       type: "syntax",
-      position: { col: 0, index: line },
-      length: -1,
+      ...reportPosition(where),
       message: msg,
+      code,
     })
   }
 
@@ -145,40 +165,48 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         position: { col, index: line },
         length: emoji.length,
         message: `'${emoji}' is made of more than one character, so the ${section} would split it across cells. Declare it as a rebus instead, e.g. 'rebus: 1=${emoji}', and use '1' in the Grid and Start`,
+        code: "split-emoji",
       })
     }
     return found.length
   }
 
-  const addDeprecation = (msg: string, line: number) => {
+  /** Pre-v4 syntax, which xd-crossword-migrator converts */
+  const addDeprecation = (msg: string, where: number | SourceRange) => {
+    const position = reportPosition(where)
     // One warning per kind of problem per line is plenty
-    if (json.report.warnings.some((w) => w.message === msg && w.position.index === line)) return
+    if (json.report.warnings.some((w) => w.message === msg && w.position.index === position.position.index)) return
     json.report.warnings.push({
       type: "deprecation",
-      position: { col: 0, index: line },
-      length: -1,
+      ...position,
       message: msg,
+      code: "deprecated-syntax",
     })
   }
 
   if (!xd) {
-    addSyntaxError("xd is an empty file", 0)
+    addSyntaxError("xd is an empty file", 0, "empty-file")
     return json
   }
 
   // Media is the last section, but the clues and metadata need it for their refs
-  const { media, errors: mediaErrors, notLast } = readMediaSection(lines)
+  const { media, errors: mediaErrors, notLast, entries: mediaEntries } = readMediaSection(lines)
   if (media) json.media = media
-  mediaErrors.forEach((e) => addSyntaxError(e.message, e.line))
-  if (strict) notLast.forEach((line) => addSyntaxError(`The Media section should be the last section in the file`, line))
+  if (json.editorInfo) json.editorInfo.media = mediaEntries
+  mediaErrors.forEach((e) => addSyntaxError(e.message, e.line, e.code))
+  if (strict) notLast.forEach((line) => addSyntaxError(`The Media section should be the last section in the file`, line, "media-not-last"))
 
   const xdownOptions = (line: number): XDownParseOptions => ({
     media,
     onDeprecated: (msg) => addDeprecation(msg, line),
-    onError: (msg) => addSyntaxError(msg, line),
+    onError: (msg) => addSyntaxError(msg, line, "xdown"),
   })
 
   const seenMetaKeys = new Set<string>()
+  /** Every `Key: value` line of the Metadata section, for pointing at a field */
+  const metadataLines: EditorMetadataLine[] = []
+  /** The line which sets a metadata field, the last one when it's set twice as that's the value which counts */
+  const metadataLine = (key: string) => [...metadataLines].reverse().find((m) => m.key === key)
 
   let mode: ParseMode = "unknown"
   for (let line = 0; line < lines.length; line++) {
@@ -205,7 +233,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
       }
 
       const variantModes = mode === "design" ? designVariantModes(content) : undefined
-      variant = variantModes ? { modes: variantModes, headerLine: line, rules: "", scan: { insideRule: false, quote: undefined } } : undefined
+      variant = variantModes ? { modes: variantModes, headerLine: line, rules: "", ruleLines: [], scan: { insideRule: false, quote: undefined } } : undefined
       if (variant) designVariants.push(variant)
       else if (mode === "design") design.headerLine = line
       if (mode === "bars") rawInput.bars = { headerLine: line, rows: [], lines: [] }
@@ -228,7 +256,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     }
 
     if (strict && trimmed.startsWith("## "))
-      addSyntaxError("This header has spaces before it, this is likely an accidental indentation", line)
+      addSyntaxError("This header has spaces before it, this is likely an accidental indentation", line, "indented-header")
 
     // Allow for prefix whitespaces, mainly to make the tests more readable but it can't hurt the parser
     if (mode === "unknown") {
@@ -248,7 +276,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         // Keep the line breaks, but skip any blank lines before the notes start
         json.notes = json.notes ? json.notes + "\n" + content : content
         // The notes are xdown, which is read when it's shown, but a 'ref' still has to be in the Media section
-        if (content.includes("{")) parseXDown(content, { media, onError: (msg) => addSyntaxError(msg, line) })
+        if (content.includes("{")) parseXDown(content, { media, onError: (msg) => addSyntaxError(msg, line, "xdown") })
         continue
 
       // Store it for later parsing once we have rebuses
@@ -258,6 +286,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         // One unicode codepoint per cell
         rawInput.tiles.push([...trimmed])
         rawInput.tileLines.push(line)
+        if (json.editorInfo) json.editorInfo.cells.grid.push(cellRow(content, line))
         if (strict && addSplitEmojiErrors(content, line, "Grid") > 0) gridRowsWithSplitEmoji.add(rawInput.tiles.length - 1)
         continue
       }
@@ -275,8 +304,28 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
             position: { col: 0, index: line },
             length: -1, // lineText.length,
             message: clue.errorMessage,
+            code: "invalid-clue",
           })
           continue
+        }
+
+        // The clue was read from the trimmed line, so its ranges start after any indentation
+        clue.ranges = shiftClueRanges(clue.ranges, content.length - content.trimStart().length)
+        const at = ([start, end]: [number, number]): SourceRange => ({ line, start, end })
+        if (json.editorInfo) {
+          const place = {
+            line,
+            reference: clue.reference,
+            ...(clue.dir ? { direction: clue.dir === "A" ? ("across" as const) : ("down" as const) } : {}),
+            ...(clue.num !== undefined ? { number: clue.num } : {}),
+            referenceRange: at(clue.ranges.reference),
+          }
+          if ("answer" in clue) {
+            const { body, answers, annotation } = clue.ranges
+            json.editorInfo.clues.push({ type: "clue", ...place, body: at(body!), answers: answers!.map(at), annotation: annotation!.map(at) })
+          } else {
+            json.editorInfo.clues.push({ type: "metadata", ...place, key: clue.metaKey, keyRange: at(clue.ranges.key!), value: at(clue.ranges.value!) })
+          }
         }
 
         if ("answer" in clue) {
@@ -291,7 +340,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
             ? [...rawInput.clues].reverse().find((c) => c.dir === clue.dir && c.num === clue.num)
             : [...rawInput.otherClues].reverse().find((c) => c.reference === clue.reference)
           if (!existing) {
-            addSyntaxError(`Could not find the clue which this hint refers to above in the file`, line)
+            addSyntaxError(`Could not find the clue which this hint refers to above in the file`, line, "orphan-clue-metadata")
           } else {
             if (!existing.metadata) existing.metadata = {}
             existing.metadata[clue.metaKey] = clue.metaValue
@@ -309,14 +358,27 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         if (trimmed === "") continue
         const colon = trimmed.indexOf(":")
         if (colon === -1) {
-          addSyntaxError(`Could not find a ':' separating the meta item's name from its value`, line)
+          addSyntaxError(`Could not find a ':' separating the meta item's name from its value`, line, "metadata-missing-colon")
           continue
         }
 
         // Keys are case-insensitive
         const key = trimmed.slice(0, colon).trim().toLowerCase()
         const value = trimmed.slice(colon + 1).trimStart()
-        if (seenMetaKeys.has(key) && strict) addSyntaxError(`The metadata field '${key}' has already been set, a key can only be used once`, line)
+
+        const leading = content.length - content.trimStart().length
+        const valueStart = leading + colon + 1 + (trimmed.length - colon - 1 - value.length)
+        const metadataLine: EditorMetadataLine = {
+          key,
+          range: { line, start: leading, end: leading + trimmed.slice(0, colon).trimEnd().length },
+          value: { line, start: valueStart, end: leading + trimmed.length },
+        }
+        metadataLines.push(metadataLine)
+        json.editorInfo?.metadata.push(metadataLine)
+
+        if (seenMetaKeys.has(key) && strict) {
+          addSyntaxError(`The metadata field '${key}' has already been set, a key can only be used once`, metadataLine.range, "duplicate-metadata-key")
+        }
         seenMetaKeys.add(key)
 
         json.meta[key] = value
@@ -342,6 +404,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         if (!json.start) json.start = []
         const hasSplitEmoji = strict && addSplitEmojiErrors(content, line, "Start") > 0
         startRows.push({ line, content, hasSplitEmoji })
+        if (json.editorInfo) json.editorInfo.cells.start.push(cellRow(content, line))
         const newLine: string[] = []
         ;[...trimmed].forEach((f, i) => {
           if (f === " ") return
@@ -362,6 +425,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         if (trimmed === "") continue
         rawInput.bars!.rows.push([...trimmed])
         rawInput.bars!.lines.push(line)
+        if (json.editorInfo) json.editorInfo.cells.bars.push(cellRow(content, line))
         continue
       }
 
@@ -374,13 +438,17 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
             continue
           }
           variant.rules += content + "\n"
+          variant.ruleLines.push(line)
           scanDesignRuleText(content + "\n", variant.scan)
           continue
         }
 
         // Once we have hit the grid, everything else is grid
         if (design.grid.length) {
-          if (trimmed) design.grid.push(trimmed)
+          if (trimmed) {
+            design.grid.push(trimmed)
+            if (json.editorInfo) json.editorInfo.cells.design.push(cellRow(content, line))
+          }
           continue
         }
 
@@ -393,10 +461,12 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         const ruleTrimmed = ruleLine.trim()
         if (!design.scan.insideRule && ruleTrimmed && !ruleTrimmed.includes("{")) {
           design.grid.push(trimmed)
+          if (json.editorInfo) json.editorInfo.cells.design.push(cellRow(content, line))
           continue
         }
 
         design.rules += ruleLine + "\n"
+        design.ruleLines.push(line)
         // Only scan the new line, re-scanning all of the rules each time is slow with large data URIs
         scanDesignRuleText(ruleLine + "\n", design.scan)
         continue
@@ -406,22 +476,37 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
 
   // Now that we have a mostly fleshed out file parse, do extra work to bring it all together
 
-  /** Errors for a design's image refs which aren't in the Media section, and warnings for pre-v4 Puzzmo properties */
-  const checkDesignStyles = (styles: DesignStyles, headerLine: number) => {
+  /**
+   * Errors for a design's image refs which aren't in the Media section, and warnings for pre-v4 Puzzmo properties.
+   * Each points at the declaration which sets the value, or the section's header when it can't be found
+   */
+  const checkDesignStyles = (styles: DesignStyles, headerLine: number, rules: EditorDesignRule[]) => {
+    const declaration = (char: string, property: string) => {
+      for (const rule of [...rules].reverse()) {
+        if (!rule.selectors.some((s) => s.char === char)) continue
+        const found = [...rule.declarations].reverse().find((d) => d.property === property)
+        if (found) return found.range
+      }
+      return headerLine
+    }
+
     for (const [char, rule] of Object.entries(styles)) {
       for (const property of DESIGN_IMAGE_PROPERTIES) {
         const ref = designImageRef(rule[property] || "")
         if (ref !== undefined && findMedia(media, ref) === undefined) {
-          addSyntaxError(`The '${char}' style's '${property}: ref(${ref})' isn't in the Media section`, headerLine)
+          addSyntaxError(`The '${char}' style's '${property}: ref(${ref})' isn't in the Media section`, declaration(char, property), "design-ref-not-in-media")
         }
       }
       if (rule.background?.trim().toLowerCase() === "circle") {
-        addDeprecation(`'background: circle' is from pre-v4 Puzzmo xd, xd v4 circles a cell with 'decoration: circle'. xd-crossword-migrator can convert this file.`, headerLine)
+        addDeprecation(
+          `'background: circle' is from pre-v4 Puzzmo xd, xd v4 circles a cell with 'decoration: circle'. xd-crossword-migrator can convert this file.`,
+          declaration(char, "background"),
+        )
       }
       if ("background-light" in rule || "background-dark" in rule) {
         addDeprecation(
           `'background-light' and 'background-dark' are from pre-v4 Puzzmo xd, xd v4 colors a cell with 'background: #RRGGBB', and a '## Design: dark' section gives the color for a dark theme. xd-crossword-migrator can convert this file.`,
-          headerLine,
+          declaration(char, "background-light" in rule ? "background-light" : "background-dark"),
         )
       }
 
@@ -435,19 +520,20 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
           const message = allowed.includes("#RRGGBB")
             ? `The '${char}' style's '${property}: ${value}' isn't a color xd reads, which is '#' and six hex digits, like '#FF69B4'${property === "background" ? ", or 'shaded'" : ""}`
             : `The '${char}' style's '${property}: ${value}' isn't one xd reads, which is ${allowed.map((a) => `'${a}'`).join(" or ")}`
-          json.report.warnings.push({ type: "syntax", position: { col: 0, index: headerLine }, length: -1, message })
+          json.report.warnings.push({ type: "syntax", ...reportPosition(declaration(char, property)), message, code: "design-value" })
         }
       }
     }
   }
 
+  const designRules = designRulePositions(design.rules, design.ruleLines)
   if (design.rules.trim() || design.grid.length) {
     const { styles, errors } = parseDesignRules(design.rules)
-    errors.forEach((e) => addSyntaxError(e, design.headerLine))
+    errors.forEach((e) => addSyntaxError(e, design.headerLine, "design-rule"))
     if (!Object.keys(styles).length) {
-      addSyntaxError(`This design section has no style definitions, it should start with rules like 'O { decoration: circle }'`, design.headerLine)
+      addSyntaxError(`This design section has no style definitions, it should start with rules like 'O { decoration: circle }'`, design.headerLine, "design-no-styles")
     }
-    checkDesignStyles(styles, design.headerLine)
+    checkDesignStyles(styles, design.headerLine, designRules)
 
     json.design = {
       styles,
@@ -468,25 +554,34 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
   if ((special === "circle" || special === "shaded") && rawInput.tiles.some((row) => row.some((c) => /^[a-z]$/.test(c)))) {
     addDeprecation(
       `'Special: ${special}' with lowercase grid letters is xd v3 syntax, xd v4 reads those as lowercase letters and puts circles and shading in a '## Design' section. xd-crossword-migrator can convert this file.`,
-      getLine(xd.toLowerCase(), "special:") || 0,
+      metadataLine("special")?.range.line ?? 0,
     )
   }
 
   // '## Design: dark' and the like override the Design section's styles, and can't mark cells of their own
   if (designVariants.length) {
     if (!json.design) {
-      addSyntaxError(`A '## Design: ${designVariants[0].modes.join(" ")}' section changes the styles of the Design section, which this file doesn't have`, designVariants[0].headerLine)
+      addSyntaxError(
+        `A '## Design: ${designVariants[0].modes.join(" ")}' section changes the styles of the Design section, which this file doesn't have`,
+        designVariants[0].headerLine,
+        "design-variant-without-design",
+      )
       json.design = { styles: {}, positions: [] }
     }
     json.design.variants = designVariants.map((v) => {
       const { styles, errors } = parseDesignRules(v.rules)
-      errors.forEach((e) => addSyntaxError(e, v.headerLine))
-      if (!v.modes.length) addSyntaxError(`A design variant's heading needs its modes after the ':', like '## Design: dark'`, v.headerLine)
-      if (v.gridLine !== undefined) addSyntaxError(`A design variant only changes styles, it can't mark cells: the Design section's grid says which cells have a style`, v.gridLine)
-      checkDesignStyles(styles, v.headerLine)
+      const rules = designRulePositions(v.rules, v.ruleLines, v.modes)
+      designRules.push(...rules)
+      errors.forEach((e) => addSyntaxError(e, v.headerLine, "design-rule"))
+      if (!v.modes.length) addSyntaxError(`A design variant's heading needs its modes after the ':', like '## Design: dark'`, v.headerLine, "design-variant-no-modes")
+      if (v.gridLine !== undefined) {
+        addSyntaxError(`A design variant only changes styles, it can't mark cells: the Design section's grid says which cells have a style`, v.gridLine, "design-variant-grid")
+      }
+      checkDesignStyles(styles, v.headerLine, rules)
       return { modes: v.modes, styles }
     })
   }
+  if (json.editorInfo) json.editorInfo.designRules = designRules
 
   // Every grid row gets a (possibly empty) row of design positions, so 'positions[y][x]' is always safe
   if (json.design) {
@@ -498,9 +593,12 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
   const { rebuses, schrodingerRebuses, linked, errors: rebusErrors, deprecations: rebusDeprecations } = getRebuses(json.meta.rebus || "")
   json.rebuses = rebuses
 
-  const rebusLine = getLine(xd.toLowerCase(), "rebus:") || 0
-  rebusErrors.forEach((msg) => addSyntaxError(msg, rebusLine))
+  // Rebus problems point at the field's value
+  const rebusField = metadataLine("rebus")
+  const rebusLine = rebusField?.value ?? 0
+  rebusErrors.forEach((msg) => addSyntaxError(msg, rebusLine, "rebus-rule"))
   rebusDeprecations.forEach((msg) => addDeprecation(msg, rebusLine))
+  if (json.editorInfo && rebusField) json.editorInfo.rebusKeys = rebusKeyRanges(lines[rebusField.range.line], rebusField.value, { ...rebuses, ...schrodingerRebuses })
 
   // '?' is an unfilled cell in v4, so it can't be a rebus key
   if (UNFILLED_CELL in rebuses || UNFILLED_CELL in schrodingerRebuses) {
@@ -527,7 +625,13 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
       if (alreadyWarned(char)) continue
       const content = lines[rawInput.tileLines[y]] || ""
       const col = content.length - content.trimStart().length + [...content.trim()].slice(0, x).join("").length
-      json.report.errors.push({ type: "syntax", position: { col, index: rawInput.tileLines[y] }, length: char.length, message: undeclaredGridKeyMessage(char, count) })
+      json.report.errors.push({
+        type: "syntax",
+        position: { col, index: rawInput.tileLines[y] },
+        length: char.length,
+        message: undeclaredGridKeyMessage(char, count),
+        code: "undeclared-rebus-key",
+      })
     }
   }
 
@@ -545,7 +649,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
 
         const leadingSpace = content.length - content.trimStart().length
         const col = leadingSpace + [...content.trim()].slice(0, x).join("").length
-        json.report.warnings.push({ type: "syntax", position: { col, index: line }, length: value.length, message })
+        json.report.warnings.push({ type: "syntax", position: { col, index: line }, length: value.length, message, code: "start-mismatch" })
       })
     })
   }
@@ -556,7 +660,10 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
 
   // Pre-v4 Puzzmo barred grids said so with 'form: barred', and put their bars in the design section
   if (json.meta.form?.trim().toLowerCase() === "barred" && !rawInput.bars) {
-    addDeprecation(`'form: barred' is from pre-v4 Puzzmo xd, xd v4 puts the bars of a barred grid in a '## Bars' section. xd-crossword-migrator can convert this file.`, getLine(xd.toLowerCase(), "form:") || 0)
+    addDeprecation(
+      `'form: barred' is from pre-v4 Puzzmo xd, xd v4 puts the bars of a barred grid in a '## Bars' section. xd-crossword-migrator can convert this file.`,
+      metadataLine("form")?.range.line ?? 0,
+    )
   }
   const barStyles = Object.entries(json.design?.styles || {}).filter(([_, rule]) => "bar-top" in rule || "bar-left" in rule)
   if (barStyles.length) {
@@ -576,10 +683,15 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
 
   for (const clue of allRawClues) {
     clue.annotated = new Set()
-    for (const word of clue.annotation) {
+    for (const [wordIndex, word] of clue.annotation.entries()) {
       const index = clue.answers.indexOf(removeSplits(word))
       if (index === -1) {
-        addSyntaxError(`'${word}' after the '//' does not spell any of the answers (${clue.answers.join(", ")}) once its split characters are removed`, clue.line)
+        const wordRange = clue.ranges?.annotation?.[wordIndex]
+        addSyntaxError(
+          `'${word}' after the '//' does not spell any of the answers (${clue.answers.join(", ")}) once its split characters are removed`,
+          wordRange ? { line: clue.line, start: wordRange[0], end: wordRange[1] } : clue.line,
+          "annotation-mismatch",
+        )
       } else {
         clue.answers[index] = word
         clue.annotated.add(index)
@@ -601,20 +713,18 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
   for (const clue of rawInput.clues) {
     const dirKey = clue.dir === "A" ? "across" : "down"
     const arr = json.clues[dirKey]
-    const bail = (reason: string) => {
-      const lineOfClue = getLine(xd, clue.question)
-      addSyntaxError(`The clue ${dirKey}${clue.num} is malformed: ${reason}`, lineOfClue || -1)
-    }
+    const reference = clue.ranges ? { line: clue.line, start: clue.ranges.reference[0], end: clue.ranges.reference[1] } : clue.line
+    const bail = (message: string) => addSyntaxError(message, reference, "clue-not-in-grid")
 
     const positionData = positionsByClueNumber[clue.num]
     if (!positionData) {
-      bail("Could not find positioning data")
+      bail(`There's no square numbered ${clue.num} in the grid, so the clue '${clue.dir}${clue.num}.' has no entry`)
       continue
     }
 
     const tiles = positionData.tiles[dirKey]
     if (!tiles) {
-      bail("Could not find tiles")
+      bail(`Square ${clue.num} doesn't start ${dirKey === "across" ? "an across" : "a down"} entry, so the clue '${clue.dir}${clue.num}.' has no entry`)
       continue
     }
 
@@ -655,7 +765,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         other.number = clue.num
         const square = positionsByClueNumber[clue.num]
         if (square) other.position = square.position
-        else addSyntaxError(`There's no square numbered ${clue.num} for the uniclue '${clue.reference}.'`, clue.line)
+        else addSyntaxError(`There's no square numbered ${clue.num} for the uniclue '${clue.reference}.'`, clue.line, "uniclue-not-in-grid")
       }
       const metadata = clueMetadata(clue)
       if (metadata) other.metadata = metadata
@@ -668,14 +778,14 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     const needed = mustHave.filter((needs) => !seenSections.includes(needs))
     if (xd && needed.length) {
       const seen = seenSections.length === 0 ? "no section" : toTitleSentence(seenSections)
-      addSyntaxError(`This crossword has missing sections: '${toTitleSentence(needed)}' - saw ${seen}`, lines.length)
+      addSyntaxError(`This crossword has missing sections: '${toTitleSentence(needed)}' - saw ${seen}`, lines.length, "missing-sections")
     }
 
     if (json.tiles.length === 0) {
       const lineOfGrid = getLine(xd.toLowerCase(), "## grid")
       if (lineOfGrid === false) {
         true // addSyntaxError(`This crossword has a missing grid section`, lines.length)
-      } else addSyntaxError(`This crossword does not have a working grid`, lineOfGrid)
+      } else addSyntaxError(`This crossword does not have a working grid`, lineOfGrid, "empty-grid")
     }
   }
 
@@ -730,8 +840,14 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     if (!rawInput.bars) return
     const { rows, lines: barLines, headerLine } = rawInput.bars
     rows.forEach((row, y) => {
-      const unknown = row.find((c) => !"|-+.#".includes(c))
-      if (unknown) addSyntaxError(`'${unknown}' isn't a bar, a Bars section uses '.' for none, '|' for the left edge, '-' for the top edge and '+' for both`, barLines[y])
+      const unknown = row.findIndex((c) => !"|-+.#".includes(c))
+      if (unknown !== -1) {
+        addSyntaxError(
+          `'${row[unknown]}' isn't a bar, a Bars section uses '.' for none, '|' for the left edge, '-' for the top edge and '+' for both`,
+          cellRow(lines[barLines[y]], barLines[y]).cells[unknown],
+          "bars-unknown-char",
+        )
+      }
 
       row.forEach((char, x) => {
         const tile = json.tiles[y]?.[x]
@@ -743,13 +859,13 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     })
 
     const sameShape = rows.length === json.tiles.length && rows.every((row, y) => row.length === json.tiles[y].length)
-    if (!sameShape) addSyntaxError(`The Bars section should be the same size as the grid, with a character for every cell`, headerLine)
+    if (!sameShape) addSyntaxError(`The Bars section should be the same size as the grid, with a character for every cell`, headerLine, "bars-shape")
   }
 
   function parseModeForString(lineText: string, num: number): ParseMode {
     const content = lineText.split("## ").pop()
     if (!content) {
-      addSyntaxError("This header needs a title", num)
+      addSyntaxError("This header needs a title", num, "header-needs-title")
       return "unknown"
     }
 
@@ -963,12 +1079,75 @@ function getLine(body: string, substr: string) {
   return 1
 }
 
+/** A report's position and length for a line (`length: -1` is the whole line), or for part of one */
+const reportPosition = (where: number | SourceRange) =>
+  typeof where === "number"
+    ? { position: { col: 0, index: where }, length: -1 }
+    : { position: { col: where.start, index: where.line }, length: where.end - where.start }
+
+/** Where each cell of a row is, for a row which the parser reads as `[...content.trim()]` */
+function cellRow(content: string, line: number): EditorCellRow {
+  let col = content.length - content.trimStart().length
+  const cells = [...content.trim()].map((char) => {
+    const range = { line, start: col, end: col + char.length }
+    col += char.length
+    return range
+  })
+  return { line, cells }
+}
+
+/**
+ * Where each key of the Rebus field is: each whitespace separated rule's keys are the characters before its '='.
+ * Only keys which the field declares are kept, and a key declared twice (pre-v4) is at its first rule
+ */
+function rebusKeyRanges(content: string, value: SourceRange, declared: Record<string, unknown>) {
+  const keys: { key: string; range: SourceRange; rule: SourceRange }[] = []
+  const text = content.slice(value.start, value.end)
+  for (const match of text.matchAll(/[^ \t]+/g)) {
+    const ruleStart = value.start + match.index!
+    const rule = { line: value.line, start: ruleStart, end: ruleStart + match[0].length }
+    const equals = match[0].indexOf("=")
+    if (equals <= 0) continue
+
+    let col = ruleStart
+    for (const key of match[0].slice(0, equals)) {
+      if (key in declared && !keys.some((k) => k.key === key)) keys.push({ key, range: { line: value.line, start: col, end: col + key.length }, rule })
+      col += key.length
+    }
+  }
+  return keys
+}
+
+/** Where the parts of a clue line are, as `[start, end)` columns of the line */
+type ClueLineRanges = {
+  reference: [number, number]
+  /** A clue's body, each answer and each word of its annotation */
+  body?: [number, number]
+  answers?: [number, number][]
+  annotation?: [number, number][]
+  /** A clue metadata line's key and value */
+  key?: [number, number]
+  value?: [number, number]
+}
+
+const shiftClueRanges = (ranges: ClueLineRanges, by: number): ClueLineRanges => {
+  const shift = ([start, end]: [number, number]): [number, number] => [start + by, end + by]
+  return {
+    reference: shift(ranges.reference),
+    ...(ranges.body ? { body: shift(ranges.body) } : {}),
+    ...(ranges.answers ? { answers: ranges.answers.map(shift) } : {}),
+    ...(ranges.annotation ? { annotation: ranges.annotation.map(shift) } : {}),
+    ...(ranges.key ? { key: shift(ranges.key) } : {}),
+    ...(ranges.value ? { value: shift(ranges.value) } : {}),
+  }
+}
+
 /** Where a clue line belongs: across and down clues have a direction and number, a uniclue only a number */
 type ClueReference = { reference: string; dir?: "A" | "D"; num?: number }
 
 type ClueParserResponse =
-  | (Omit<RawClue, "metadata" | "dir" | "num"> & ClueReference & { metadata?: RawClue["metadata"] })
-  | (ClueReference & { metaKey: string; metaValue: string })
+  | (Omit<RawClue, "metadata" | "dir" | "num" | "ranges"> & ClueReference & { metadata?: RawClue["metadata"]; ranges: ClueLineRanges })
+  | (ClueReference & { metaKey: string; metaValue: string; ranges: ClueLineRanges })
   | { dir: "D" | "A" | undefined; num: number | undefined; errorMessage: string }
 
 /**
@@ -1011,11 +1190,22 @@ const clueFromLine = (line: string, lineNumber: number, xdownOptions: XDownParse
     return { dir, num, errorMessage: isMeta ? `This clue metadata needs the clue's reference before the '^', like 'A1 ^Hint: ...'` : `This clue needs a reference before the '.', like 'A1.'` }
   }
 
+  // The line is trimmed, so the reference starts it
+  const referenceRange: [number, number] = [0, reference.length]
+
   // Clue metadata: `A1 ^Key: value`, the key is case-insensitive
   if (isMeta) {
     const meta = line.slice(hat).trim().match(/^\^([^:]*):(.*)$/)
     if (!meta) return { dir, num, errorMessage: `This clue metadata needs a ':' after its key, like '${reference} ^Hint: ...'` }
-    return { ...place, metaKey: meta[1].trim().toLowerCase(), metaValue: meta[2].trimStart() }
+    // The '^' is just after the whitespace at `hat`, and the value runs to the end of the line
+    const keyStart = hat + 2 + (meta[1].length - meta[1].trimStart().length)
+    const value = meta[2].trimStart()
+    const ranges: ClueLineRanges = {
+      reference: referenceRange,
+      key: [keyStart, keyStart + meta[1].trim().length],
+      value: [line.length - value.length, line.length],
+    }
+    return { ...place, metaKey: meta[1].trim().toLowerCase(), metaValue: value, ranges }
   }
 
   const rest = line.slice(dot + 1)
@@ -1024,8 +1214,10 @@ const clueFromLine = (line: string, lineNumber: number, xdownOptions: XDownParse
   const withoutEmptyAnswer = hasEmptyAnswer ? rest.slice(0, -1).trimEnd() : rest
   const answerSeparator = withoutEmptyAnswer.indexOf(" ~ ")
 
-  const question = (answerSeparator === -1 ? withoutEmptyAnswer : withoutEmptyAnswer.slice(0, answerSeparator)).trim()
-  const answersText = answerSeparator === -1 ? "" : withoutEmptyAnswer.slice(answerSeparator + 3).trim()
+  const questionText = answerSeparator === -1 ? withoutEmptyAnswer : withoutEmptyAnswer.slice(0, answerSeparator)
+  const question = questionText.trim()
+  const answersRaw = answerSeparator === -1 ? "" : withoutEmptyAnswer.slice(answerSeparator + 3)
+  const answersText = answersRaw.trim()
   // For an editor, everything after the first ' ~ ' as written
   const separatorAsWritten = rest.indexOf(" ~ ")
   const answersAsWritten = separatorAsWritten === -1 ? "" : rest.slice(separatorAsWritten + 3).trim()
@@ -1038,6 +1230,25 @@ const clueFromLine = (line: string, lineNumber: number, xdownOptions: XDownParse
     return { dir, num, errorMessage: `The ' // ' annotation goes at the end of the line, after all of the answers` }
   }
 
+  // Where each answer and annotation word is on the line
+  const bodyStart = dot + 1 + (questionText.length - questionText.trimStart().length)
+  const answersStart = dot + 1 + answerSeparator + 3 + (answersRaw.length - answersRaw.trimStart().length)
+  const answerRanges: [number, number][] = []
+  let segmentStart = answersStart
+  for (const segment of answerPart.split(" ~ ")) {
+    const word = segment.trim().split(/\s+/)[0]
+    const start = segmentStart + (segment.length - segment.trimStart().length)
+    if (word) answerRanges.push([start, start + word.length])
+    segmentStart += segment.length + 3
+  }
+  const annotationRanges: [number, number][] = []
+  if (annotationStart !== -1) {
+    const annotationOffset = answersStart + annotationStart + 4
+    for (const match of answersText.slice(annotationStart + 4).matchAll(/\S+/g)) {
+      annotationRanges.push([annotationOffset + match.index!, annotationOffset + match.index! + match[0].length])
+    }
+  }
+
   const answers = answerPart
     .split(" ~ ")
     .map((segment) => segment.trim().split(/\s+/)[0])
@@ -1047,7 +1258,10 @@ const clueFromLine = (line: string, lineNumber: number, xdownOptions: XDownParse
   if (answerSeparator !== -1 && !answers.length) {
     return { dir, num, errorMessage: `This clue is missing an answer after the ' ~ '` }
   }
-  if (hasEmptyAnswer) answers.push("")
+  if (hasEmptyAnswer) {
+    answers.push("")
+    answerRanges.push([line.length, line.length])
+  }
 
   return {
     ...place,
@@ -1058,6 +1272,7 @@ const clueFromLine = (line: string, lineNumber: number, xdownOptions: XDownParse
     answersText: answersAsWritten,
     display: parseXDown(question, xdownOptions),
     line: lineNumber,
+    ranges: { reference: referenceRange, body: [bodyStart, bodyStart + question.length], answers: answerRanges, annotation: annotationRanges },
   }
 }
 

@@ -68,7 +68,7 @@ const answerWithSplits = (clue: Clue) => {
   if (!clue.splits) return clue.answer
 
   const answer = clue.answer.split("")
-  ;[...clue.splits.reverse()].forEach((idx) => {
+  ;[...clue.splits].reverse().forEach((idx) => {
     answer.splice(idx + 1, 0, "|")
   })
   return answer.join("")
