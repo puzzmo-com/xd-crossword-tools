@@ -192,7 +192,7 @@ const generatePuzVisualsInfo = (file: Puz2JSONResult) => {
 
   let styleContent = ""
   if (file.circles.length) {
-    styleContent = "O { background: circle }"
+    styleContent = "O { decoration: circle }"
     if (file.shades.length) {
       styleContent += " S { background: shaded }"
     }

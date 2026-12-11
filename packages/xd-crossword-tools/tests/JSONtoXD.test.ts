@@ -278,7 +278,7 @@ D3 ^hint: Registering with a restaurant. `
     json.design = {
       styles: {
         A: {
-          background: "circle",
+          decoration: "circle",
         },
         B: {
           background: "dot",
@@ -288,7 +288,7 @@ D3 ^hint: Registering with a restaurant. `
     }
     const newXD = JSONToXD(json)
     expect(newXD.split("## Design")[1].trim()).toMatchInlineSnapshot(`
-      "A { background: circle }
+      "A { decoration: circle }
       B { background: dot }
 
       ....
@@ -712,6 +712,25 @@ describe("xd v4", () => {
     const json = xdToJSON(xd, true)
     expect(json.report.errors).toEqual([])
     expect(json.report.warnings).toEqual([])
+    expect(JSONToXD(json)).toEqual(xd)
+  })
+
+  it("round-trips empty answers, clues without answers, uniclues and other references", () => {
+    const xd = readFileSync(__dirname + "/v4/clues.xd", "utf8")
+    const json = xdToJSON(xd, true)
+    expect(json.report.errors).toEqual([])
+    expect(json.report.warnings).toEqual([])
+    expect(json.clues.across.map((c) => c.answers.map((a) => a.answer))).toEqual([["CAT", ""], [], [""]])
+    expect(json.clues.other?.map((c) => c.reference)).toEqual(["1", "1-2", "Bonus"])
+    expect(JSONToXD(json).trimEnd()).toEqual(xd.trimEnd())
+  })
+
+  it("round-trips colors, a styled block and design variants", () => {
+    const xd = readFileSync(__dirname + "/v4/design-variants.xd", "utf8")
+    const json = xdToJSON(xd, true)
+    expect(json.report.errors).toEqual([])
+    expect(json.report.warnings).toEqual([])
+    expect(json.design?.variants?.map((v) => v.modes.join(" "))).toEqual(["dark", "solved", "dark solved"])
     expect(JSONToXD(json)).toEqual(xd)
   })
 

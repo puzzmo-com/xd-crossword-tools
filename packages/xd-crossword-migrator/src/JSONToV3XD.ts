@@ -12,6 +12,10 @@ export type V3LossKind =
   | "linked-rebus"
   /** A slot's second (and later) clues, as pre-v4 xd reads a repeated clue as the first one's hint */
   | "extra-clue"
+  /** Uniclues and other clues which aren't across or down, which pre-v4 xd doesn't have */
+  | "other-clue"
+  /** An empty answer (a ' ~' which ends the line), and a clue with no answer, which is written with the one its squares spell */
+  | "answer"
   /** Answers which can't be '^alt' answers, as 14.x would add values from them to the slot's Schrödinger squares */
   | "extra-answer"
   /** Splits which 14.x would put in a different place */
@@ -301,7 +305,9 @@ function writeMetadata(json: CrosswordJSON, extra: { rebus: string; splitChar?: 
 function writeClues(json: CrosswordJSON, grid: ReturnType<typeof writeGrid>, barred: boolean, splitChar: string, lost: V3Loss[]) {
   // 14.x only reads splits when the file has a split character, so one is added when an answer has splits. When there
   // isn't one, it uses '-' to line up '^alt' answers
-  const answersOf = (c: Clue) => (c.answers?.length ? c.answers : [{ answer: c.answer, splits: c.splits, rebusInternalSplits: c.rebusInternalSplits }])
+  // An empty answer ('A5. Mime ~') can't be written, so it's left out
+  const answersOf = (c: Clue) =>
+    (c.answers?.length ? c.answers : c.answer ? [{ answer: c.answer, splits: c.splits, rebusInternalSplits: c.rebusInternalSplits }] : []).filter((a) => a.answer !== "")
   const hasSplits = (a: ReturnType<typeof answersOf>[number]) => !!a.splits?.length || Object.values(a.rebusInternalSplits || {}).some((s) => s.length)
   const usesSplits = !barred && [...json.clues.across, ...json.clues.down].some((c) => answersOf(c).some(hasSplits))
   const legacySplitChar = json.meta.splitcharacter || (usesSplits ? splitChar : "-")
@@ -340,6 +346,17 @@ function writeClues(json: CrosswordJSON, grid: ReturnType<typeof writeGrid>, bar
       const splitsLost = (answer: string) => {
         if (barred) barredSplits.add(ref)
         else lost.push({ kind: "splits", message: `14.x would put the splits of ${ref}'s answer '${answer}' in different places, so they aren't written`, clues: [ref] })
+      }
+
+      // 14.x has no empty answers, and needs an answer, so a clue without one gets what its squares spell
+      const hasEmptyAnswer = clue.answers?.some((a) => a.answer === "")
+      if (!answers.length) {
+        const spelled = spellTiles(clue.tiles)
+        const why = hasEmptyAnswer ? "only has an empty answer" : "has no answer"
+        lost.push({ kind: "answer", message: `${ref} ${why}, so it's written with '${spelled}', what its squares spell, as pre-v4 xd needs one`, clues: [ref] })
+        answers.push({ answer: spelled })
+      } else if (hasEmptyAnswer) {
+        lost.push({ kind: "answer", message: `${ref}'s empty answer isn't written, pre-v4 xd doesn't have empty answers`, clues: [ref] })
       }
 
       const [primary, ...rest] = answers
@@ -410,6 +427,11 @@ function writeClues(json: CrosswordJSON, grid: ReturnType<typeof writeGrid>, bar
   const across = writeDirection(json.clues.across, "A")
   const down = writeDirection(json.clues.down, "D")
 
+  for (const clue of json.clues.other || []) {
+    const kind = clue.number !== undefined ? "uniclue" : "clue"
+    lost.push({ kind: "other-clue", message: `The ${kind} '${clue.reference}. ${clue.body}' isn't written, pre-v4 xd only has across and down clues` })
+  }
+
   if (barredSplits.size) {
     lost.push({
       kind: "splits",
@@ -419,6 +441,18 @@ function writeClues(json: CrosswordJSON, grid: ReturnType<typeof writeGrid>, bar
   }
 
   return { across, down, usesSplits }
+}
+
+/** What a clue's squares spell, a Schrödinger square giving its first option */
+function spellTiles(tiles: Tile[]) {
+  return tiles
+    .map((tile) => {
+      if (tile.type === "letter") return tile.unfilled ? "?" : tile.letter
+      if (tile.type === "rebus") return tile.word
+      if (tile.type === "schrodinger") return optionsOf(tile)[0] ?? ""
+      return ""
+    })
+    .join("")
 }
 
 /** The squares of a clue, as 14.x will read them */
@@ -563,6 +597,7 @@ function writeMarkup(raw: string, display: XDownComponent[] | undefined): { text
   const lost: string[] = []
   let lineBreaks = false
   let clips = false
+  const unknownSpans: string[] = []
 
   const write = (components: XDownComponent[]): string =>
     components
@@ -598,6 +633,9 @@ function writeMarkup(raw: string, display: XDownComponent[] | undefined): { text
             return write(clipAsText(c))
           case "color":
             return `{#${write(c[4])}|${c[2]}|${c[3]}#}`
+          case "unknown":
+            unknownSpans.push(c[2])
+            return write(c[3])
         }
       })
       .join("")
@@ -605,6 +643,7 @@ function writeMarkup(raw: string, display: XDownComponent[] | undefined): { text
   const text = write(components)
   if (lineBreaks) lost.push("line breaks ('{\\\\}') are written as spaces, pre-v4 markup doesn't have them")
   if (clips) lost.push("sounds and videos ('{%clip%}') are written as their text, pre-v4 markup doesn't have them")
+  for (const span of unknownSpans) lost.push(`'${span}' is a span type xd doesn't define yet, so it's written as what it shows`)
 
   const reads = (written: string) => JSON.stringify(normaliseMarkup(parseXDown(written, { legacy: true }) as XDownComponent[]))
   if (reads(text) === JSON.stringify(normaliseMarkup(components))) return { text, lost }
@@ -637,6 +676,8 @@ const plainText = (components: XDownComponent[]): string =>
           return plainText(clipAsText(c))
         case "color":
           return plainText(c[4])
+        case "unknown":
+          return plainText(c[3])
         default:
           return plainText(c[2])
       }
@@ -645,9 +686,12 @@ const plainText = (components: XDownComponent[]): string =>
 
 /** A clip's text is for when it can't be played, one without any is '[audio]' or '[video]' so the clue still says it's there */
 const clipAsText = (c: Extract<XDownComponent, [type: "clip", ...unknown[]]>): XDownComponent[] => (plainText(c[4]) ? c[4] : [["text", `[${c[3]}]`]])
-const clipsAsText = (c: XDownComponent): XDownComponent[] => (c[0] === "clip" ? clipAsText(c).flatMap(clipsAsText) : [c])
+const clipsAsText = (c: XDownComponent): XDownComponent[] => (c[0] === "clip" ? clipAsText(c).flatMap(clipsAsText) : c[0] === "unknown" ? c[3].flatMap(clipsAsText) : [c])
 
-/** Markup as what it shows: line breaks and clips as the text they're written as, neighbouring text joined, the raw text of spans dropped */
+/**
+ * Markup as what it shows: line breaks and clips as the text they're written as, a span type xd doesn't define as its
+ * content, neighbouring text joined, the raw text of spans dropped
+ */
 function normaliseMarkup(components: XDownComponent[]): unknown[] {
   const out: unknown[] = []
   for (const c of components.flatMap(clipsAsText)) {
@@ -678,8 +722,52 @@ const unreadableDeclaration = (text: string) => /[:;,{}\n]|<\/?style>/.test(text
 
 const STYLE_CANDIDATES = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"]
 
+/**
+ * Pre-v4 Puzzmo circled a cell with `background: circle`, and colored one with `background-light` and
+ * `background-dark`, using each in its own theme. v4 has `decoration: circle`, a `background` color, and a
+ * `## Design: dark` section with the dark theme's colors. Other variants, and anything else in the dark one,
+ * can't be written. The colors go last in a rule, where migrating puts them back, so writing again changes nothing.
+ */
+function v3DesignStyles(design: CrosswordJSON["design"], lost: V3Loss[]) {
+  if (!design) return {}
+
+  const dark: Record<string, string> = {}
+  for (const variant of design.variants || []) {
+    const isDark = [...new Set(variant.modes)].join(" ") === "dark"
+    for (const [char, rule] of Object.entries(variant.styles)) {
+      for (const [key, value] of Object.entries(rule)) {
+        if (isDark && key === "background") dark[char] = value
+        else {
+          const why = isDark ? "14.x only has a background color for a dark theme" : `14.x has no '${variant.modes.join(" ")}' design`
+          lost.push({ kind: "design", message: `The '## Design: ${variant.modes.join(" ")}' section's '${char} { ${key}: ${value} }' isn't written, ${why}`, style: char })
+        }
+      }
+    }
+  }
+
+  const isColor = (value: string) => value.trim().startsWith("#")
+  const styles: Record<string, Record<string, string>> = {}
+  for (const char of new Set([...Object.keys(design.styles), ...Object.keys(dark)])) {
+    const rule = design.styles[char] || {}
+    const circle = rule.decoration?.trim().toLowerCase() === "circle"
+    const v3: Record<string, string> = {}
+    let light: string | undefined
+    for (const [key, value] of Object.entries(rule)) {
+      if (key === "decoration" && circle) v3.background = "circle"
+      else if (key === "background" && isColor(value)) light = value
+      else if (key === "background" && circle) lost.push({ kind: "design", message: `The '${char}' style's 'background: ${value}' isn't written, a 14.x style has one background and this one is circled`, style: char })
+      else v3[key] = value
+    }
+    const darkColor = char in dark ? (dark[char].trim().toLowerCase() === "none" ? undefined : dark[char]) : light
+    if (light !== undefined) v3["background-light"] = light
+    if (darkColor !== undefined) v3["background-dark"] = darkColor
+    styles[char] = v3
+  }
+  return styles
+}
+
 function writeDesign(json: CrosswordJSON, barred: boolean, lost: V3Loss[]) {
-  const styles = json.design?.styles || {}
+  const styles = v3DesignStyles(json.design, lost)
   const used = new Set(Object.keys(styles))
   const nextChar = charPicker(STYLE_CANDIDATES, used)
 

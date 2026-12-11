@@ -152,7 +152,7 @@ export function acrossTextToXD(textContent: string): string {
       })
       designGrid += "\n"
     })
-    designSection = `\n\n## Design\n\nO { background: circle }\n\n${designGrid}`
+    designSection = `\n\n## Design\n\nO { decoration: circle }\n\n${designGrid}`
   }
 
   // Build XD string

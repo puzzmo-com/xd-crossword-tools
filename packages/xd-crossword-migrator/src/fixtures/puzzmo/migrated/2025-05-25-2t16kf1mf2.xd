@@ -180,7 +180,7 @@ D116. Cottonelle and Charmin products: Abbr. ~ TPS
 
 ## Design
 
-O { background: circle }
+O { decoration: circle }
 
 ......#........##....
 ......#........#.....

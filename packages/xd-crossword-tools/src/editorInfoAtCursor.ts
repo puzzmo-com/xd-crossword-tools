@@ -45,15 +45,13 @@ export const editorInfoAtCursor =
       case "clues": {
         const content = data.editorInfo.lines[line]
         const trimmed = content.trim()
-        const trimmedLower = trimmed.toLowerCase()
 
-        if (!trimmedLower.startsWith("a") && !trimmedLower.startsWith("d")) return noop
-        if (!trimmed.includes(".") && !trimmed.includes("^")) return noop
-        if (trimmed === "") return noop
+        // Only across and down clues are placed, a uniclue ('1. ...') or another reference ('Bonus. ...') isn't
+        const reference = trimmed.match(/^([AD])(\d+)\s*(\.|\^)/i)
+        if (!reference) return noop
 
-        const direction = trimmedLower.startsWith("a") ? "across" : "down"
-        const numStr = trimmedLower.slice(1).split(" ")[0].replace(".", "").replace("^", "")
-        const number = parseInt(numStr)
+        const direction = reference[1].toLowerCase() === "a" ? "across" : "down"
+        const number = parseInt(reference[2])
 
         // Check for clue metadata line (e.g., "A5 ^hint: Cell phone company...")
         const metaMatch = trimmed.match(/^[AD]\d+\s+\^(\w+):\s*(.*)$/i)

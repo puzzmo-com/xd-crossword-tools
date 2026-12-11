@@ -22,6 +22,12 @@ export type CrosswordJSON = {
   clues: {
     across: Clue[]
     down: Clue[]
+    /**
+     * Clues whose reference isn't an across or down one, which aren't placed in the grid: a uniclue (`1. ...`, a
+     * number alone, one clue for both entries starting at that square) or anything else up to the first '.'
+     * (`1-2. ...`). Only set when the puzzle has one
+     */
+    other?: OtherClue[]
   }
   /** Anything which lives in the notes section */
   notes: string
@@ -38,10 +44,16 @@ export type CrosswordJSON = {
   }
   /** Aesthetics */
   design?: {
-    /** CSS-like rules, keyed by their single character selector, e.g. `{ O: { background: "circle" } }` */
+    /** CSS-like rules, keyed by their single character selector, e.g. `{ O: { decoration: "circle" } }` */
     styles: Record<string, Record<string, string>>
     /** A sparse array of strings for where the design elements should exist */
     positions: string[][]
+    /**
+     * `## Design: dark`, `## Design: solved` and so on, in file order: style definitions which override the Design
+     * section's for a reader in those modes. Modes are lowercased, in the order the heading has them. Use
+     * `designStylesFor` to get the styles for a reader's state.
+     */
+    variants?: DesignVariant[]
   }
 
   /**
@@ -69,6 +81,14 @@ export type CrosswordJSON = {
    * the title and use it as the key, then add the text content as the value
    */
   unknownSections: Record<string, { title: string; content: string }>
+}
+
+/** A `## Design: dark solved` section */
+export interface DesignVariant {
+  /** The modes from the heading, lowercased: `["dark", "solved"]` */
+  modes: string[]
+  /** Only the properties it changes, `none` turns one off */
+  styles: Record<string, Record<string, string>>
 }
 
 export type Report =
@@ -199,6 +219,11 @@ export type XDownComponent =
   | [type: "smallcaps", /** @deprecated  */ text: string, children: XDownComponent[]]
   | [type: "link", /** @deprecated  */ text: string, to: string, children: XDownComponent[]]
   | [type: "color", /** @deprecated  */ text: string, lightColor: string, darkColor: string, children: XDownComponent[]]
+  /**
+   * A span whose type xd doesn't define, like `{$five | currency: usd$}`, which is reserved for a later version. A
+   * reader shows its children: the content up to the first '|'. `raw` is the span as written, for writing it back
+   */
+  | [type: "unknown", /** @deprecated  */ text: string, raw: string, children: XDownComponent[]]
 
 /** @deprecated clue markup is called xdown in xd v4, use XDownComponent */
 export type ClueComponentMarkup = XDownComponent
@@ -216,11 +241,15 @@ export interface Clue {
   plain: string
   /** The number, whether it is across or down is handled back at 'clues' */
   number: number
-  /** The first answer after the " ~ ", without any split characters. The same as `answers[0].answer` */
+  /**
+   * The first answer after the " ~ ", without any split characters. The same as `answers[0].answer`, and an empty
+   * string when the clue has no answer
+   */
   answer: string
   /**
    * Every valid answer for the clue, the first is `answer`. Most clues have one, a Schrödinger slot lists each of
-   * its fills: `A1. Sugar ___ ~ CONE ~ CANE`. Rebuses are expanded.
+   * its fills: `A1. Sugar ___ ~ CONE ~ CANE`. Rebuses are expanded. An empty answer, from a ' ~' which ends the line
+   * (`A5. What's uttered by a mime ~`), is `""` and always last, and a clue line with no ' ~ ' has no answers.
    */
   answers: ClueAnswer[]
   /** Filled in metadata giving the location of the first char on the grid */
@@ -247,6 +276,33 @@ export interface Clue {
     "hint:plain"?: string
     "revealer:plain"?: string
   }
+}
+
+/**
+ * A clue whose reference isn't an across or down one, so it isn't placed in the grid:
+ *
+ *     1. Reposition an icon, maybe ~ DRAGANDDROP
+ *     1-2. A barber's implement ~ RAZOR
+ */
+export interface OtherClue {
+  /** Everything before the first '.', as written: `1` for the uniclue above, `1-2` for the other */
+  reference: string
+  /** When the reference is a number alone, it's a uniclue: one clue for both entries starting at that square */
+  number?: number
+  /** A uniclue's square, where both of its entries start */
+  position?: Position
+  /** The "clue" as a raw string, sans markup processing */
+  body: string
+  /** The body as a set of inline xdown components */
+  display: XDownComponent[]
+  /** The body with all markup flattened into a single string, see `Clue["plain"]` */
+  plain: string
+  /** The first answer, or an empty string when the clue has none */
+  answer: string
+  /** Every answer for the clue, as with `Clue["answers"]`. Without tiles, a split is the index of the letter before it */
+  answers: ClueAnswer[]
+  /** Clue metadata lines, written with the same reference: `1-2 ^Hint: Sharp` */
+  metadata?: Clue["metadata"]
 }
 
 export interface ClueAnswer {

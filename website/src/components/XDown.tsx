@@ -67,6 +67,9 @@ const renderComponent = (component: XDownComponent, key: number): React.ReactNod
         </Player>
       )
     }
+    // A span type xd doesn't define yet, which is shown as its content
+    case "unknown":
+      return <XDown key={key} components={component[3]} />
     default: {
       // Keeps this switch exhaustive when new xdown span types are added
       const _exhaustive: never = component

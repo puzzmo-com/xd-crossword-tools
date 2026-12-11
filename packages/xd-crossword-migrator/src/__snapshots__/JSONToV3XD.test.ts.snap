@@ -12,6 +12,64 @@ exports[`JSONToV3XD > v4/barred.xd 2`] = `
 ]
 `;
 
+exports[`JSONToV3XD > v4/clues.xd 2`] = `
+[
+  {
+    "clues": [
+      "A1",
+    ],
+    "kind": "answer",
+    "message": "A1's empty answer isn't written, pre-v4 xd doesn't have empty answers",
+  },
+  {
+    "clues": [
+      "A4",
+    ],
+    "kind": "answer",
+    "message": "A4 has no answer, so it's written with 'ARE', what its squares spell, as pre-v4 xd needs one",
+  },
+  {
+    "clues": [
+      "A5",
+    ],
+    "kind": "answer",
+    "message": "A5 only has an empty answer, so it's written with 'BET', what its squares spell, as pre-v4 xd needs one",
+  },
+  {
+    "kind": "other-clue",
+    "message": "The uniclue '1. Feline taxi' isn't written, pre-v4 xd only has across and down clues",
+  },
+  {
+    "kind": "other-clue",
+    "message": "The clue '1-2. Two in one' isn't written, pre-v4 xd only has across and down clues",
+  },
+  {
+    "kind": "other-clue",
+    "message": "The clue 'Bonus. Spot the theme' isn't written, pre-v4 xd only has across and down clues",
+  },
+]
+`;
+
+exports[`JSONToV3XD > v4/design-variants.xd 2`] = `
+[
+  {
+    "kind": "design",
+    "message": "The '## Design: dark' section's 'W { color: none }' isn't written, 14.x only has a background color for a dark theme",
+    "style": "W",
+  },
+  {
+    "kind": "design",
+    "message": "The '## Design: solved' section's 'C { decoration: circle }' isn't written, 14.x has no 'solved' design",
+    "style": "C",
+  },
+  {
+    "kind": "design",
+    "message": "The '## Design: dark solved' section's 'C { background: #444444 }' isn't written, 14.x has no 'dark solved' design",
+    "style": "C",
+  },
+]
+`;
+
 exports[`JSONToV3XD > v4/media.xd 2`] = `
 [
   {
@@ -154,6 +212,13 @@ exports[`JSONToV3XD > v4/v4-only.xd 2`] = `
     ],
     "kind": "xdown",
     "message": "D3's hint: line breaks ('{\\\\}') are written as spaces, pre-v4 markup doesn't have them",
+  },
+  {
+    "clues": [
+      "D3",
+    ],
+    "kind": "xdown",
+    "message": "D3's clue: '{$start | from: later spec$}' is a span type xd doesn't define yet, so it's written as what it shows",
   },
   {
     "kind": "xdown",

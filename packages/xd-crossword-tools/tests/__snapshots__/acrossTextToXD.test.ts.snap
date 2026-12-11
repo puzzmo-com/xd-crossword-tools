@@ -97,7 +97,7 @@ This puzzle demonstrates circled cells using the MARK flag.
 
 ## Design
 
-O { background: circle }
+O { decoration: circle }
 
 ....
 OOOO

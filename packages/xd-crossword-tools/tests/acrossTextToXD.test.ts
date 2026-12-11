@@ -52,7 +52,7 @@ describe("acrossTextToXD", () => {
 
     // Check for design section with circles
     expect(result).toContain("## Design")
-    expect(result).toContain("O { background: circle }")
+    expect(result).toContain("O { decoration: circle }")
 
     // Snapshot test
     expect(result).toMatchSnapshot()

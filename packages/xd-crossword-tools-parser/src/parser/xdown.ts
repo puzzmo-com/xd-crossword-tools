@@ -7,7 +7,8 @@ import { findMedia, type Media } from "./media"
  * https://github.com/century-arcade/xdformat/blob/master/doc/xd-format-v4.md#xdown-formatting
  *
  * A span is `{` + a type character + content + the same type character + `}`. Every ASCII
- * punctuation character is reserved as a type character, a `{` followed by anything else is text.
+ * punctuation character is reserved as a type character, a `{` followed by anything else is text. A span whose
+ * type isn't defined is shown as its content, up to the first `|`.
  */
 
 const ASCII_PUNCTUATION = new Set("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~")
@@ -78,7 +79,7 @@ function parseContent(input: string, ctx: Ctx): XDownComponent[] {
 
     const node = buildNode(span.typeChar, span.content, ctx)
     if (node[0] === "text") {
-      // Literals and unknown spans are text, so merge them with their neighbours
+      // Literals are text, so merge them with their neighbours
       text += node[1]
     } else {
       if (text) components.push(["text", text])
@@ -151,9 +152,9 @@ function buildNode(typeChar: string, content: string, ctx: Ctx): XDownComponent 
     }
 
     case "#": {
-      // Colors are a Puzzmo extension which is still under discussion for the spec
+      // Colors are a Puzzmo extension which is still under discussion for the spec, without colors it's any other span
       const { text, attributes } = splitAttributes(content, ctx)
-      if (!attributes.trim()) return ["text", `{#${content}#}`]
+      if (!attributes.trim()) return unknownSpan(typeChar, content, ctx)
 
       // Pre-v4 colors were positional, `{#text|light|dark#}`, which v4 reads as a color without any colors
       if (isLegacyAttributes(attributes, ["light", "dark"])) deprecated(ctx, `{#${content}#}`, `{#text | light: color; dark: color#}`)
@@ -162,9 +163,14 @@ function buildNode(typeChar: string, content: string, ctx: Ctx): XDownComponent 
     }
 
     default:
-      // Reserved for a future version of the spec, so show it as-is
-      return ["text", `{${typeChar}${content}${typeChar}}`]
+      return unknownSpan(typeChar, content, ctx)
   }
+}
+
+/** A type which is reserved for a later version of the spec is shown as its content, dropping anything from the first '|' */
+function unknownSpan(typeChar: string, content: string, ctx: Ctx): XDownComponent {
+  const { text } = splitAttributes(content, ctx)
+  return ["unknown", text, `{${typeChar}${content}${typeChar}}`, parseContent(text, ctx)]
 }
 
 /** Splits a span's content at the first `|` which is outside of a nested span */
@@ -246,6 +252,8 @@ export function xdownToPlainText(components: XDownComponent[]): string {
           return xdownToPlainText(c[4]) || `[${c[3]}]`
         case "color":
           return xdownToPlainText(c[4])
+        case "unknown":
+          return xdownToPlainText(c[3])
         default:
           return unhandledXDownType(type)
       }
@@ -319,6 +327,9 @@ function serialize(components: XDownComponent[], closeChar?: string, inAttribute
             ["dark", c[3]],
           ])}#}`
         }
+        // Written as it was, so that a span from a later version of the spec keeps its meaning
+        case "unknown":
+          return c[2]
         default:
           return unhandledXDownType(type)
       }

@@ -180,13 +180,23 @@ function buildNode(typeChar: string, content: string, ctx: Ctx): XDownComponent 
         const [legacyText, lightColor, darkColor] = parts
         return ["color", legacyText, lightColor.trim(), darkColor.trim(), parseContent(legacyText, ctx)]
       }
-      return ["text", `{#${content}#}`]
+      return reservedSpan(typeChar, content, ctx)
     }
 
     default:
-      // Reserved for a future version of the spec, so show it as-is
-      return ["text", `{${typeChar}${content}${typeChar}}`]
+      return reservedSpan(typeChar, content, ctx)
   }
+}
+
+/**
+ * A span whose type xd doesn't define. v4 shows its content, but before v4 it was text, so one without any v4
+ * attributes (`{$5$}`, rather than `{$five | currency: usd$}`) needs escaping to keep showing as it's written
+ */
+function reservedSpan(typeChar: string, content: string, ctx: Ctx): XDownComponent {
+  const raw = `{${typeChar}${content}${typeChar}}`
+  const { attributes } = splitAttributes(content, ctx)
+  if (!ctx.legacy && !parseDeclarations(attributes).declarations.length) deprecated(ctx, raw, `{\\{\\}${raw.slice(1)}`)
+  return ["text", raw]
 }
 
 /** Splits a span's content at the first `|` which is outside of a nested span */

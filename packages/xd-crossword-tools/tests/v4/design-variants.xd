@@ -1,0 +1,42 @@
+## Metadata
+
+title: Design variants
+author: Orta
+date: 2026-12-10
+editor: Not set
+
+## Grid
+
+CAT
+A.A
+BET
+
+## Clues
+
+A1. Feline ~ CAT
+A3. Wager ~ BET
+
+D1. Taxi ~ CAB
+D2. Tit for ___ ~ TAT
+
+## Design
+
+R { decoration: circle; background: #FF69B4 }
+W { background: #000000; color: #FFFFFF }
+
+R.R
+.W.
+.C.
+
+## Design: dark
+
+R { background: #C71585 }
+W { background: none; color: none }
+
+## Design: solved
+
+C { decoration: circle }
+
+## Design: dark solved
+
+C { background: #444444 }

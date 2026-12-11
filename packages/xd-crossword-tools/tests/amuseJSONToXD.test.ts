@@ -385,7 +385,7 @@ describeConditional("amuseJSONToXD", () => {
         expect(result.design?.styles).toBeDefined()
 
         // Should have circle style
-        expect(result.design?.styles["O"]).toEqual({ background: "circle" })
+        expect(result.design?.styles["O"]).toEqual({ decoration: "circle" })
 
         // Check that we have circled positions marked with "O"
         const positions = result.design?.positions || []
@@ -541,7 +541,7 @@ describeConditional("amuseJSONToXD", () => {
 
         // Check that XD output contains design section
         expect(xdOutput).toContain("## Design")
-        expect(xdOutput).toContain("O { background: circle }")
+        expect(xdOutput).toContain("O { decoration: circle }")
 
         // The design grid should have O characters for circled cells
         const designSection = xdOutput.split("## Design")[1]
@@ -602,10 +602,10 @@ describe("cell colors", () => {
 
     expect(result.design).toBeDefined()
     expect(result.design?.styles).toEqual({
-      A: { "background-light": "#FFEB3B", "background-dark": "#FFEB3B" },
-      B: { background: "circle", "background-light": "#FFEB3B", "background-dark": "#FFEB3B" },
-      C: { "background-light": "#B3E5FC", "background-dark": "#B3E5FC" },
-      O: { background: "circle" },
+      A: { background: "#FFEB3B" },
+      B: { decoration: "circle", background: "#FFEB3B" },
+      C: { background: "#B3E5FC" },
+      O: { decoration: "circle" },
     })
 
     // 1 wide, 5 tall - the last cell has no design
@@ -618,8 +618,8 @@ describe("cell colors", () => {
     const positions = result.design!.positions
     // (0,0) is color-only and (1,0) is circled+colored, so they get different letters,
     // but both reference the same #FFEB3B background
-    expect(result.design!.styles[positions[0][0]]["background-light"]).toBe("#FFEB3B")
-    expect(result.design!.styles[positions[1][0]]["background-light"]).toBe("#FFEB3B")
+    expect(result.design!.styles[positions[0][0]].background).toBe("#FFEB3B")
+    expect(result.design!.styles[positions[1][0]].background).toBe("#FFEB3B")
   })
 
   it("emits a design section which round-trips through the parser", () => {
@@ -627,7 +627,7 @@ describe("cell colors", () => {
 
     expect(xd).toContain("## Design")
     // The shared yellow is written once for both A and B
-    expect(xd).toContain("A, B { background-light: #FFEB3B; background-dark: #FFEB3B }")
+    expect(xd).toContain("A, B { background: #FFEB3B }")
 
     const json = xdToJSON(xd)
     expect(json.report.success).toBe(true)
@@ -668,15 +668,14 @@ describe("the minion puzzle", () => {
     // Six distinct colors, no circles or bars
     expect(Object.keys(json.design!.styles)).toEqual(["A", "B", "C", "D", "E", "F"])
     for (const style of Object.values(json.design!.styles)) {
-      expect(style["background-light"]).toMatch(/^#[0-9a-f]{6}$/)
-      expect(style["background-dark"]).toEqual(style["background-light"])
+      expect(style).toEqual({ background: expect.stringMatching(/^#[0-9a-f]{6}$/) })
     }
 
     // Blank squares carry colors too - 75 of the colored cells are black squares
     // (the goggle ring and the overall corners). Check one of the goggle cells:
     expect(json.tiles[7][4].type).toBe("blank")
     expect(json.design!.positions[7][4]).toBe("C")
-    expect(json.design!.styles["C"]["background-light"]).toBe("#b7b7b7")
+    expect(json.design!.styles["C"].background).toBe("#b7b7b7")
 
     // Every clue is a single line
     const allClues = [...json.clues.across, ...json.clues.down]
