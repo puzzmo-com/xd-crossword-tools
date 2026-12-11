@@ -143,10 +143,26 @@ function buildNode(typeChar: string, content: string, ctx: Ctx): XDownComponent 
         return ["img", url, alt, block, ...size.slice(0, 2)] as XDownComponent
       }
 
+      // A v4 image can name an item in the Media section with 'ref' instead of 'src'
+      const ref = attrs.src ? undefined : attrs.ref
       const img: XDownComponent = ["img", attrs.src || "", text, attrs.display === "block"]
-      if (attrs.width || attrs.height) img.push(attrs.width || "")
-      if (attrs.height) img.push(attrs.height)
+      if (attrs.width || attrs.height || ref) img.push(attrs.width || "")
+      if (attrs.height || ref) img.push(attrs.height || "")
+      if (ref) img.push(ref)
       return img
+    }
+
+    case "%": {
+      // A v4 sound or video. Before v4 '{%' was text, so a span without any of a clip's attributes needs escaping
+      const { text, attributes } = splitAttributes(content, ctx)
+      const attrs = readAttributes(attributes)
+      if (attrs.type === "audio" || attrs.type === "video") {
+        const clip: XDownComponent = ["clip", text, attrs.src || "", attrs.type, parseContent(text, ctx)]
+        if (!attrs.src && attrs.ref) clip.push(attrs.ref)
+        return clip
+      }
+      if (!["type", "src", "ref"].some((key) => key in attrs)) deprecated(ctx, `{%${content}%}`, `{\\{\\}%${content}%}`)
+      return ["text", `{%${content}%}`]
     }
 
     case "#": {
@@ -164,13 +180,23 @@ function buildNode(typeChar: string, content: string, ctx: Ctx): XDownComponent 
         const [legacyText, lightColor, darkColor] = parts
         return ["color", legacyText, lightColor.trim(), darkColor.trim(), parseContent(legacyText, ctx)]
       }
-      return ["text", `{#${content}#}`]
+      return reservedSpan(typeChar, content, ctx)
     }
 
     default:
-      // Reserved for a future version of the spec, so show it as-is
-      return ["text", `{${typeChar}${content}${typeChar}}`]
+      return reservedSpan(typeChar, content, ctx)
   }
+}
+
+/**
+ * A span whose type xd doesn't define. v4 shows its content, but before v4 it was text, so one without any v4
+ * attributes (`{$5$}`, rather than `{$five | currency: usd$}`) needs escaping to keep showing as it's written
+ */
+function reservedSpan(typeChar: string, content: string, ctx: Ctx): XDownComponent {
+  const raw = `{${typeChar}${content}${typeChar}}`
+  const { attributes } = splitAttributes(content, ctx)
+  if (!ctx.legacy && !parseDeclarations(attributes).declarations.length) deprecated(ctx, raw, `{\\{\\}${raw.slice(1)}`)
+  return ["text", raw]
 }
 
 /** Splits a span's content at the first `|` which is outside of a nested span */
@@ -195,7 +221,7 @@ function splitAttributes(content: string, ctx: Ctx) {
 const readAttributes = (attributes: string) => Object.fromEntries(parseDeclarations(attributes).declarations) as Record<string, string>
 
 /** The attributes v4 gives an image, any other `{!...!}` span is pre-v4 and positional */
-const imgAttributes = ["src", "width", "height", "display"]
+const imgAttributes = ["src", "ref", "width", "height", "display"]
 
 /** Pre-v4 links and colors used positional parts, which won't have any of the v4 attribute names */
 function isLegacyAttributes(attributes: string, knownKeys: string[]) {
@@ -237,6 +263,8 @@ export function xdownToPlainText(components: XDownComponent[]): string {
         }
         case "img":
           return `[${c[2] || "image"}]`
+        case "clip":
+          return xdownToPlainText(c[4]) || `[${c[3]}]`
         case "color":
           return xdownToPlainText(c[4])
         default:
@@ -294,12 +322,16 @@ function serialize(components: XDownComponent[], closeChar?: string, inAttribute
           return c[2] ? `{@${text} | ${serializeDeclarations([["href", c[2]]])}@}` : `{@${text}@}`
         }
         case "img": {
-          const [, src, alt, block, width, height] = c
-          const attrs: [string, string][] = [["src", src]]
+          const [, src, alt, block, width, height, ref] = c
+          const attrs: [string, string][] = [ref ? ["ref", ref] : ["src", src]]
           if (width) attrs.push(["width", width])
           if (height) attrs.push(["height", height])
           if (block) attrs.push(["display", "block"])
           return `{!${escapeText(alt, "!", true)} | ${serializeDeclarations(attrs)}!}`
+        }
+        case "clip": {
+          const [, , src, media, children, ref] = c
+          return `{%${serialize(children, "%", true)} | ${serializeDeclarations([ref ? ["ref", ref] : ["src", src], ["type", media]])}%}`
         }
         case "color": {
           const text = serialize(c[4], "#", true)

@@ -1,12 +1,14 @@
 import type { XDownComponent } from "../types"
 import { parseDeclarations, serializeDeclarations } from "./declarations"
+import { findMedia, type Media } from "./media"
 
 /**
  * xdown is the inline markup used in clue bodies and metadata values in xd v4:
  * https://github.com/century-arcade/xdformat/blob/master/doc/xd-format-v4.md#xdown-formatting
  *
  * A span is `{` + a type character + content + the same type character + `}`. Every ASCII
- * punctuation character is reserved as a type character, a `{` followed by anything else is text.
+ * punctuation character is reserved as a type character, a `{` followed by anything else is text. A span whose
+ * type isn't defined is shown as its content, up to the first `|`.
  */
 
 const ASCII_PUNCTUATION = new Set("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~")
@@ -17,17 +19,19 @@ export interface XDownParseOptions {
    * probably doesn't mean what it used to. xd-crossword-migrator can convert it.
    */
   onDeprecated?: (message: string) => void
+  /** The puzzle's Media section (`json.media`), which images and clips with a `ref` get their URI from */
+  media?: Media
+  /** Called for an image or clip which isn't valid, like one with a `ref` which isn't in `media` */
+  onError?: (message: string) => void
 }
 
-interface Ctx {
-  onDeprecated?: (message: string) => void
-}
+type Ctx = XDownParseOptions
 
 /** Parses xdown into a list of components which can be used for rendering */
 export function parseXDown(input: string, options: XDownParseOptions = {}): XDownComponent[] {
   if (!input) return [["text", ""]]
   if (!input.includes("{")) return [["text", input]]
-  return parseContent(input, { onDeprecated: options.onDeprecated })
+  return parseContent(input, options)
 }
 
 const opensSpan = (input: string, i: number, ctx: Ctx) =>
@@ -75,7 +79,7 @@ function parseContent(input: string, ctx: Ctx): XDownComponent[] {
 
     const node = buildNode(span.typeChar, span.content, ctx)
     if (node[0] === "text") {
-      // Literals and unknown spans are text, so merge them with their neighbours
+      // Literals are text, so merge them with their neighbours
       text += node[1]
     } else {
       if (text) components.push(["text", text])
@@ -124,16 +128,33 @@ function buildNode(typeChar: string, content: string, ctx: Ctx): XDownComponent 
       const attrs = readAttributes(attributes)
       if (bracketed || !imgAttributes.some((key) => key in attrs)) deprecated(ctx, `{!${content}!}`, `{!alt text | src: url!}`)
 
-      const img: XDownComponent = ["img", attrs.src || "", text, attrs.display === "block"]
-      if (attrs.width || attrs.height) img.push(attrs.width || "")
-      if (attrs.height) img.push(attrs.height)
+      const { url, ref } = readSource(attrs, ctx)
+      const img: XDownComponent = ["img", url, text, attrs.display === "block"]
+      if (attrs.width || attrs.height || ref) img.push(attrs.width || "")
+      if (attrs.height || ref) img.push(attrs.height || "")
+      if (ref) img.push(ref)
       return img
     }
 
-    case "#": {
-      // Colors are a Puzzmo extension which is still under discussion for the spec
+    case "%": {
       const { text, attributes } = splitAttributes(content, ctx)
-      if (!attributes.trim()) return ["text", `{#${content}#}`]
+      const attrs = readAttributes(attributes)
+      if (attrs.type !== "audio" && attrs.type !== "video") {
+        ctx.onError?.(`The clip '{%${text}%}' needs to say whether it's a sound or a video, with 'type: audio' or 'type: video'`)
+        return ["text", `{%${content}%}`]
+      }
+
+      if (!attrs.src && !attrs.ref) ctx.onError?.(`The clip '{%${text}%}' needs a 'src' or a 'ref'`)
+      const { url, ref } = readSource(attrs, ctx)
+      const clip: XDownComponent = ["clip", text, url, attrs.type, parseContent(text, ctx)]
+      if (ref) clip.push(ref)
+      return clip
+    }
+
+    case "#": {
+      // Colors are a Puzzmo extension which is still under discussion for the spec, without colors it's any other span
+      const { text, attributes } = splitAttributes(content, ctx)
+      if (!attributes.trim()) return unknownSpan(typeChar, content, ctx)
 
       // Pre-v4 colors were positional, `{#text|light|dark#}`, which v4 reads as a color without any colors
       if (isLegacyAttributes(attributes, ["light", "dark"])) deprecated(ctx, `{#${content}#}`, `{#text | light: color; dark: color#}`)
@@ -142,9 +163,14 @@ function buildNode(typeChar: string, content: string, ctx: Ctx): XDownComponent 
     }
 
     default:
-      // Reserved for a future version of the spec, so show it as-is
-      return ["text", `{${typeChar}${content}${typeChar}}`]
+      return unknownSpan(typeChar, content, ctx)
   }
+}
+
+/** A type which is reserved for a later version of the spec is shown as its content, dropping anything from the first '|' */
+function unknownSpan(typeChar: string, content: string, ctx: Ctx): XDownComponent {
+  const { text } = splitAttributes(content, ctx)
+  return ["unknown", text, `{${typeChar}${content}${typeChar}}`, parseContent(text, ctx)]
 }
 
 /** Splits a span's content at the first `|` which is outside of a nested span */
@@ -166,10 +192,20 @@ function splitAttributes(content: string, ctx: Ctx) {
   return { text: content, attributes: "" }
 }
 
+/** Where an image or a clip is: its `src`, or what its `ref` names in the Media section */
+function readSource(attrs: Record<string, string>, ctx: Ctx): { url: string; ref?: string } {
+  if (attrs.src && attrs.ref) ctx.onError?.(`An image or a clip has a 'src' or a 'ref', not both: 'ref: ${attrs.ref}' is ignored`)
+  if (attrs.src || !attrs.ref) return { url: attrs.src || "" }
+
+  const url = findMedia(ctx.media, attrs.ref)
+  if (url === undefined) ctx.onError?.(`'ref: ${attrs.ref}' isn't in the Media section`)
+  return { url: url ?? "", ref: attrs.ref.toLowerCase() }
+}
+
 const readAttributes = (attributes: string) => Object.fromEntries(parseDeclarations(attributes).declarations) as Record<string, string>
 
 /** The attributes v4 gives an image, a `{!...!}` span without any of them is probably pre-v4 and positional */
-const imgAttributes = ["src", "width", "height", "display"]
+const imgAttributes = ["src", "ref", "width", "height", "display"]
 
 /** Pre-v4 links and colors used positional parts, which won't have any of the v4 attribute names */
 function isLegacyAttributes(attributes: string, knownKeys: string[]) {
@@ -186,7 +222,8 @@ const deprecated = (ctx: Ctx, found: string, replacement: string) =>
  *
  * Styling (bold, italics, colour, etc) is dropped and only its inner text survives. Images become
  * their alt text in square brackets - `[a sleepy cat]`, or `[image]` when no alt text was given - and
- * links keep both halves in markdown form: `[you should read](https://github.com)`.
+ * links keep both halves in markdown form: `[you should read](https://github.com)`. A clip becomes the text
+ * it has for when it can't be played, or `[audio]` / `[video]` without any.
  */
 export function xdownToPlainText(components: XDownComponent[]): string {
   return components
@@ -211,8 +248,12 @@ export function xdownToPlainText(components: XDownComponent[]): string {
         }
         case "img":
           return `[${c[2] || "image"}]`
+        case "clip":
+          return xdownToPlainText(c[4]) || `[${c[3]}]`
         case "color":
           return xdownToPlainText(c[4])
+        case "unknown":
+          return xdownToPlainText(c[3])
         default:
           return unhandledXDownType(type)
       }
@@ -268,12 +309,16 @@ function serialize(components: XDownComponent[], closeChar?: string, inAttribute
           return c[2] ? `{@${text} | ${serializeDeclarations([["href", c[2]]])}@}` : `{@${text}@}`
         }
         case "img": {
-          const [, src, alt, block, width, height] = c
-          const attrs: [string, string][] = [["src", src]]
+          const [, src, alt, block, width, height, ref] = c
+          const attrs: [string, string][] = [ref ? ["ref", ref] : ["src", src]]
           if (width) attrs.push(["width", width])
           if (height) attrs.push(["height", height])
           if (block) attrs.push(["display", "block"])
           return `{!${escapeText(alt, "!", true)} | ${serializeDeclarations(attrs)}!}`
+        }
+        case "clip": {
+          const [, , src, media, children, ref] = c
+          return `{%${serialize(children, "%", true)} | ${serializeDeclarations([ref ? ["ref", ref] : ["src", src], ["type", media]])}%}`
         }
         case "color": {
           const text = serialize(c[4], "#", true)
@@ -282,6 +327,9 @@ function serialize(components: XDownComponent[], closeChar?: string, inAttribute
             ["dark", c[3]],
           ])}#}`
         }
+        // Written as it was, so that a span from a later version of the spec keeps its meaning
+        case "unknown":
+          return c[2]
         default:
           return unhandledXDownType(type)
       }
@@ -305,7 +353,7 @@ function escapeText(text: string, closeChar: string | undefined, escapePipes: bo
       out += literal(ch + "}")
       i++
     }
-    // The first top-level pipe in a link/image/color starts its attributes
+    // The first top-level pipe in a link/image/clip/color starts its attributes
     else if (escapePipes && ch === "|") out += literal("|")
     // ' ~ ' separates a clue body from its answers
     else if (ch === "~" && text[i - 1] === " " && next === " ") out += literal("~")

@@ -126,7 +126,7 @@ export const XDEditor = (props: {}) => {
           root: [
             [/^(\s{0,3})(#+)((?:[^\\#])+)((?:#+)?)/, ["white", "keyword", "keyword", "keyword"]],
 
-            // xd v4 design rules, e.g. "O { background: circle }" or "A, B { border-top: true }" - no <style> wrapper
+            // xd v4 design rules, e.g. "O { decoration: circle }" or "A, B { border-top: true }" - no <style> wrapper
             [/^\s*\S(\s*,\s*\S)*\s*\{[^}]*\}?\s*$/, "design-rule"],
             [/^\s*<\/?style>\s*$/, "deprecated"],
 
@@ -139,8 +139,8 @@ export const XDEditor = (props: {}) => {
             // xdown: {\literal\} passes through untouched, '{\\}' is a line break
             [/\{\\.*?\\\}/, "xdown-literal"],
             // xdown attributes, e.g. "{@text | href: https://x.com@}" or "{!alt | src: https://x.png; display: block!}"
-            [/\|\s*(href|src|width|height|display|light|dark)\s*:/, "xdown-attr"],
-            [/;\s*(href|src|width|height|display|light|dark)\s*:/, "xdown-attr"],
+            [/\|\s*(href|src|ref|type|width|height|display|light|dark)\s*:/, "xdown-attr"],
+            [/;\s*(href|src|ref|type|width|height|display|light|dark)\s*:/, "xdown-attr"],
             // xdown span delimiters, any ASCII punctuation is a type character
             [/\{[!-\/:-@[-`{-~]/, "xdown"],
             [/[!-\/:-@[-`{-~]\}/, "xdown"],

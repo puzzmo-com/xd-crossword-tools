@@ -783,7 +783,9 @@ D3. A conscious tree. ~ BOOK
 `
 
     // A comment line is just a line, so in the clues it is an error
-    expect(xdToJSON(comments).report.errors.map((e) => e.message)).toContain("This clue doesn't start with A or D: '<!-- A multiline comment'")
+    expect(xdToJSON(comments).report.errors.map((e) => e.message)).toContain(
+      "This line isn't a clue, which is '[reference]. [clue] ~ [answer]' like 'A1. Big name in bricks? ~ LEGO', or a clue's metadata, '[reference] ^[key]: [value]'",
+    )
 
   })
 })

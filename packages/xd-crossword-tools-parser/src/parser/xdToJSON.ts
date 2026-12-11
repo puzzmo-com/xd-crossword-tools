@@ -1,14 +1,15 @@
 import { getCluePositionsForBoard, PositionWithTiles } from "../utils/clueNumbersFromBoard"
-import type { Tile, CrosswordJSON, XDownComponent, ClueAnswer, SchrodingerTile, TileDesignFlags } from "../types"
+import type { Tile, CrosswordJSON, XDownComponent, ClueAnswer, SchrodingerTile, TileDesignFlags, OtherClue } from "../types"
 import { addHeadersToImplicitSections, hasImplicitSections } from "./implicitSections"
-import { parseXDown, xdownToPlainText } from "./xdown"
-import { parseDesignRules } from "./design"
+import { parseXDown, xdownToPlainText, type XDownParseOptions } from "./xdown"
+import { DESIGN_IMAGE_PROPERTIES, designImageRef, findMedia, isMediaHeader, readMediaSection } from "./media"
+import { designVariantModes, parseDesignRules, type DesignStyles } from "./design"
 import { parseRebusField } from "./rebus"
 import { UNFILLED_CELL } from "../utils/unfilledCells"
 
 // These are all the sections supported by this parser, xd v4 defines metadata, grid, bars, clues, design and
-// notes - the rest are extensions
-const knownHeaders = ["grid", "clues", "notes", "metadata", "metapuzzle", "start", "design", "bars"] as const
+// media, and notes and start are community conventions - metapuzzle is a Puzzmo extension
+const knownHeaders = ["grid", "clues", "notes", "metadata", "metapuzzle", "start", "design", "bars", "media"] as const
 const mustHave = ["grid", "clues", "metadata"] as const
 
 export type ParseMode = (typeof knownHeaders)[number] | "unknown"
@@ -31,6 +32,16 @@ type RawClue = {
   display: XDownComponent[]
   line: number
 }
+
+/** The values xd v4 gives the Design properties which take a keyword or a color ('#RRGGBB'), 'none' turns one off */
+const DESIGN_VALUES: Record<string, string[]> = {
+  decoration: ["circle", "none"],
+  background: ["shaded", "#RRGGBB", "none"],
+  color: ["#RRGGBB", "none"],
+}
+
+/** A clue whose reference isn't an across or down one, like a uniclue ('1. ...') or '1-2. ...' */
+type RawOtherClue = Omit<RawClue, "dir" | "num"> & { reference: string; num?: number }
 
 /**
  * Converts an xd file into a JSON representation, the JSON aims to be
@@ -59,13 +70,19 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     tileLines: number[]
     /** In file order, a slot can have more than one clue */
     clues: RawClue[]
+    /** Clues which aren't across or down, in file order */
+    otherClues: RawOtherClue[]
     /** The '## Bars' section, and the lines its rows came from */
     bars?: { headerLine: number; rows: string[][]; lines: number[] }
   } = {
     tiles: [],
     tileLines: [],
     clues: [],
+    otherClues: [],
   }
+
+  // Grid rows which already have an error for an emoji made of several code points
+  const gridRowsWithSplitEmoji = new Set<number>()
 
   // Where each Start row came from, to point warnings at the cell once the grid is known
   const startRows: { line: number; content: string; hasSplitEmoji: boolean }[] = []
@@ -78,6 +95,11 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     scan: { insideRule: false, quote: undefined as string | undefined },
     grid: [] as string[],
   }
+
+  /** '## Design: dark' sections, which only have style rules. `variant` is the one being read */
+  type VariantInput = { modes: string[]; headerLine: number; rules: string; scan: typeof design.scan; gridLine?: number }
+  const designVariants: VariantInput[] = []
+  let variant: VariantInput | undefined
 
   let lines = xd.split("\n")
 
@@ -144,6 +166,18 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     return json
   }
 
+  // Media is the last section, but the clues and metadata need it for their refs
+  const { media, errors: mediaErrors, notLast } = readMediaSection(lines)
+  if (media) json.media = media
+  mediaErrors.forEach((e) => addSyntaxError(e.message, e.line))
+  if (strict) notLast.forEach((line) => addSyntaxError(`The Media section should be the last section in the file`, line))
+
+  const xdownOptions = (line: number): XDownParseOptions => ({
+    media,
+    onDeprecated: (msg) => addDeprecation(msg, line),
+    onError: (msg) => addSyntaxError(msg, line),
+  })
+
   const seenMetaKeys = new Set<string>()
 
   let mode: ParseMode = "unknown"
@@ -170,7 +204,10 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         currentUnknownSectionTitle = undefined
       }
 
-      if (mode === "design") design.headerLine = line
+      const variantModes = mode === "design" ? designVariantModes(content) : undefined
+      variant = variantModes ? { modes: variantModes, headerLine: line, rules: "", scan: { insideRule: false, quote: undefined } } : undefined
+      if (variant) designVariants.push(variant)
+      else if (mode === "design") design.headerLine = line
       if (mode === "bars") rawInput.bars = { headerLine: line, rows: [], lines: [] }
 
       // Provide enough info for another tool to not need to parse the file
@@ -210,6 +247,8 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
       case "notes":
         // Keep the line breaks, but skip any blank lines before the notes start
         json.notes = json.notes ? json.notes + "\n" + content : content
+        // The notes are xdown, which is read when it's shown, but a 'ref' still has to be in the Media section
+        if (content.includes("{")) parseXDown(content, { media, onError: (msg) => addSyntaxError(msg, line) })
         continue
 
       // Store it for later parsing once we have rebuses
@@ -219,7 +258,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         // One unicode codepoint per cell
         rawInput.tiles.push([...trimmed])
         rawInput.tileLines.push(line)
-        if (strict) addSplitEmojiErrors(content, line, "Grid")
+        if (strict && addSplitEmojiErrors(content, line, "Grid") > 0) gridRowsWithSplitEmoji.add(rawInput.tiles.length - 1)
         continue
       }
 
@@ -227,7 +266,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
       case "clues": {
         if (trimmed === "") continue
 
-        const clue = clueFromLine(trimmed, line, (msg) => addDeprecation(msg, line))
+        const clue = clueFromLine(trimmed, line, xdownOptions(line))
         if ("errorMessage" in clue) {
           json.report.errors.push({
             type: "clue_msg",
@@ -244,10 +283,13 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
           // A slot can have more than one clue, each is its own line: 'D1. Took a chair ~ SAT' and 'D1. Had dinner ~ EAT'
           // @ts-ignore This is fine, the next type expects this
           if (editorInfo) clue.metadata = { "body:line": line.toString() }
-          rawInput.clues.push(clue)
+          if (clue.dir) rawInput.clues.push(clue as RawClue)
+          else rawInput.otherClues.push(clue)
         } else {
           // Clue metadata belongs to the closest clue above it with the same reference
-          const existing = [...rawInput.clues].reverse().find((c) => c.dir === clue.dir && c.num === clue.num)
+          const existing = clue.dir
+            ? [...rawInput.clues].reverse().find((c) => c.dir === clue.dir && c.num === clue.num)
+            : [...rawInput.otherClues].reverse().find((c) => c.reference === clue.reference)
           if (!existing) {
             addSyntaxError(`Could not find the clue which this hint refers to above in the file`, line)
           } else {
@@ -255,7 +297,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
             existing.metadata[clue.metaKey] = clue.metaValue
             if (editorInfo) existing.metadata[clue.metaKey + ":line"] = line.toString()
             if (/^alt\d*$/.test(clue.metaKey)) {
-              addDeprecation(`'^${clue.metaKey}' answers are from pre-v4 Puzzmo xd, xd v4 lists every answer on the clue line: '${clue.dir}${clue.num}. ... ~ ${existing.answer} ~ ${clue.metaValue}'. xd-crossword-migrator can convert this file.`, line)
+              addDeprecation(`'^${clue.metaKey}' answers are from pre-v4 Puzzmo xd, xd v4 lists every answer on the clue line: '${clue.reference}. ... ~ ${existing.answer} ~ ${clue.metaValue}'. xd-crossword-migrator can convert this file.`, line)
             }
           }
         }
@@ -278,7 +320,8 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         seenMetaKeys.add(key)
 
         json.meta[key] = value
-        json.metaDisplay[key] = parseXDown(value, { onDeprecated: (msg) => addDeprecation(msg, line) })
+        // The Rebus field is plain text, so what looks like markup in it can't be wrong
+        json.metaDisplay[key] = parseXDown(value, { ...xdownOptions(line), ...(key === "rebus" ? { onError: undefined } : {}) })
         if (editorInfo) {
           json.meta[key + ":line"] = line.toString()
         }
@@ -310,6 +353,10 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         continue
       }
 
+      // Already read, see readMediaSection
+      case "media":
+        continue
+
       // A grid of '.', '|' (a bar on the cell's left edge), '-' (on its top edge) and '+' (both)
       case "bars": {
         if (trimmed === "") continue
@@ -320,6 +367,17 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
 
       // Style definitions, then a grid of style characters
       case "design": {
+        // A variant only has style definitions, anything else would be marking cells
+        if (variant) {
+          if (!variant.scan.insideRule && trimmed && !trimmed.includes("{")) {
+            variant.gridLine ??= line
+            continue
+          }
+          variant.rules += content + "\n"
+          scanDesignRuleText(content + "\n", variant.scan)
+          continue
+        }
+
         // Once we have hit the grid, everything else is grid
         if (design.grid.length) {
           if (trimmed) design.grid.push(trimmed)
@@ -348,12 +406,48 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
 
   // Now that we have a mostly fleshed out file parse, do extra work to bring it all together
 
+  /** Errors for a design's image refs which aren't in the Media section, and warnings for pre-v4 Puzzmo properties */
+  const checkDesignStyles = (styles: DesignStyles, headerLine: number) => {
+    for (const [char, rule] of Object.entries(styles)) {
+      for (const property of DESIGN_IMAGE_PROPERTIES) {
+        const ref = designImageRef(rule[property] || "")
+        if (ref !== undefined && findMedia(media, ref) === undefined) {
+          addSyntaxError(`The '${char}' style's '${property}: ref(${ref})' isn't in the Media section`, headerLine)
+        }
+      }
+      if (rule.background?.trim().toLowerCase() === "circle") {
+        addDeprecation(`'background: circle' is from pre-v4 Puzzmo xd, xd v4 circles a cell with 'decoration: circle'. xd-crossword-migrator can convert this file.`, headerLine)
+      }
+      if ("background-light" in rule || "background-dark" in rule) {
+        addDeprecation(
+          `'background-light' and 'background-dark' are from pre-v4 Puzzmo xd, xd v4 colors a cell with 'background: #RRGGBB', and a '## Design: dark' section gives the color for a dark theme. xd-crossword-migrator can convert this file.`,
+          headerLine,
+        )
+      }
+
+      // A reader ignores a value it doesn't understand, so an editor should point it out
+      if (strict) {
+        for (const [property, value] of Object.entries(rule)) {
+          const allowed = DESIGN_VALUES[property]
+          const v = value.trim().toLowerCase()
+          const isColor = allowed?.includes("#RRGGBB") && /^#[0-9a-f]{6}$/.test(v)
+          if (!allowed || isColor || allowed.includes(v) || (property === "background" && v === "circle")) continue
+          const message = allowed.includes("#RRGGBB")
+            ? `The '${char}' style's '${property}: ${value}' isn't a color xd reads, which is '#' and six hex digits, like '#FF69B4'${property === "background" ? ", or 'shaded'" : ""}`
+            : `The '${char}' style's '${property}: ${value}' isn't one xd reads, which is ${allowed.map((a) => `'${a}'`).join(" or ")}`
+          json.report.warnings.push({ type: "syntax", position: { col: 0, index: headerLine }, length: -1, message })
+        }
+      }
+    }
+  }
+
   if (design.rules.trim() || design.grid.length) {
     const { styles, errors } = parseDesignRules(design.rules)
     errors.forEach((e) => addSyntaxError(e, design.headerLine))
     if (!Object.keys(styles).length) {
-      addSyntaxError(`This design section has no style definitions, it should start with rules like 'O { background: circle }'`, design.headerLine)
+      addSyntaxError(`This design section has no style definitions, it should start with rules like 'O { decoration: circle }'`, design.headerLine)
     }
+    checkDesignStyles(styles, design.headerLine)
 
     json.design = {
       styles,
@@ -376,6 +470,22 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
       `'Special: ${special}' with lowercase grid letters is xd v3 syntax, xd v4 reads those as lowercase letters and puts circles and shading in a '## Design' section. xd-crossword-migrator can convert this file.`,
       getLine(xd.toLowerCase(), "special:") || 0,
     )
+  }
+
+  // '## Design: dark' and the like override the Design section's styles, and can't mark cells of their own
+  if (designVariants.length) {
+    if (!json.design) {
+      addSyntaxError(`A '## Design: ${designVariants[0].modes.join(" ")}' section changes the styles of the Design section, which this file doesn't have`, designVariants[0].headerLine)
+      json.design = { styles: {}, positions: [] }
+    }
+    json.design.variants = designVariants.map((v) => {
+      const { styles, errors } = parseDesignRules(v.rules)
+      errors.forEach((e) => addSyntaxError(e, v.headerLine))
+      if (!v.modes.length) addSyntaxError(`A design variant's heading needs its modes after the ':', like '## Design: dark'`, v.headerLine)
+      if (v.gridLine !== undefined) addSyntaxError(`A design variant only changes styles, it can't mark cells: the Design section's grid says which cells have a style`, v.gridLine)
+      checkDesignStyles(styles, v.headerLine)
+      return { modes: v.modes, styles }
+    })
   }
 
   // Every grid row gets a (possibly empty) row of design positions, so 'positions[y][x]' is always safe
@@ -407,6 +517,18 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
       `'*' is a pre-v4 Puzzmo Schrödinger square, xd v4 gives the square a rebus key with its options instead: 'Rebus: 1=O|A'. xd-crossword-migrator can convert this file.`,
       rawInput.tileLines[starRow],
     )
+  }
+
+  // Every grid character other than A-Z and the block, spacer and unfilled cells is a rebus key, and should be declared
+  if (strict) {
+    const hasSpecialCells = ["circle", "shaded"].includes(json.meta.special?.trim().toLowerCase() || "")
+    const alreadyWarned = (char: string) => (char === "*" && starRow !== -1) || (hasSpecialCells && /^[a-z]$/.test(char))
+    for (const { char, y, x, count } of undeclaredGridKeys(rawInput.tiles, { ...rebuses, ...schrodingerRebuses }, gridRowsWithSplitEmoji)) {
+      if (alreadyWarned(char)) continue
+      const content = lines[rawInput.tileLines[y]] || ""
+      const col = content.length - content.trimStart().length + [...content.trim()].slice(0, x).join("").length
+      json.report.errors.push({ type: "syntax", position: { col, index: rawInput.tileLines[y] }, length: char.length, message: undeclaredGridKeyMessage(char, count) })
+    }
   }
 
   applyBars()
@@ -447,11 +569,12 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
   // Split characters go in an end-of-line annotation: 'A1. Clue ~ OKGO ~ OKAY // OK|GO OK|AY', each word in it
   // is the answer it spells written with splits. Pre-v4 files put them in the answer itself.
   // A file using annotations without declaring a split character gets '|'
-  const hasSplitAnnotations = rawInput.clues.some((c) => c.annotation.length)
+  const allRawClues = [...rawInput.clues, ...rawInput.otherClues]
+  const hasSplitAnnotations = allRawClues.some((c) => c.annotation.length)
   const splitChar = json.meta.splitcharacter || (hasSplitAnnotations ? "|" : undefined)
   const removeSplits = (answer: string) => (splitChar ? answer.split(splitChar).join("") : answer)
 
-  for (const clue of rawInput.clues) {
+  for (const clue of allRawClues) {
     clue.annotated = new Set()
     for (const word of clue.annotation) {
       const index = clue.answers.indexOf(removeSplits(word))
@@ -469,7 +592,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
       const line = `~ ${clue.answers.map(removeSplits).join(" ~ ")} // ${inAnswer.join(" ")}`
       addDeprecation(`Split characters inside an answer are pre-v4 Puzzmo xd, in xd v4 they go in an annotation at the end of the line: '${line}'. xd-crossword-migrator can convert this file.`, clue.line)
     }
-    clue.answer = clue.answers[0]
+    clue.answer = clue.answers[0] ?? ""
   }
 
   // Update the clues with position info and the right metadata, indexed by clue number
@@ -496,49 +619,47 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     }
 
 
-    if (editorInfo && clue.metadata) {
-      // The first answer with its split characters (as in 14.x), and everything after the ' ~ ' as written
-      clue.metadata["answer:unprocessed"] = clue.answer
-      clue.metadata["answers:unprocessed"] = clue.answersText
-    }
-
-    // Process hint and revealer metadata through xdown
-    const processedMetadata: typeof clue.metadata = clue.metadata ? { ...clue.metadata } : {}
-    if (clue.metadata) {
-      for (const key of ["hint", "revealer"] as const) {
-        if (!clue.metadata[key]) continue
-        const display = parseXDown(clue.metadata[key])
-        processedMetadata[`${key}:display`] = display
-        processedMetadata[`${key}:plain`] = xdownToPlainText(display)
-      }
-    }
-
-    const hasFields = Object.keys(processedMetadata).length > 0
-
-    // A Schrödinger slot lists each of its fills on the clue line. Only an answer from the annotation has splits
-    const answers: ClueAnswer[] = []
-    clue.answers.forEach((written, i) => {
-      const annotated = clue.annotated?.has(i)
-      const answer = annotated ? removeSplits(written) : written
-      if (answers.some((a) => a.answer === answer)) return
-      const { splits, rebusInternalSplits } = annotated ? parseSplitsFromAnswer(written, splitChar, tiles) : {}
-      answers.push({ answer, ...(splits ? { splits } : {}), ...(rebusInternalSplits ? { rebusInternalSplits } : {}) })
-    })
-    const [primary] = answers
+    const metadata = clueMetadata(clue)
+    const answers = clueAnswers(clue, tiles)
+    const primary = answers[0]
 
     arr.push({
       body: clue.question,
-      answer: primary.answer,
+      answer: primary?.answer ?? "",
       answers,
       number: clue.num,
       position: positionData.position,
       tiles,
-      metadata: hasFields ? processedMetadata : undefined,
+      metadata,
       display: clue.display,
       plain: xdownToPlainText(clue.display),
       direction: dirKey,
-      ...(primary.splits ? { splits: primary.splits } : {}),
-      ...(primary.rebusInternalSplits ? { rebusInternalSplits: primary.rebusInternalSplits } : {}),
+      ...(primary?.splits ? { splits: primary.splits } : {}),
+      ...(primary?.rebusInternalSplits ? { rebusInternalSplits: primary.rebusInternalSplits } : {}),
+    })
+  }
+
+  // Uniclues ('1. ...', for both entries starting at that square) and other references ('1-2. ...') aren't placed
+  if (rawInput.otherClues.length) {
+    json.clues.other = rawInput.otherClues.map((clue) => {
+      const other: OtherClue = {
+        reference: clue.reference,
+        body: clue.question,
+        display: clue.display,
+        plain: xdownToPlainText(clue.display),
+        answer: "",
+        answers: clueAnswers(clue),
+      }
+      other.answer = other.answers[0]?.answer ?? ""
+      if (clue.num !== undefined) {
+        other.number = clue.num
+        const square = positionsByClueNumber[clue.num]
+        if (square) other.position = square.position
+        else addSyntaxError(`There's no square numbered ${clue.num} for the uniclue '${clue.reference}.'`, clue.line)
+      }
+      const metadata = clueMetadata(clue)
+      if (metadata) other.metadata = metadata
+      return other
     })
   }
 
@@ -565,6 +686,44 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
 
   json.report.success = json.report.errors.length === 0
   return json
+
+  /** A clue's metadata, with the hint and revealer read as xdown, and the answers as written for an editor */
+  function clueMetadata(clue: RawClue | RawOtherClue) {
+    if (editorInfo && clue.metadata) {
+      // The first answer with its split characters (as in 14.x), and everything after the ' ~ ' as written
+      clue.metadata["answer:unprocessed"] = clue.answer
+      clue.metadata["answers:unprocessed"] = clue.answersText
+    }
+
+    // Process hint and revealer metadata through xdown
+    const processedMetadata: RawClue["metadata"] = clue.metadata ? { ...clue.metadata } : {}
+    if (clue.metadata) {
+      for (const key of ["hint", "revealer"] as const) {
+        if (!clue.metadata[key]) continue
+        const { media, onError } = xdownOptions(Number(clue.metadata[`${key}:line`] ?? clue.line))
+        const display = parseXDown(clue.metadata[key], { media, onError })
+        processedMetadata[`${key}:display`] = display
+        processedMetadata[`${key}:plain`] = xdownToPlainText(display)
+      }
+    }
+    return Object.keys(processedMetadata).length > 0 ? processedMetadata : undefined
+  }
+
+  /**
+   * A Schrödinger slot lists each of its fills on the clue line. Only an answer from the annotation has splits, and
+   * without tiles (a clue which isn't placed) a split is the index of the letter before it
+   */
+  function clueAnswers(clue: RawClue | RawOtherClue, tiles?: Tile[]) {
+    const answers: ClueAnswer[] = []
+    clue.answers.forEach((written, i) => {
+      const annotated = clue.annotated?.has(i)
+      const answer = annotated ? removeSplits(written) : written
+      if (answers.some((a) => a.answer === answer)) return
+      const { splits, rebusInternalSplits } = annotated ? parseSplitsFromAnswer(written, splitChar, tiles) : {}
+      answers.push({ answer, ...(splits ? { splits } : {}), ...(rebusInternalSplits ? { rebusInternalSplits } : {}) })
+    })
+    return answers
+  }
 
   /** Puts the '## Bars' section's bars on the tiles, as 'bar-left' and 'bar-top' */
   function applyBars() {
@@ -610,7 +769,10 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     } else if (title.trim() === "meta") {
       addDeprecation(`'## Meta' is from pre-v4 Puzzmo xd, xd v4 calls this section '## Metadata'. xd-crossword-migrator can convert this file.`, num)
       return "unknown"
-    } else if (title.startsWith("design")) {
+    } else if (isMediaHeader(lineText)) {
+      return "media"
+    } else if (/^design\s*(:|$)/.test(title.trim())) {
+      // '## Design', and its variants like '## Design: dark'
       return "design"
     } else if (title.startsWith("bars")) {
       return "bars"
@@ -801,9 +963,12 @@ function getLine(body: string, substr: string) {
   return 1
 }
 
+/** Where a clue line belongs: across and down clues have a direction and number, a uniclue only a number */
+type ClueReference = { reference: string; dir?: "A" | "D"; num?: number }
+
 type ClueParserResponse =
-  | (Omit<RawClue, "metadata"> & { metadata?: RawClue["metadata"] })
-  | { dir: "D" | "A"; num: number; metaKey: string; metaValue: string }
+  | (Omit<RawClue, "metadata" | "dir" | "num"> & ClueReference & { metadata?: RawClue["metadata"] })
+  | (ClueReference & { metaKey: string; metaValue: string })
   | { dir: "D" | "A" | undefined; num: number | undefined; errorMessage: string }
 
 /**
@@ -816,35 +981,54 @@ type ClueParserResponse =
  * then each ' ~ ' separated segment is an answer - of which only the first word counts.
  * The rest of a segment is free-form, and an end-of-line ' // ' annotation carries the answers written with
  * split characters: 'A1. Clue ~ OKGO ~ OKAY // OK|GO OK|AY'
+ *
+ * A ' ~' which ends the line is an empty answer, listed last, and a line with no ' ~ ' has no answer. A reference
+ * which isn't across or down is a uniclue when it's a number alone ('1. ...'), or anything else ('1-2. ...').
  */
-const clueFromLine = (line: string, lineNumber: number, onDeprecated: (msg: string) => void): ClueParserResponse => {
-  const ref = line.match(/^([A-Za-z]?)(\d+)/)
-  const dir = ref?.[1].toUpperCase() as "A" | "D" | ""
-  if (!ref || (dir !== "A" && dir !== "D")) {
-    const message =
-      ref && dir === ""
-        ? `Uniclue clues (a clue number without an A or D) are not supported yet: '${line}'`
-        : `This clue doesn't start with A or D: '${line}'`
+const clueFromLine = (line: string, lineNumber: number, xdownOptions: XDownParseOptions): ClueParserResponse => {
+  // A clue's reference runs to the first '.', and a metadata line's to its ' ^', whichever comes first
+  const dot = line.indexOf(".")
+  const hat = line.search(/\s\^/)
+  const isMeta = hat !== -1 && (dot === -1 || hat < dot)
+  if (!isMeta && dot === -1) {
+    // Most likely a clue which is missing the '.' after its reference
+    const start = line.match(/^([AD])(\d+)\b/i)
+    if (start) {
+      const ref = `${start[1].toUpperCase()}${start[2]}`
+      return { dir: ref[0] as "A" | "D", num: parseInt(start[2]), errorMessage: `This clue needs a '.' after its reference, like '${ref}. [clue] ~ [answer]'` }
+    }
+    const message = `This line isn't a clue, which is '[reference]. [clue] ~ [answer]' like 'A1. Big name in bricks? ~ LEGO', or a clue's metadata, '[reference] ^[key]: [value]'`
     return { dir: undefined, num: undefined, errorMessage: message }
   }
 
-  const num = parseInt(ref[2])
-  const rest = line.slice(ref[0].length)
+  const reference = line.slice(0, isMeta ? hat : dot).trim()
+  const acrossOrDown = reference.match(/^([AD])(\d+)$/i)
+  const dir = acrossOrDown?.[1].toUpperCase() as "A" | "D" | undefined
+  const num = acrossOrDown ? parseInt(acrossOrDown[2]) : /^\d+$/.test(reference) ? parseInt(reference) : undefined
+  // Across and down references are written in uppercase, other references are kept as written
+  const place: ClueReference = dir ? { reference: `${dir}${num}`, dir, num } : { reference, num }
+  if (!reference) {
+    return { dir, num, errorMessage: isMeta ? `This clue metadata needs the clue's reference before the '^', like 'A1 ^Hint: ...'` : `This clue needs a reference before the '.', like 'A1.'` }
+  }
 
   // Clue metadata: `A1 ^Key: value`, the key is case-insensitive
-  const meta = rest.match(/^\s+\^([^:]*):(.*)$/)
-  if (meta) {
-    return { dir, num, metaKey: meta[1].trim().toLowerCase(), metaValue: meta[2].trimStart() }
+  if (isMeta) {
+    const meta = line.slice(hat).trim().match(/^\^([^:]*):(.*)$/)
+    if (!meta) return { dir, num, errorMessage: `This clue metadata needs a ':' after its key, like '${reference} ^Hint: ...'` }
+    return { ...place, metaKey: meta[1].trim().toLowerCase(), metaValue: meta[2].trimStart() }
   }
 
-  const answerSeparator = rest.indexOf(" ~ ")
-  if (!rest.startsWith(".") || answerSeparator === -1) {
-    const message = `This clue does not match either the '${dir}${num}. [clue] ~ [answer]' for a clue, or '${dir}${num} ^[key]: [value]' for a clue's metadata.`
-    return { dir, num, errorMessage: message }
-  }
+  const rest = line.slice(dot + 1)
+  // An empty answer is a ' ~' which ends the line (the line is already trimmed)
+  const hasEmptyAnswer = rest.endsWith(" ~") || rest === "~"
+  const withoutEmptyAnswer = hasEmptyAnswer ? rest.slice(0, -1).trimEnd() : rest
+  const answerSeparator = withoutEmptyAnswer.indexOf(" ~ ")
 
-  const question = rest.slice(1, answerSeparator).trim()
-  const answersText = rest.slice(answerSeparator + 3).trim()
+  const question = (answerSeparator === -1 ? withoutEmptyAnswer : withoutEmptyAnswer.slice(0, answerSeparator)).trim()
+  const answersText = answerSeparator === -1 ? "" : withoutEmptyAnswer.slice(answerSeparator + 3).trim()
+  // For an editor, everything after the first ' ~ ' as written
+  const separatorAsWritten = rest.indexOf(" ~ ")
+  const answersAsWritten = separatorAsWritten === -1 ? "" : rest.slice(separatorAsWritten + 3).trim()
 
   // An end-of-line ' // ' annotation comes after all of the answers
   const annotationStart = answersText.indexOf(" // ")
@@ -860,21 +1044,48 @@ const clueFromLine = (line: string, lineNumber: number, onDeprecated: (msg: stri
     .filter(Boolean)
   const annotation = annotationText ? annotationText.split(/\s+/) : []
 
-  if (!answers.length) {
+  if (answerSeparator !== -1 && !answers.length) {
     return { dir, num, errorMessage: `This clue is missing an answer after the ' ~ '` }
   }
+  if (hasEmptyAnswer) answers.push("")
 
   return {
-    dir,
-    num,
+    ...place,
     question,
-    answer: answers[0],
+    answer: answers[0] ?? "",
     answers,
     annotation,
-    answersText,
-    display: parseXDown(question, { onDeprecated }),
+    answersText: answersAsWritten,
+    display: parseXDown(question, xdownOptions),
     line: lineNumber,
   }
+}
+
+/** The grid characters which aren't rebus keys: A-Z, blocks, spacers and unfilled cells */
+const isGridLetterOrMarker = (char: string) => /^[A-Z]$/.test(char) || char === "#" || char === "." || char === "_" || char === UNFILLED_CELL
+
+/** Each grid character which is a rebus key without a declaration, at its first cell, with how many cells have it */
+function undeclaredGridKeys(tiles: string[][], declared: Record<string, unknown>, skipRows: Set<number>) {
+  const found = new Map<string, { char: string; y: number; x: number; count: number }>()
+  tiles.forEach((row, y) => {
+    if (skipRows.has(y)) return
+    row.forEach((char, x) => {
+      if (isGridLetterOrMarker(char) || char in declared) return
+      const existing = found.get(char)
+      if (existing) existing.count++
+      else found.set(char, { char, y, x, count: 1 })
+    })
+  })
+  return [...found.values()]
+}
+
+function undeclaredGridKeyMessage(char: string, count: number) {
+  const cells = count > 1 ? ` (in ${count} cells)` : ""
+  if (char === " " || char === "\t") return `The grid has a space${cells}, which isn't a cell: use '#' or '.' for a block, or '_' for a square which doesn't exist`
+  if (/^[a-z]$/.test(char)) {
+    return `The grid has '${char}'${cells}, which is a rebus key in xd v4 as only A-Z are letters, and the Rebus field doesn't declare it. Use '${char.toUpperCase()}', and a '## Design' section for a circled or shaded square`
+  }
+  return `The grid has '${char}'${cells}, which is a rebus key as only A-Z are letters, but the Rebus field doesn't declare it. Declare it, like 'Rebus: ${char}=${char}', or use a letter`
 }
 
 export const stringGridToTiles = (

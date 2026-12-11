@@ -108,7 +108,7 @@ D59. Link in ___ ~ BIO
 
 ## Design
 
-O { background: circle }
+O { decoration: circle }
 
 ...............
 ...............

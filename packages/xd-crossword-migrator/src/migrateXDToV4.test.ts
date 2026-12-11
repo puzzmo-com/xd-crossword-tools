@@ -3,7 +3,7 @@ import { createRequire } from "module"
 import { join } from "path"
 import { describe, it, expect } from "vitest"
 // The parser is only a dev dependency, it checks that the migrated files read as v4
-import { xdToJSON, type CrosswordJSON } from "xd-crossword-tools-parser"
+import { designStylesFor, xdToJSON, type CrosswordJSON } from "xd-crossword-tools-parser"
 import { migrateXDToV4 } from "./migrateXDToV4"
 
 /** 14.2.0, the last parser which only read pre-v4 xd */
@@ -34,6 +34,35 @@ describe("migrateXDToV4", () => {
 
   it("converts a pre-v4 Puzzmo file to v4", async () => {
     await expect(migrateXDToV4(legacy)).toMatchFileSnapshot("./fixtures/outputs/pre-v4-puzzmo-migrated.xd")
+  })
+
+  it("leaves a v4 file's Media section, refs and clips alone", () => {
+    const media = fixture("v4/media.xd")
+    expect(migrateXDToV4(media)).toEqual(media)
+
+    // A pre-v4 link in the same clue means its markup is written out again
+    const mixed = media.replace("Name this kind of poem: ", "Name {@this|https://example.com@} ").replace("Pictured: ", "{@Pictured|https://example.com@} ")
+    const migrated = migrateXDToV4(mixed)
+    expect(migrated).toContain("{%{/Listen/} closely | ref: poem; type: audio%}")
+    expect(migrated).toContain("{!A small winged mammal | ref: bat; width: 20; display: block!}")
+  })
+
+  it("escapes '{%' which was text before v4", () => {
+    const migrated = migrateXDToV4(fixture("v4/media.xd").replace("Ship's front", "About {%5%} of a ship"))
+    const json = xdToJSON(migrated, true)
+    expect(json.report.errors).toEqual([])
+    expect(json.clues.down[0].plain).toBe("About {%5%} of a ship")
+  })
+
+  it("escapes a span type xd doesn't define, which was text before v4 but which v4 shows as its content", () => {
+    const xd = fixture("v4/media.xd")
+    const migrated = migrateXDToV4(xd.replace("Ship's front", "About {$5$} of a {#ship#}"))
+    expect(migrated).toContain("About {\\{\\}$5$} of a {\\{\\}#ship#}")
+    expect(xdToJSON(migrated, true).clues.down[0].plain).toBe("About {$5$} of a {#ship#}")
+
+    // One with attributes is from v4, so it's left alone
+    const v4 = xd.replace("Ship's front", "About {$5 | currency: usd$} of a ship")
+    expect(migrateXDToV4(v4)).toEqual(v4)
   })
 
   it("removes comments", () => {
@@ -67,14 +96,14 @@ describe("migrateXDToV4", () => {
   it("writes metadata keys in lowercase, or titlecase when asked", () => {
     const xd = (lines: string[], hint: string) =>
       `## Metadata\n\n${lines.join("\n")}\nO { background: circle }\n\n## Grid\n\nAB\n\n## Clues\n\nA1. Pair ~ AB\nA1 ${hint}\nA1 ^refS: D1\n`
-    const original = xd(["Title: Keys", "AUTHOR: Orta", "splitcharacter: |", "hintEditor: Someone"], "^Hint: Two letters")
+    const original = xd(["Title: Keys", "AUTHOR: Orta", "splitcharacter: |", "hintEditor: Someone", "META-ANSWER: ON THE NOSE"], "^Hint: Two letters")
 
     // A line in the metadata which isn't a field, like a design rule, is left as it is
-    const lower = xd(["title: Keys", "author: Orta", "splitcharacter: |", "hinteditor: Someone"], "^hint: Two letters").replace("^refS:", "^refs:")
+    const lower = xd(["title: Keys", "author: Orta", "splitcharacter: |", "hinteditor: Someone", "meta-answer: ON THE NOSE"], "^hint: Two letters").replace("^refS:", "^refs:")
     expect(migrateXDToV4(original)).toEqual(lower)
     expect(migrateXDToV4(lower)).toEqual(lower)
 
-    const title = xd(["Title: Keys", "Author: Orta", "SplitCharacter: |", "HintEditor: Someone"], "^Hint: Two letters").replace("^refS:", "^Refs:")
+    const title = xd(["Title: Keys", "Author: Orta", "SplitCharacter: |", "HintEditor: Someone", "Meta-Answer: ON THE NOSE"], "^Hint: Two letters").replace("^refS:", "^Refs:")
     expect(migrateXDToV4(original, { keyCase: "titlecase" })).toEqual(title)
     expect(migrateXDToV4(title, { keyCase: "titlecase" })).toEqual(title)
     expect(migrateXDToV4(lower, { keyCase: "titlecase" })).toEqual(title)
@@ -365,6 +394,70 @@ D2. Fourth ~ BD
     const json = xdToJSON(migrated)
     expect(json.report.warnings).toEqual([])
     expect(json.design?.positions).toEqual([["S"], [undefined, "S"]])
+  })
+
+  it("moves pre-v4 Puzzmo design properties to v4, with a dark variant for dark colors", () => {
+    const xd = `## Metadata
+
+title: Colors
+
+## Grid
+
+AB
+CD
+
+## Clues
+
+A1. First ~ AB
+A3. Second ~ CD
+
+D1. Third ~ AC
+D2. Fourth ~ BD
+
+## Design
+
+O { background: circle }
+R { background-light: #FF69B4; background-dark: #C71585 }
+G { background-light: #00FF00 }
+S { background: shade }
+
+OR
+GS
+`
+    const migrated = migrateXDToV4(xd)
+    expect(migrated.slice(migrated.indexOf("## Design"))).toMatchInlineSnapshot(`
+      "## Design
+
+      O { decoration: circle }
+      R { background: #FF69B4 }
+      G { background: #00FF00 }
+      S { background: shaded }
+
+      OR
+      GS
+
+      ## Design: dark
+
+      R { background: #C71585 }
+      G { background: none }
+      "
+    `)
+
+    const json = xdToJSON(migrated)
+    expect(json.report.errors).toEqual([])
+    expect(json.report.warnings).toEqual([])
+    expect(designStylesFor(json.design!, { dark: true })).toEqual({ O: { decoration: "circle" }, R: { background: "#C71585" }, G: {}, S: { background: "shaded" } })
+    expect(migrateXDToV4(migrated)).toEqual(migrated)
+  })
+
+  it("leaves a v4 design with variants alone", () => {
+    const v4 = fixture("v4/design-variants.xd")
+    expect(migrateXDToV4(v4)).toEqual(v4)
+  })
+
+  it("leaves empty answers, clues without answers, uniclues and other references alone", () => {
+    const v4 = fixture("v4/clues.xd")
+    expect(migrateXDToV4(v4)).toEqual(v4)
   })
 })
 

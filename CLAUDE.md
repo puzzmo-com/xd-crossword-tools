@@ -64,7 +64,7 @@ yarn dev  # Starts on http://localhost:5173
 
 - The parser (`parser/xdToJSON.ts`) returns comprehensive JSON with pre-computed information for runtime efficiency
 - Editor support (cursor positions, linting) is opt-in via the `supportCursorPosition` flag
-- xdown (inline markup) lives in `parser/xdown.ts`, the Design rule parser in `parser/design.ts`, and the Rebus field in `parser/rebus.ts`
+- xdown (inline markup) lives in `parser/xdown.ts`, the Design rule parser in `parser/design.ts` (with `designStylesFor`, which applies the `## Design: dark|solved` variants), and the Rebus field in `parser/rebus.ts`
 - The migrator handles the pre-v4 syntax in Puzzmo's puzzles rather than all of v3. Every pre-v4 test input is in `packages/xd-crossword-migrator/src/fixtures/pre-v4/`, and `fixtures/puzzmo/` has Puzzmo daily crosswords picked to cover every unusual feature in the puzzle DB. Each must migrate to v4 which reads as the same puzzle (`preV4Fixtures.test.ts`), so add a fixture there for new pre-v4 cases
 - Format converters are in `packages/xd-crossword-tools/src/` (e.g., importPuz.ts, exportPuz.ts)
 - Tests use Vitest with extensive snapshot testing for format conversions
@@ -104,7 +104,7 @@ D3. AAA's counterpart across the pond ~ RAC
 
 ## Design
 
-O { background: circle }
+O { decoration: circle }
 
 O..O..O.O..O..O
 ...............
@@ -116,7 +116,7 @@ Sections are separated by `## Headers`. Grid uses `.` (or `#`) for black squares
 Special features:
 
 - xdown markup: `{/italic/}`, `{*bold*}`, `{@link | href: url@}`, `{!alt | src: url!}`, `{\literal\}` and more
-- The v4 `Rebus:` field (`parser/rebus.ts`) gives keys `|`-separated options (`2=EIGHT|8`), `()` for an empty cell, and links cells with multi-key rules (`12345=CIGAR|PENIS`). Barred grids have a `## Bars` section (`|` left, `-` top, `+` both), which the parser puts on tiles as `bar-left`/`bar-top`. Pre-v4 syntax (repeated rebus keys, `*` squares with `^alt:`, design bars, splits inside answers) isn't read, only warned about
+- The v4 `Rebus:` field (`parser/rebus.ts`) gives keys `|`-separated options (`2=EIGHT|8`), `()` for an empty cell, and links cells with multi-key rules (`12345=CIGAR|PENIS`). Barred grids have a `## Bars` section (`|` left, `-` top, `+` both), which the parser puts on tiles as `bar-left`/`bar-top`. A `## Media` section (`parser/media.ts`) is last in the file and holds URIs by key, for `ref: key` in images and `{%clip%}`s and `ref(key)` in the design. Pre-v4 syntax (repeated rebus keys, `*` squares with `^alt:`, design bars, splits inside answers) isn't read, only warned about
 
 
 ## Development Tips

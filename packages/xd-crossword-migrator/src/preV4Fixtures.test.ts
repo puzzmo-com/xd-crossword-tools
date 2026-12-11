@@ -4,6 +4,7 @@ import { dirname, join } from "path"
 import { describe, it, expect } from "vitest"
 // The parser is only a dev dependency, it checks that the migrated files read as v4
 import { xdToJSON, type CrosswordJSON, type Tile, type XDownComponent } from "xd-crossword-tools-parser"
+import { cellStyles, designByCell, preV4StyleAsV4 } from "./testDesignStyles"
 import { migrateXDToV4 } from "./migrateXDToV4"
 
 /**
@@ -95,9 +96,7 @@ const puzzle = (json: CrosswordJSON, reread: string[], keyed: Set<string>) => ({
       hint,
     }
   }),
-  design: json.design && Object.fromEntries(
-    json.design.positions.flatMap((row, y) => row.map((char, x) => [`${y},${x}`, char && json.design!.styles[char]])).filter(([_, s]) => s),
-  ),
+  design: json.design && designByCell(json.design.positions, cellStyles(json.design)),
   notes: json.notes,
 })
 
@@ -227,7 +226,9 @@ describe("migrating fixtures", () => {
       if (reference.puzzle && !inconsistentBars.includes(name)) {
         const now = JSON.parse(JSON.stringify(puzzle(json, reference.reread, new Set(reference.keyed))))
         const refs = secondClues[name]
-        expect(withoutSecondClues(withBarsApart(now, barsOnTiles(json)), refs)).toEqual(withoutSecondClues(withBarsApart(reference.puzzle), refs))
+        const design = reference.puzzle.design && Object.fromEntries(Object.entries(reference.puzzle.design).map(([cell, style]) => [cell, preV4StyleAsV4(style as Record<string, string>)]))
+      const before = { ...reference.puzzle, design }
+      expect(withoutSecondClues(withBarsApart(now, barsOnTiles(json)), refs)).toEqual(withoutSecondClues(withBarsApart(before), refs))
       }
 
       // And migrating it again changes nothing

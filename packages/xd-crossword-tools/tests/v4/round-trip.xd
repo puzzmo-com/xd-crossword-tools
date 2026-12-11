@@ -30,7 +30,7 @@ D4. Former intimates ~ EXES
 
 ## Design
 
-O { background: circle }
+O { decoration: circle }
 P { background-image: url('data:image/png;base64,iVBORw0KGgo='); background-size: 2 2 }
 B { border-left: true; background: shaded }
 

@@ -24,7 +24,7 @@
           "index": 115
         },
         "length": -1,
-        "message": "This design section has no style definitions, it should start with rules like 'O { background: circle }'"
+        "message": "This design section has no style definitions, it should start with rules like 'O { decoration: circle }'"
       }
     ],
     "warnings": []

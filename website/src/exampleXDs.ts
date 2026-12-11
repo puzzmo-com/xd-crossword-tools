@@ -404,13 +404,13 @@ D36 ^Refs: A20 A35 D20 D30
   },
   {
     title: "Cab Ride - an xd v4 feature tour",
-    note: "xdown in metadata and clues, a spacer square and a design section",
+    note: "xdown in metadata and clues, a spacer square and a design section with dark and solved variants",
     xd: `## Metadata
 
 Title: {/Cab Ride/}
 Author: xd-crossword-tools
 Copyright: © 2026
-Description: A tiny puzzle showing off xd v4 features: xdown in metadata and clues, a '_' spacer square and a design section
+Description: A tiny puzzle showing off xd v4 features: xdown in metadata and clues, a '_' spacer square and a design section, which changes in a dark theme and once it's solved
 
 ## Grid
 
@@ -434,13 +434,22 @@ D4. {#Yellow | light: #b58900; dark: #ffd75f#} ride ~ CAB
 
 ## Design
 
-O { background: circle }
+O { decoration: circle }
 S { background: shaded }
+Y { background: #FFD75F }
 
-.O..
+.OYY
 O...
 ..S.
 ...S
+
+## Design: dark
+
+Y { background: #B58900 }
+
+## Design: solved
+
+O { background: #C8E6C9 }
 `,
   },
 ]

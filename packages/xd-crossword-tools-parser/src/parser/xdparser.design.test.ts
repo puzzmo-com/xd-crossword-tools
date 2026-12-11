@@ -1,91 +1,91 @@
 import { xdToJSON } from "./xdToJSON"
-import { parseDesignRules, serializeDesignRules } from "./design"
+import { designStylesFor, parseDesignRules, serializeDesignRules } from "./design"
 
 describe("design rules", () => {
 
 it("Multiline works", () => {
   const xd = wrapStyle(`
-O { background: circle }
+O { decoration: circle }
 `)
 
   const { design } = xdToJSON(xd, false)
   expect(design?.styles).toMatchInlineSnapshot(`
-{
-  "O": {
-    "background": "circle",
-  },
-}
-`)
+    {
+      "O": {
+        "decoration": "circle",
+      },
+    }
+  `)
   expect(design?.positions.length).toBeGreaterThan(0)
 })
 
 it("Single line works", () => {
   const xd = wrapStyle(`
-  O { background: circle }  `)
+  O { decoration: circle }  `)
 
   const { design } = xdToJSON(xd, false)
   expect(design?.styles).toMatchInlineSnapshot(`
-{
-  "O": {
-    "background": "circle",
-  },
-}
-`)
+    {
+      "O": {
+        "decoration": "circle",
+      },
+    }
+  `)
   expect(design?.positions.length).toBeGreaterThan(0)
 })
 
 it("handles multiple rules", () => {
   const xd = wrapStyle(`
-    O { background: circle; foreground: hello }    `)
+    O { decoration: circle; foreground: hello }    `)
 
   const { design } = xdToJSON(xd, false)
   expect(design?.styles).toMatchInlineSnapshot(`
-{
-  "O": {
-    "background": "circle",
-    "foreground": "hello",
-  },
-}
-`)
+    {
+      "O": {
+        "decoration": "circle",
+        "foreground": "hello",
+      },
+    }
+  `)
   expect(design?.positions.length).toBeGreaterThan(0)
 })
 
 it("handles same line rules but different style", () => {
   const xd = wrapStyle(`
-      O { background: circle; foreground: hello }
+      O { decoration: circle; foreground: hello }
             `)
 
   const { design } = xdToJSON(xd, false)
   expect(design?.styles).toMatchInlineSnapshot(`
-{
-  "O": {
-    "background": "circle",
-    "foreground": "hello",
-  },
-}
-`)
+    {
+      "O": {
+        "decoration": "circle",
+        "foreground": "hello",
+      },
+    }
+  `)
   expect(design?.positions.length).toBeGreaterThan(0)
 })
 
 it("handles same line rules but different style", () => {
   const xd = wrapStyle(`
-        O { background: circle; foreground: hello }
-        V { background: circle; foreground: hello }
+        O { decoration: circle; foreground: hello }
+        V { decoration: circle; foreground: hello }
                 `)
 
   const { design } = xdToJSON(xd, false)
   expect(design?.styles).toMatchInlineSnapshot(`
-{
-  "O": {
-    "background": "circle",
-    "foreground": "hello",
-  },
-  "V": {
-    "background": "circle",
-    "foreground": "hello",
-  },
-}
-`)
+    {
+      "O": {
+        "decoration": "circle",
+        "foreground": "hello",
+      },
+      "V": {
+        "decoration": "circle",
+        "foreground": "hello",
+      },
+    }
+  `)
   expect(design?.positions.length).toBeGreaterThan(0)
 })
 
@@ -106,7 +106,7 @@ it("handles dashes fine", () => {
 })
 
 it("warns that the <style> tag is pre-v4, and reads it by the v4 rules", () => {
-  const { report, design } = xdToJSON(wrapStyle(`<style>O { background: circle }</style>`), false)
+  const { report, design } = xdToJSON(wrapStyle(`<style>O { decoration: circle }</style>`), false)
   expect(report.warnings.map((w) => w.message)).toContainEqual(expect.stringContaining("'<style>' is from pre-v4 Puzzmo xd"))
   // The tag becomes part of the selector, so there's no 'O' style
   expect(design?.styles.O).toBeUndefined()
@@ -116,12 +116,12 @@ it("warns that the <style> tag is pre-v4, and reads it by the v4 rules", () => {
 it("errors when there are no style definitions", () => {
   const { report } = xdToJSON(wrapStyle(``), false)
   expect(report.errors.map((e) => e.message)).toEqual([
-    "This design section has no style definitions, it should start with rules like 'O { background: circle }'",
+    "This design section has no style definitions, it should start with rules like 'O { decoration: circle }'",
   ])
 })
 
 it("errors when you have a 2 char name", () => {
-  const { report } = xdToJSON(wrapStyle(`OO { background: circle }`), false)
+  const { report } = xdToJSON(wrapStyle(`OO { decoration: circle }`), false)
   expect(report.errors.map((e) => e.message)).toEqual([
     "Cannot have a style rule which is longer than one character: got 'OO' - it needs to fit in a grid cell",
   ])
@@ -130,13 +130,13 @@ it("errors when you have a 2 char name", () => {
 describe("xd v4 design sections", () => {
   it("reads rules without a <style> tag, and the grid starts after the last rule", () => {
     const { design, report } = xdToJSON(
-      wrapStyle(`O { background: circle }
+      wrapStyle(`O { decoration: circle }
 S { background: shaded }`),
       false,
     )
     expect(report.errors).toEqual([])
     expect(report.warnings).toEqual([])
-    expect(design?.styles).toEqual({ O: { background: "circle" }, S: { background: "shaded" } })
+    expect(design?.styles).toEqual({ O: { decoration: "circle" }, S: { background: "shaded" } })
     expect(design?.positions[5][11]).toBe("O")
     expect(design?.positions.length).toBe(15)
   })
@@ -149,7 +149,7 @@ CD
 
 ## Design
 
-O { background: circle }
+O { decoration: circle }
 O.
 .O
 `
@@ -159,34 +159,34 @@ O.
 
   it("reads rules over many lines", () => {
     const { styles, errors } = parseDesignRules(`A {
-  background: circle;
-  bar-top: true;
+  decoration: circle;
+  border-top: true;
 }`)
     expect(errors).toEqual([])
-    expect(styles).toEqual({ A: { background: "circle", "bar-top": "true" } })
+    expect(styles).toEqual({ A: { decoration: "circle", "border-top": "true" } })
   })
 
   it("merges re-opened selectors", () => {
-    expect(parseDesignRules(`A { background: circle }\nA { bar-top: true }`).styles).toEqual({
-      A: { background: "circle", "bar-top": "true" },
+    expect(parseDesignRules(`A { decoration: circle }\nA { border-top: true }`).styles).toEqual({
+      A: { decoration: "circle", "border-top": "true" },
     })
   })
 
   it("re-opens one selector from a comma rule without changing the others", () => {
-    const { styles, errors } = parseDesignRules(`A, B { background: circle }\nA { background: shaded; bar-top: true }`)
+    const { styles, errors } = parseDesignRules(`A, B { background: shaded }\nA { background: #FF69B4; border-top: true }`)
     expect(errors).toEqual([])
     expect(styles).toEqual({
-      A: { background: "shaded", "bar-top": "true" },
-      B: { background: "circle" },
+      A: { background: "#FF69B4", "border-top": "true" },
+      B: { background: "shaded" },
     })
   })
 
   it("opens many selectors with a comma", () => {
-    expect(parseDesignRules(`A, B { background: circle }`).styles).toEqual({ A: { background: "circle" }, B: { background: "circle" } })
+    expect(parseDesignRules(`A, B { decoration: circle }`).styles).toEqual({ A: { decoration: "circle" }, B: { decoration: "circle" } })
   })
 
   it("allows an optional trailing semicolon", () => {
-    expect(parseDesignRules(`A { background: circle; }`).styles).toEqual({ A: { background: "circle" } })
+    expect(parseDesignRules(`A { decoration: circle; }`).styles).toEqual({ A: { decoration: "circle" } })
   })
 
   it("keeps whitespace within a value", () => {
@@ -211,10 +211,123 @@ O.
   })
 
   it("treats selectors as case-sensitive", () => {
-    expect(parseDesignRules(`a { background: circle }\nA { background: shaded }`).styles).toEqual({
-      a: { background: "circle" },
+    expect(parseDesignRules(`a { decoration: circle }\nA { background: shaded }`).styles).toEqual({
+      a: { decoration: "circle" },
       A: { background: "shaded" },
     })
+  })
+})
+
+describe("design variants", () => {
+  const withVariants = (variants: string, design = `R { decoration: circle; background: #FF69B4 }\nW { background: #000000; color: #FFFFFF }`) => `## Grid
+
+CAT
+A.A
+BET
+
+## Clues
+
+A1. Feline ~ CAT
+A3. Wager ~ BET
+
+D1. Taxi ~ CAB
+D2. Tit for ___ ~ TAT
+
+## Design
+
+${design}
+
+R.R
+.W.
+.C.
+
+${variants}`
+
+  it("reads '## Design: dark' sections as variants, leaving the design's grid alone", () => {
+    const { design, report } = xdToJSON(withVariants(`## Design: dark\n\nR { background: #C71585 }\n\n## Design: Solved  DARK\n\nC { decoration: circle }\n`))
+    expect(report.errors).toEqual([])
+    expect(report.warnings).toEqual([])
+    expect(design?.positions).toEqual([["R", undefined, "R"], [undefined, "W"], [undefined, "C"]])
+    expect(design?.variants).toEqual([
+      { modes: ["dark"], styles: { R: { background: "#C71585" } } },
+      { modes: ["solved", "dark"], styles: { C: { decoration: "circle" } } },
+    ])
+  })
+
+  it("gives the styles for a reader's modes, applying dark, then solved, then dark solved", () => {
+    const { design } = xdToJSON(
+      withVariants(`## Design: dark solved
+
+C { background: #444444 }
+W { color: #EEEEEE }
+
+## Design: solved
+
+C { decoration: circle; background: #CCCCCC }
+W { color: #999999 }
+
+## Design: dark
+
+R { background: #C71585 }
+W { background: none; color: none }
+`),
+    )
+    expect(designStylesFor(design!)).toEqual({ R: { decoration: "circle", background: "#FF69B4" }, W: { background: "#000000", color: "#FFFFFF" } })
+    expect(designStylesFor(design!, { dark: true })).toEqual({ R: { decoration: "circle", background: "#C71585" }, W: {} })
+    expect(designStylesFor(design!, { solved: true })).toEqual({
+      R: { decoration: "circle", background: "#FF69B4" },
+      W: { background: "#000000", color: "#999999" },
+      C: { decoration: "circle", background: "#CCCCCC" },
+    })
+    expect(designStylesFor(design!, { dark: true, solved: true })).toEqual({
+      R: { decoration: "circle", background: "#C71585" },
+      W: { color: "#EEEEEE" },
+      C: { decoration: "circle", background: "#444444" },
+    })
+    // The design itself isn't changed
+    expect(design!.styles.W).toEqual({ background: "#000000", color: "#FFFFFF" })
+  })
+
+  it("skips a variant with a mode it doesn't know", () => {
+    const { design, report } = xdToJSON(withVariants(`## Design: dark print\n\nR { background: #C71585 }\n`))
+    expect(report.errors).toEqual([])
+    expect(design?.variants).toEqual([{ modes: ["dark", "print"], styles: { R: { background: "#C71585" } } }])
+    expect(designStylesFor(design!, { dark: true }).R).toEqual({ decoration: "circle", background: "#FF69B4" })
+  })
+
+  it("errors for a variant which marks cells, has no modes, or has no Design section", () => {
+    const marks = xdToJSON(withVariants(`## Design: dark\n\nR { background: #C71585 }\n\nR..\n`))
+    expect(marks.report.errors.map((e) => e.message)).toEqual([
+      "A design variant only changes styles, it can't mark cells: the Design section's grid says which cells have a style",
+    ])
+    // The Design section's grid is unchanged
+    expect(marks.design?.positions[0]).toEqual(["R", undefined, "R"])
+
+    const noModes = xdToJSON(withVariants(`## Design:\n\nR { background: #C71585 }\n`))
+    expect(noModes.report.errors.map((e) => e.message)).toEqual(["A design variant's heading needs its modes after the ':', like '## Design: dark'"])
+
+    const noDesign = xdToJSON(`## Grid\n\nAB\n\n## Clues\n\nA1. Hi ~ AB\n\n## Design: dark\n\nA { background: #000000 }\n`)
+    expect(noDesign.report.errors.map((e) => e.message)).toEqual([
+      "A '## Design: dark' section changes the styles of the Design section, which this file doesn't have",
+    ])
+  })
+
+  it("warns in strict mode about values xd doesn't read, in the design and its variants", () => {
+    const xd = withVariants(`## Design: dark\n\nR { background: red; color: none }\n`, `R { decoration: square; background: #F69 }\nW { color: #ABCDEF; background: shaded; border-top: true }`)
+    expect(xdToJSON(xd).report.warnings).toEqual([])
+    expect(xdToJSON(xd, true).report.warnings.map((w) => w.message)).toEqual([
+      "The 'R' style's 'decoration: square' isn't one xd reads, which is 'circle' or 'none'",
+      "The 'R' style's 'background: #F69' isn't a color xd reads, which is '#' and six hex digits, like '#FF69B4', or 'shaded'",
+      "The 'R' style's 'background: red' isn't a color xd reads, which is '#' and six hex digits, like '#FF69B4', or 'shaded'",
+    ])
+  })
+
+  it("warns about pre-v4 Puzzmo properties", () => {
+    const { report } = xdToJSON(withVariants("", `R { background: circle }\nW { background-light: #000000; background-dark: #FFFFFF }`))
+    expect(report.warnings.map((w) => w.message)).toEqual([
+      "'background: circle' is from pre-v4 Puzzmo xd, xd v4 circles a cell with 'decoration: circle'. xd-crossword-migrator can convert this file.",
+      "'background-light' and 'background-dark' are from pre-v4 Puzzmo xd, xd v4 colors a cell with 'background: #RRGGBB', and a '## Design: dark' section gives the color for a dark theme. xd-crossword-migrator can convert this file.",
+    ])
   })
 })
 
@@ -254,27 +367,27 @@ const throwsWithError = (xd: string, strict = true) => {
 describe("serializeDesignRules", () => {
   it("groups properties shared by the same selectors, keeping the selector characters", () => {
     const styles = {
-      A: { background: "circle", "bar-top": "true" },
-      B: { background: "circle" },
-      C: { background: "circle", "bar-top": "true" },
-      Z: { "background-light": "#f00", "background-dark": "#900" },
+      A: { decoration: "circle", "border-top": "true" },
+      B: { decoration: "circle" },
+      C: { decoration: "circle", "border-top": "true" },
+      Z: { background: "#FF0000", color: "#990000" },
     }
     const css = serializeDesignRules(styles)
-    expect(css).toBe(`A, B, C { background: circle }
-A, C { bar-top: true }
-Z { background-light: #f00; background-dark: #900 }`)
+    expect(css).toBe(`A, B, C { decoration: circle }
+A, C { border-top: true }
+Z { background: #FF0000; color: #990000 }`)
     expect(parseDesignRules(css).styles).toEqual(styles)
   })
 
   it("writes the same rules for the same styles, whichever way they were written", () => {
-    const grouped = parseDesignRules(`A, B { background: circle }\nA { bar-top: true }`).styles
-    const separate = parseDesignRules(`A { background: circle; bar-top: true }\nB { background: circle }`).styles
+    const grouped = parseDesignRules(`A, B { decoration: circle }\nA { border-top: true }`).styles
+    const separate = parseDesignRules(`A { decoration: circle; border-top: true }\nB { decoration: circle }`).styles
     expect(serializeDesignRules(grouped)).toBe(serializeDesignRules(separate))
   })
 
   it("keeps selectors with no properties", () => {
-    expect(serializeDesignRules({ A: { background: "circle" }, X: {} })).toBe(`A { background: circle }\nX {}`)
-    expect(parseDesignRules(`A { background: circle }\nX {}`).styles).toEqual({ A: { background: "circle" }, X: {} })
+    expect(serializeDesignRules({ A: { decoration: "circle" }, X: {} })).toBe(`A { decoration: circle }\nX {}`)
+    expect(parseDesignRules(`A { decoration: circle }\nX {}`).styles).toEqual({ A: { decoration: "circle" }, X: {} })
   })
 
   it("quotes values which need it", () => {

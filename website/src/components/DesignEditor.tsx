@@ -1,7 +1,7 @@
 import React, { useState, useEffect, use } from "react"
 import Card from "react-bootstrap/esm/Card"
 import Badge from "react-bootstrap/esm/Badge"
-import { CrosswordJSON } from "xd-crossword-tools-parser"
+import { CrosswordJSON, designStylesFor } from "xd-crossword-tools-parser"
 import { JSONToXD } from "xd-crossword-tools"
 import { RootContext } from "./RootContext"
 
@@ -102,13 +102,15 @@ export const DesignEditor: React.FC<DesignEditorProps> = ({ designData, crosswor
     }
   }, [crosswordJSON?.design?.styles])
 
-  // Resolve the visual treatment for a design style key (color styles + circles)
+  // Resolve the visual treatment for a design style key (color styles + circles), as an unsolved puzzle in a light theme
+  const lightStyles = crosswordJSON?.design ? designStylesFor(crosswordJSON.design) : {}
   const getStyleInfo = (styleKey: string) => {
-    const style = crosswordJSON?.design?.styles?.[styleKey]
+    const style = lightStyles[styleKey]
     if (!style) return undefined
+    const background = style.background?.trim()
     return {
-      color: style["background-light"] || style["background-dark"] || (style["background"] === "shaded" ? "#c8c8c8" : undefined),
-      circle: style["background"] === "circle",
+      color: background?.toLowerCase() === "shaded" ? "#c8c8c8" : background?.startsWith("#") ? background : undefined,
+      circle: style.decoration?.trim().toLowerCase() === "circle",
     }
   }
 
@@ -335,17 +337,22 @@ export const DesignEditor: React.FC<DesignEditorProps> = ({ designData, crosswor
             <div className="mb-2">
               <strong>Basic Styles (xd v4):</strong>
             </div>
-            <div>O, P &#123; background: circle &#125;</div>
+            <div>O, P &#123; decoration: circle &#125;</div>
             <div>S &#123; background: shaded &#125;</div>
             <div>T &#123; border-top: true; border-left: true &#125;</div>
             <div>I &#123; background-image: url('https://example.com/petal.png'); background-size: 2 2 &#125;</div>
 
             <div className="mb-2 mt-3">
-              <strong>Color Styles (Puzzmo extension):</strong>
+              <strong>Colors:</strong>
             </div>
-            <div>R &#123; background-light: #FF69B4; background-dark: #C71585 &#125;</div>
-            <div>G &#123; background-light: #00FF00; background-dark: #008000 &#125;</div>
-            <div>B &#123; background-light: #00FFFF; background-dark: #00008B &#125;</div>
+            <div>R &#123; decoration: circle; background: #FF69B4 &#125;</div>
+            <div>W &#123; background: #000000; color: #FFFFFF &#125;</div>
+
+            <div className="mb-2 mt-3">
+              <strong>A dark theme, in its own section after the Design section:</strong>
+            </div>
+            <div>## Design: dark</div>
+            <div>R &#123; background: #C71585 &#125;</div>
           </div>
           <small className="text-muted d-block mt-2">
             Define styles at the top of the main editor's <code>## Design</code> section (no <code>&lt;style&gt;</code> wrapper is needed
