@@ -1,0 +1,47 @@
+name: Danger
+
+# Every pull request, including ones based on other branches
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  # Danger's comment is an issue comment, and it sets a commit status
+  issues: write
+  pull-requests: write
+  statuses: write
+
+jobs:
+  danger:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          # risk needs 22.18 or later
+          node-version: "24"
+
+      - name: Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      # The dangerfile measures the built packages
+      - name: Build packages
+        run: |
+          yarn workspace xd-crossword-tools-parser build
+          yarn workspace xd-crossword-migrator build
+          yarn workspace xd-crossword-tools build
+          yarn workspace xd-crossword-language-service build
+          yarn workspace xd-crossword-language-server build
+
+      # A pull request from a fork gets a read-only token, so its results go in this log rather than a comment
+      - name: Danger
+        run: yarn danger ci ${{ github.event.pull_request.head.repo.fork && '--text-only' || '' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
