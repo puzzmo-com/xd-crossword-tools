@@ -91,10 +91,56 @@ export interface DesignVariant {
   styles: Record<string, Record<string, string>>
 }
 
+/**
+ * What a report from `xdToJSON` is about, the same for every report of that kind so that a tool can act on it (an
+ * editor's quick fix, or a setting to turn it off). `xdToJSON` sets one on every report.
+ */
+export type ReportCode =
+  // The file and its sections
+  | "empty-file"
+  | "missing-sections"
+  | "empty-grid"
+  | "header-needs-title"
+  | "indented-header"
+  // Metadata
+  | "metadata-missing-colon"
+  | "duplicate-metadata-key"
+  // Grid, Start and Bars
+  | "split-emoji"
+  | "undeclared-rebus-key"
+  | "start-mismatch"
+  | "bars-unknown-char"
+  | "bars-shape"
+  // Rebus
+  | "rebus-rule"
+  // Clues
+  | "invalid-clue"
+  | "orphan-clue-metadata"
+  | "clue-not-in-grid"
+  | "uniclue-not-in-grid"
+  | "annotation-mismatch"
+  // xdown
+  | "xdown"
+  // Design
+  | "design-rule"
+  | "design-no-styles"
+  | "design-value"
+  | "design-ref-not-in-media"
+  | "design-variant-without-design"
+  | "design-variant-no-modes"
+  | "design-variant-grid"
+  // Media
+  | "media-line"
+  | "media-key"
+  | "media-duplicate-key"
+  | "media-not-last"
+  // Pre-v4 syntax, all of which xd-crossword-migrator converts
+  | "deprecated-syntax"
+
 export type Report =
-  | { type: "syntax"; position: Position; length: number; message: string }
+  | { type: "syntax"; position: Position; length: number; message: string; code?: ReportCode }
   /** Pre-v4 syntax, which is read by the v4 rules and so doesn't mean what it used to. `migrateXDToV4` from xd-crossword-migrator can update the file */
-  | { type: "deprecation"; position: Position; length: number; message: string }
+  | { type: "deprecation"; position: Position; length: number; message: string; code?: ReportCode }
   | {
       type: "clue_msg"
       position: Position
@@ -102,6 +148,7 @@ export type Report =
       clueNum: number | unknown
       clueType: CursorDirection | unknown
       message: string
+      code?: ReportCode
     }
   | {
       type: "clue_grid_mismatch"
@@ -112,7 +159,18 @@ export type Report =
       clueType: CursorDirection | unknown
       expectedAnswer: string
       actualAnswer: string
+      code?: ReportCode
     }
+
+/**
+ * Part of a single line of the file: the line (from 0), and the columns where it starts and ends (`end` is
+ * exclusive). Columns count UTF-16 code units, as JavaScript strings and editors do, so an emoji can take two.
+ */
+export interface SourceRange {
+  line: number
+  start: number
+  end: number
+}
 
 export type EditorInfo = {
   /** Positioning for the blocks of xd content */
@@ -120,6 +178,85 @@ export type EditorInfo = {
   /** The original lines which were separated by '/n' so you can work directly
    * against the input instead of keeping a potentially outdated reference to the text */
   lines: string[]
+  /** Each line of the Metadata section which has a `Key: value` */
+  metadata: EditorMetadataLine[]
+  /** Each clue line and clue metadata line in the Clues section which could be read, in file order */
+  clues: EditorClueLine[]
+  /**
+   * Where each cell of the Grid, Start, Design grid and Bars sections is written: `grid[y][x]` is the cell `tiles[y][x]`.
+   * A row's cells are its characters, as the parser reads them
+   */
+  cells: {
+    grid: EditorCellRow[]
+    start: EditorCellRow[]
+    design: EditorCellRow[]
+    bars: EditorCellRow[]
+  }
+  /** Each key in the Rebus field, with the rule which declares it */
+  rebusKeys: Array<{ key: string; range: SourceRange; rule: SourceRange }>
+  /** Each `key: URI` line in the Media section */
+  media: Array<{ key: string; range: SourceRange; value: SourceRange }>
+  /** The style rules of the Design section and its variants, in file order */
+  designRules: EditorDesignRule[]
+}
+
+export interface EditorMetadataLine {
+  /** Lowercased, as in `meta` */
+  key: string
+  range: SourceRange
+  value: SourceRange
+}
+
+/** A row of cells, the line it's on and where each of its cells is */
+export interface EditorCellRow {
+  line: number
+  /** Where each cell's character is on the line, in cell order */
+  cells: SourceRange[]
+}
+
+/** A clue line, `A1. Big name in bricks? ~ LEGO // LE|GO` */
+export interface EditorClueLineClue {
+  type: "clue"
+  line: number
+  /** The reference as `xdToJSON` reads it: `A1` for an across clue, `1` for a uniclue, `1-2` as written for anything else */
+  reference: string
+  direction?: CursorDirection
+  number?: number
+  referenceRange: SourceRange
+  body: SourceRange
+  /**
+   * Each answer after a ' ~ ', in the same order as the clue's `answers` before any are merged. An empty answer, a
+   * ' ~' which ends the line, is an empty range at the end of the line
+   */
+  answers: SourceRange[]
+  /** Each word of the end-of-line ' // ' annotation */
+  annotation: SourceRange[]
+}
+
+/** A clue metadata line, `A1 ^Hint: Plastic bricks` */
+export interface EditorClueLineMetadata {
+  type: "metadata"
+  line: number
+  reference: string
+  direction?: CursorDirection
+  number?: number
+  referenceRange: SourceRange
+  /** Lowercased */
+  key: string
+  keyRange: SourceRange
+  value: SourceRange
+}
+
+export type EditorClueLine = EditorClueLineClue | EditorClueLineMetadata
+
+/** A style rule from a Design section, `O, P { decoration: circle; background: shaded }` */
+export interface EditorDesignRule {
+  /** The modes of the `## Design: dark` section it's in, or undefined for the Design section */
+  modes?: string[]
+  /** Each selector character, where it is */
+  selectors: Array<{ char: string; range: SourceRange }>
+  /** Each `property: value` in the rule body. A declaration which runs onto the next line ends at the end of its first line */
+  declarations: Array<{ property: string; value: string; range: SourceRange; propertyRange: SourceRange; valueRange: SourceRange }>
 }
 
 export type Direction = "UP" | "DOWN" | "LEFT" | "RIGHT"

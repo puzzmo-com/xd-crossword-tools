@@ -1,0 +1,6 @@
+src
+scripts
+tsconfig.json
+*.log
+.vscode
+*.bak

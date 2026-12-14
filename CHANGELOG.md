@@ -49,6 +49,12 @@ The library now targets the [xd v4 spec](https://github.com/century-arcade/xdfor
 - Fixes: `acrossTextToXD` no longer adds the circle style rule as a metadata line, `puzToXD` writes `background: shaded` instead of `shade`, and a clue error's `clueNum` is the clue number rather than a line number.
 - Parser files are renamed: `xdparser2.ts` → `xdToJSON.ts`, `xdparser2.compat.ts` → `implicitSections.ts`, with xdown in `xdown.ts` and the design rules parser in `design.ts`.
 
+- Adds `xd-crossword-language-service`, a new package with the editor support for xd v4 files: diagnostics (the parser's reports and lint rules), hovers, completions, highlights, go to definition, find references, rename, quick fixes, symbols, folding, inlay hints and code lenses. `xd-crossword-language-service/monaco` has `registerXDLanguage(monaco)`, which sets all of these up in Monaco. The playground's editor now uses it, and its Valid tab shows warnings as well as errors.
+- Adds `xd-crossword-language-server`, an LSP server over the language service: `xd-language-server --stdio`, or `startXDLanguageServer(connection)`.
+- Every parser report has a `code` (the new `ReportCode` type), so an editor can tell reports apart without matching their messages. In editor mode, `editorInfo` gains source ranges for metadata lines, the parts of each clue line, grid, start, design and bars cells, rebus keys, media items and design rules. Reports now point at the part of a line they're about, such as an annotation word, a design declaration or a bar cell. The design's `ref()` errors are on the rule's line, not the section's.
+- A clue whose square isn't in the grid gets a clearer error at its reference, such as "There's no square numbered 9 in the grid, so the clue 'D9.' has no entry" or "Square 2 doesn't start a down entry". It used to say "The clue down2 is malformed: Could not find positioning data".
+- Fixes the clue linter reversing `clue.splits` in place.
+
 ### 14.2.0
 
 - Rewrites the .puz export so the files open in Across Lite and other strict readers, and adds `JSONToPuz`/`xdToPuz` which also export pre-filled `## Start` squares and notes. The original .xd is embedded in a custom `XDOC` section so `puzToXD` can re-import it losslessly, and imported .puz notes now go to a `## Notes` section instead of `description:` metadata.

@@ -5538,6 +5538,37 @@ export type PositionInfo =
   | ...etc
 ```
 
+### Language service
+
+`xd-crossword-language-service` has what an editor needs for xd v4 files:
+
+- Diagnostics: the parser's errors and warnings, plus lint rules such as answers which don't match the grid, entries without a clue, and unused rebus keys and design styles
+- Hovers, completions and highlights
+- Go to definition, find references and rename
+- Quick fixes, symbols, folding, inlay hints and code lenses
+
+Positions are the Language Server Protocol's: lines and characters count from 0.
+
+```ts
+import { createLanguageService } from "xd-crossword-language-service"
+
+const service = createLanguageService({ severities: { "unchecked-square": "off" } })
+const diagnostics = service.getDiagnostics(xd)
+const hover = service.getHover(xd, { line: 8, character: 0 })
+```
+
+For Monaco, `registerXDLanguage` sets up the `xd` language: its syntax highlighting, markers on every xd model, and a provider for each feature. The playground uses it.
+
+```ts
+import * as monaco from "monaco-editor"
+import { registerXDLanguage } from "xd-crossword-language-service/monaco"
+
+const { service, dispose } = registerXDLanguage(monaco)
+monaco.editor.create(element, { value: xd, language: "xd" })
+```
+
+Other editors can run `xd-language-server --stdio` from `xd-crossword-language-server`. Settings go in the client's `initializationOptions`, or the `xd` section of its settings: `{ "severities": { "duplicate-answer": "error" } }`. `startXDLanguageServer(connection)` runs the server on any `vscode-languageserver` connection, such as one in a web worker.
+
 ### xd Diffing
 
 This library includes a diffing function which can take two xd strings and return a list of changes. This is useful for version control, and for building a diffing UI.

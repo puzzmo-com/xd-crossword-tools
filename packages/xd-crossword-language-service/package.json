@@ -1,0 +1,60 @@
+{
+  "name": "xd-crossword-language-service",
+  "version": "15.0.0-beta.9",
+  "description": "Diagnostics, hovers, completions, quick fixes and more for editing xd v4 crossword files, with a Monaco adapter",
+  "main": "dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./monaco": {
+      "types": "./dist/monaco.d.ts",
+      "import": "./dist/monaco.mjs",
+      "require": "./dist/monaco.js"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "monaco": [
+        "./dist/monaco.d.ts"
+      ]
+    }
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup src/index.ts src/monaco.ts --dts --format esm,cjs",
+    "dev": "tsup src/index.ts src/monaco.ts --dts --format esm,cjs --watch",
+    "type-check": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/puzzmo-com/xd-crossword-tools.git"
+  },
+  "homepage": "https://xd-crossword-tools.com/",
+  "bugs": {
+    "url": "https://github.com/puzzmo-com/xd-crossword-tools/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "xd-crossword-migrator": "workspace:*",
+    "xd-crossword-tools-parser": "workspace:*"
+  },
+  "peerDependencies": {
+    "monaco-editor": ">=0.40.0"
+  },
+  "peerDependenciesMeta": {
+    "monaco-editor": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "monaco-editor": "^0.52.2",
+    "tsup": "^8.1.0"
+  }
+}

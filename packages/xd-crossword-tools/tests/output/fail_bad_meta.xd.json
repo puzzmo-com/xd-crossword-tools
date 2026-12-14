@@ -4482,7 +4482,8 @@
           "index": 4
         },
         "length": -1,
-        "message": "Could not find a ':' separating the meta item's name from its value"
+        "message": "Could not find a ':' separating the meta item's name from its value",
+        "code": "metadata-missing-colon"
       }
     ],
     "warnings": []

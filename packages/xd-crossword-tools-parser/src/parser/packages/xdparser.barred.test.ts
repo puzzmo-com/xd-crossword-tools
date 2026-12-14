@@ -224,7 +224,7 @@ it("ignores a bar on the edge of the grid or next to a block, and reports a Bars
   expect(json.clues.across.map((c) => c.answer)).toEqual(["AB", "CD"])
 
   // A bar inside the grid splits entries
-  expect(xdToJSON(xd("...\n.-.")).report.errors.map((e) => e.message)).toContainEqual(expect.stringContaining("The clue down2 is malformed"))
+  expect(xdToJSON(xd("...\n.-.")).report.errors.map((e) => e.message)).toContainEqual(expect.stringContaining("Square 2 doesn't start a down entry"))
   expect(xdToJSON(xd("...")).report.errors.map((e) => e.message)).toContainEqual(expect.stringContaining("The Bars section should be the same size as the grid"))
   expect(xdToJSON(xd("..x\n...")).report.errors.map((e) => e.message)).toContainEqual(expect.stringContaining("'x' isn't a bar"))
 })

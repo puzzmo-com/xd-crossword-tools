@@ -4447,7 +4447,8 @@
           "index": 31
         },
         "length": -1,
-        "message": "This clue needs a '.' after its reference, like 'A13. [clue] ~ [answer]'"
+        "message": "This clue needs a '.' after its reference, like 'A13. [clue] ~ [answer]'",
+        "code": "invalid-clue"
       }
     ],
     "warnings": []

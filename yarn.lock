@@ -3424,6 +3424,7 @@ __metadata:
     vite-plugin-monaco-editor: "npm:^1.1.0"
     vitest: "npm:^3.2.4"
     wouter: "npm:^3.7.1"
+    xd-crossword-language-service: "workspace:*"
     xd-crossword-tools: "workspace:*"
     xd-crossword-tools-parser: "workspace:*"
   languageName: unknown
@@ -4211,6 +4212,48 @@ __metadata:
   languageName: node
   linkType: hard
 
+"vscode-jsonrpc@npm:10.0.2":
+  version: 10.0.2
+  resolution: "vscode-jsonrpc@npm:10.0.2"
+  checksum: 10c0/de7dd49c8915ff99171eace13ded720189504e4a9aecbf5a085d0752db7feb7c342aa1a002e18222fda2122c39d02c79c09dc6c7f37c5d0c9ef3d3284790aac6
+  languageName: node
+  linkType: hard
+
+"vscode-languageserver-protocol@npm:3.18.7":
+  version: 3.18.7
+  resolution: "vscode-languageserver-protocol@npm:3.18.7"
+  dependencies:
+    vscode-jsonrpc: "npm:10.0.2"
+    vscode-languageserver-types: "npm:3.18.6"
+  checksum: 10c0/49d857e7a10700a7a8fc5f44db16a19d8701f825db49832b750fab4b202603b9e9b2366b5345a5112541d1c88288cd04cad294a42ef36ed553c0c2c5b08f211a
+  languageName: node
+  linkType: hard
+
+"vscode-languageserver-textdocument@npm:^1.0.16":
+  version: 1.0.16
+  resolution: "vscode-languageserver-textdocument@npm:1.0.16"
+  checksum: 10c0/b21f9d0b6fa84856fc62eb83342f6459264c3832ce5c855a8cc85b86c8230e07ad7662dde0cfa7664c2855c62cd7926874551382aec1f075efe93f8ef697da16
+  languageName: node
+  linkType: hard
+
+"vscode-languageserver-types@npm:3.18.6":
+  version: 3.18.6
+  resolution: "vscode-languageserver-types@npm:3.18.6"
+  checksum: 10c0/854854dc0bdeaedb640a18ec8d022058f5b70108c6a6a109c8295632c7bbd31d411f758c49141480d7bd8427e05ab25b0d194f00597d1fac55932d38ed605721
+  languageName: node
+  linkType: hard
+
+"vscode-languageserver@npm:^11.0.2":
+  version: 11.0.2
+  resolution: "vscode-languageserver@npm:11.0.2"
+  dependencies:
+    vscode-languageserver-protocol: "npm:3.18.7"
+  bin:
+    installServerIntoExtension: bin/installServerIntoExtension
+  checksum: 10c0/cad4b33b31c3bba50c0ba1697c49f6bb925a81097175cd62bb14d6288da6440411d9f87d74363157191b5d7c97f3c3481b360b8ae362ca1e304a2207f9c507a3
+  languageName: node
+  linkType: hard
+
 "warning@npm:^4.0.0, warning@npm:^4.0.1, warning@npm:^4.0.3":
   version: 4.0.3
   resolution: "warning@npm:4.0.3"
@@ -4306,6 +4349,35 @@ __metadata:
   checksum: 10c0/138ff58a41d2f877eae87e3282c0630fc2789012fc1af4d6bd626eeb9a2f9a65ca92005e6e69a75c7b85a68479fe7443c7dbe1eb8fbaa681a4491364b7c55c60
   languageName: node
   linkType: hard
+
+"xd-crossword-language-server@workspace:packages/xd-crossword-language-server":
+  version: 0.0.0-use.local
+  resolution: "xd-crossword-language-server@workspace:packages/xd-crossword-language-server"
+  dependencies:
+    tsup: "npm:^8.1.0"
+    vscode-languageserver: "npm:^11.0.2"
+    vscode-languageserver-textdocument: "npm:^1.0.16"
+    xd-crossword-language-service: "workspace:*"
+  bin:
+    xd-language-server: ./dist/bin.js
+  languageName: unknown
+  linkType: soft
+
+"xd-crossword-language-service@workspace:*, xd-crossword-language-service@workspace:packages/xd-crossword-language-service":
+  version: 0.0.0-use.local
+  resolution: "xd-crossword-language-service@workspace:packages/xd-crossword-language-service"
+  dependencies:
+    monaco-editor: "npm:^0.52.2"
+    tsup: "npm:^8.1.0"
+    xd-crossword-migrator: "workspace:*"
+    xd-crossword-tools-parser: "workspace:*"
+  peerDependencies:
+    monaco-editor: ">=0.40.0"
+  peerDependenciesMeta:
+    monaco-editor:
+      optional: true
+  languageName: unknown
+  linkType: soft
 
 "xd-crossword-migrator@workspace:*, xd-crossword-migrator@workspace:packages/xd-crossword-migrator":
   version: 0.0.0-use.local

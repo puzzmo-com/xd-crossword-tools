@@ -1,0 +1,29 @@
+## Metadata
+
+title: Splits Inside Squares
+author: Orta
+date: Not set
+editor: Not set
+rebus: 1=CEO 2=KA|KE
+splitcharacter: |
+
+## Grid
+
+NI1NE
+ ^ hint unchecked-square: This square is only in A1, it's unchecked
+  ^ hint unchecked-square: This square is only in A1, it's unchecked
+   ^ hint unchecked-square: This square is only in A1, it's unchecked
+E...T
+^ hint unchecked-square: This square is only in D1, it's unchecked
+    ^ hint unchecked-square: This square is only in D2, it's unchecked
+O2Y..
+ ^ hint unchecked-square: This square is only in A3, it's unchecked
+  ^ hint unchecked-square: This square is only in A3, it's unchecked
+
+## Clues
+
+A1. Well done! ~ NICEONE // NICE|ONE
+A3. Fine, or its folksier cousin ~ OKAY ~ OKEY // OK|AY OK|EY
+
+D1. ___-noir ~ NEO
+D2. Spielberg's phone-home alien ~ ET

@@ -569,16 +569,16 @@ body,
   border-right: 1px solid $border-color;
   border-bottom: 1px solid $border-color;
 
-  &.clue_msg {
+  &.error {
+    border-left-color: $danger;
+  }
+
+  &.warning {
     border-left-color: $warning;
   }
 
-  &.clue_grid_mismatch {
-    border-left-color: $danger;
-  }
-
-  &.syntax {
-    border-left-color: $danger;
+  &.info {
+    border-left-color: $info;
   }
 
   .report-header {
@@ -621,16 +621,11 @@ body,
     color: $muted;
     font-family: $font-family-monospace;
 
-    .report-position,
-    .report-length {
+    .report-position {
       background: $surface-alt;
       padding: 0.1rem 0.25rem;
       border-radius: 2px;
       font-weight: 500;
-    }
-
-    .report-length {
-      color: $primary;
     }
   }
 }

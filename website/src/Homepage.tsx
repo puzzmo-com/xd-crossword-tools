@@ -187,7 +187,9 @@ const MigrateButton = () => {
 }
 
 function App() {
-  const { xd, crosswordJSON, lastFileContext, setXD, validationReports, cursorInfo } = use(RootContext)
+  const { xd, crosswordJSON, lastFileContext, setXD, diagnostics, cursorInfo } = use(RootContext)
+  // Hints, like unchecked squares, are only shown in the editor
+  const validationReports = diagnostics.filter((d) => d.severity !== "hint")
   const [isMobile, setIsMobile] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [activeTab, setActiveTab] = useState(() => {
@@ -374,24 +376,16 @@ function App() {
             ) : (
               <div className="validation-reports">
                 {validationReports.map((report, index) => (
-                  <div key={index} className={`validation-report ${report.type}`}>
+                  <div key={index} className={`validation-report ${report.severity}`}>
                     <div className="report-header">
-                      <span className="report-type">{report.type}</span>
-                      {(report as any).clueNum && (
-                        <span className="report-clue">
-                          {(report as any).clueType?.toUpperCase().slice(0, 1)}
-                          {(report as any).clueNum}
-                        </span>
-                      )}
+                      <span className="report-type">{report.severity}</span>
+                      <span className="report-clue">{report.code}</span>
                     </div>
                     <div className="report-message">{report.message}</div>
                     <div className="report-details">
-                      {report.position && (
-                        <span className="report-position">
-                          Line {report.position.index + 1}, Column {report.position.col + 1}
-                        </span>
-                      )}
-                      {report.length > 0 && <span className="report-length">Length: {report.length} chars</span>}
+                      <span className="report-position">
+                        Line {report.range.start.line + 1}, Column {report.range.start.character + 1}
+                      </span>
                     </div>
                   </div>
                 ))}
