@@ -34,7 +34,7 @@ D4. Mesh ~ NET
 
 ## Design
 
-O { background: circle }
+O { decoration: circle }
 
 ..O.
 .O..

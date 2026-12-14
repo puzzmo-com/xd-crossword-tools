@@ -29,7 +29,7 @@ export const JSONToPuzInput = (json: CrosswordJSON): PuzEncodeInput => {
   if (json.design) {
     const circleStyles = new Set<string>()
     for (const [key, style] of Object.entries(json.design.styles || {})) {
-      if (style.background === "circle") circleStyles.add(key)
+      if (style.decoration === "circle") circleStyles.add(key)
     }
 
     const width = grid[0].length

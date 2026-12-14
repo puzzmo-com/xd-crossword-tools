@@ -5063,7 +5063,7 @@
       "",
       "## Design",
       "",
-      "O { background: circle }",
+      "O { decoration: circle }",
       "",
       "O..O..O.O..O..O",
       "...............",
@@ -5086,7 +5086,7 @@
   "design": {
     "styles": {
       "O": {
-        "background": "circle"
+        "decoration": "circle"
       }
     },
     "positions": [

@@ -260,17 +260,20 @@ DOHI
       <h3>Clues</h3>
 
       <p>
-        A leading <code>A</code> or <code>D</code> indicates whether the clue is Across or Down. For{" "}
+        A leading <code>A</code> or <code>D</code> indicates whether the clue is Across or Down. Other references are allowed: a number
+        alone is a{" "}
         <a href="https://www.xwordinfo.com/Uniclue" target="_blank" rel="noopener noreferrer">
           uniclue
-        </a>{" "}
-        puzzles, where each number carries a single clue covering both entries starting at that square, the letter is omitted:
+        </a>
+        , one clue for both entries starting at that square, and anything else up to the first <code>.</code> is kept but not placed in
+        the grid. A solver may decline either kind. The parser puts them in <code>clues.other</code>, with the reference as written and a
+        uniclue's number and square.
       </p>
 
       <div className="example-block">
         <pre>
           {`1. Reposition an icon, maybe ~ DRAGANDDROP
-2. Crowd's sound ~ ROAR`}
+1-2. A barber's implement ~ RAZOR`}
         </pre>
       </div>
 
@@ -318,6 +321,20 @@ A1. Sugar ___ ~ CONE ~ CANE`}
       </div>
 
       <p>
+        An empty answer is a <code> ~</code> which ends the line (ignoring trailing whitespace). It is removed, the rest of the line is read
+        as above, and the empty answer is listed last, even when it is the solution. A line with no <code> ~ </code> and no{" "}
+        <code> ~</code> at its end states no answer:
+      </p>
+
+      <div className="example-block">
+        <pre>
+          {`A5. What's uttered by a mime ~
+A6. Number that pulled a disappearing act ~ TEN ~
+A7. Ten-four`}
+        </pre>
+      </div>
+
+      <p>
         A clue body which needs a literal <code> ~ </code> writes the tilde as an xdown literal: <code>{`{\\~\\}`}</code>.
       </p>
 
@@ -343,8 +360,9 @@ A1 ^Refs: A2 D4`}
       <h3>Design (optional section)</h3>
 
       <p>
-        A <code>## Design</code> section describes per-cell visual attributes: circles, shading, bars, and images. It replaces the v3{" "}
-        <code>Special:</code> field which marked lowercase grid cells as "shaded" or "circle".
+        A <code>## Design</code> section describes per-cell visual attributes: circles, shading, colors, borders, and images. It replaces
+        the v3 <code>Special:</code> field which marked lowercase grid cells as "shaded" or "circle". It is presentation only: it changes
+        nothing about the solution, the entries, the numbering or the clues.
       </p>
 
       <p>
@@ -358,7 +376,7 @@ A1 ^Refs: A2 D4`}
         <pre>
           {`## Design
 
-O { background: circle }
+O { decoration: circle }
 S { background: shaded }
 
 ...O...
@@ -371,14 +389,26 @@ S { background: shaded }
 
       <ul>
         <li>
-          <code>background: circle</code> - a circle in the cell
+          <code>decoration: circle</code> - a circle in the cell
         </li>
         <li>
           <code>background: shaded</code> - the cell is shaded; the renderer chooses the color
         </li>
         <li>
-          <code>background-image: url('...')</code> - an image drawn in the cell, either a data URI (preferred, it keeps the file
+          <code>background: #RRGGBB</code> - the cell has this background color
+        </li>
+        <li>
+          <code>color: #RRGGBB</code> - the cell's letter is drawn in this color
+        </li>
+        <li>
+          <code>background-image: url('...')</code> - an image drawn under the cell's letter, either a data URI (preferred, it keeps the file
           self-contained) or a link. The quotes are required
+        </li>
+        <li>
+          <code>foreground-image: url('...')</code> - an image drawn over the cell's letter
+        </li>
+        <li>
+          <code>ref(key)</code> in place of <code>url('...')</code> - the image is in the Media section
         </li>
         <li>
           <code>background-size: N M</code> - the image spans N cells to the right and M cells downward, defaults to <code>1 1</code>. A
@@ -393,8 +423,25 @@ S { background: shaded }
       </ul>
 
       <p>
-        Borders are only drawn. The bars which end entries in a barred grid go in the Bars section, and pre-v4 Puzzmo files which
-        used <code>bar-top</code>/<code>bar-left</code> here (with <code>form: barred</code>) can be migrated.
+        A color is a <code>#</code> and six hex digits, as published: where the source only says a cell is shaded, use{" "}
+        <code>background: shaded</code>. A cell may be circled and colored together, and a block may be styled like any other cell:
+      </p>
+
+      <div className="example-block">
+        <pre>{`R { decoration: circle; background: #FF69B4 }
+W { background: #000000; color: #FFFFFF }`}</pre>
+      </div>
+
+      <p>
+        A cell is drawn in this order: its background (or the fill of a block), <code>background-image</code>, its circle, borders, number
+        and letter, then <code>foreground-image</code>. A reader ignores a property it doesn't know, and a value it doesn't understand.
+      </p>
+
+      <p>
+        Borders are only drawn. The bars which end entries in a barred grid go in the Bars section. Pre-v4 Puzzmo files used{" "}
+        <code>background: circle</code> for circles, <code>background-light</code>/<code>background-dark</code> for colors, and{" "}
+        <code>bar-top</code>/<code>bar-left</code> (with <code>form: barred</code>) for bars. The parser warns about them, and{" "}
+        <code>migrateXDToV4</code> converts them.
       </p>
 
       <p>The rule parser handles:</p>
@@ -405,13 +452,13 @@ S { background: shaded }
           <code>background-size: 2 2</code>). Rules may span several lines
         </li>
         <li>
-          Re-opening a character: <code>{`A { background: circle }`}</code> then <code>{`A { border-top: true }`}</code>
+          Re-opening a character: <code>{`A { decoration: circle }`}</code> then <code>{`A { border-top: true }`}</code>
         </li>
         <li>
-          Many characters at once with a comma: <code>{`A, B { background: circle }`}</code>
+          Many characters at once with a comma: <code>{`A, B { decoration: circle }`}</code>
         </li>
         <li>
-          Many properties separated by semicolons, with an optional trailing semicolon: <code>{`A { background: circle; border-top: true; }`}</code>
+          Many properties separated by semicolons, with an optional trailing semicolon: <code>{`A { decoration: circle; border-top: true; }`}</code>
         </li>
         <li>
           Quoted values, inside which <code>{`}`}</code>, <code>:</code>, <code>;</code> and <code>,</code> are not delimiters
@@ -426,7 +473,7 @@ S { background: shaded }
           {`## Design
 
 A, B {
-  background: circle;
+  decoration: circle;
   border-top: true;
 }
 I { background-image: url('https://example.com/petal.png'); background-size: 2 2 }
@@ -436,6 +483,42 @@ I....
 .B...`}
         </pre>
       </div>
+
+      <h4>Design variants</h4>
+
+      <p>
+        A design can change with the state of the reader. A variant is a section headed <code>## Design:</code> and one or more modes, with
+        style rules and no design grid. The modes are <code>dark</code> (a dark theme) and <code>solved</code> (the puzzle has been solved).
+      </p>
+
+      <div className="example-block">
+        <pre>
+          {`## Design
+
+R { background: #FF69B4 }
+
+.....
+.RRR.
+..C..
+
+## Design: dark
+
+R { background: #C71585 }
+
+## Design: solved
+
+C { decoration: circle }`}
+        </pre>
+      </div>
+
+      <p>
+        A variant applies when all of its modes hold. A reader starts from the Design section and applies <code>dark</code>, then{" "}
+        <code>solved</code>, then <code>dark solved</code>, each overriding only the properties it names. <code>none</code> turns a
+        property off. A variant can't mark new cells, but the design grid can use a character which only a variant defines, like C above.
+        A variant with a mode the reader doesn't know is skipped, and modes are case-insensitive and in any order. In the JSON the variants
+        are in <code>design.variants</code>, and <code>designStylesFor(design, {`{ dark, solved }`})</code> gives the styles for a
+        reader's modes.
+      </p>
 
       <h3 id="xdown">xdown formatting</h3>
 
@@ -523,29 +606,95 @@ A3. First line{\\\\}second line ~ BREAK`}
       </p>
 
       <p>
+        A reader shows the content of a span whose type it does not define, dropping the braces, the type characters, and anything from the
+        first <code>|</code>: <code>{`{$five | currency: usd$}`}</code> shows "five".
+      </p>
+
+      <p>
         The older positional forms (<code>{`{@text|url@}`}</code>, <code>{`{![url|alt]!}`}</code>, <code>{`{!![url]!}`}</code>,{" "}
         <code>{`{#text|light|dark#}`}</code>) are read by the v4 rules, so they have no link, image or colors, and report deprecation
         warnings. The migration converts them.
       </p>
 
-      <h2>Puzzmo extensions</h2>
+      <h3>Media (optional section)</h3>
 
       <p>
-        These are supported by <code>xd-crossword-tools</code> but are not part of the xd spec, so a strictly conforming parser may not
-        understand them.
+        A <code>## Media</code> section, last in the file, holds a puzzle's images, sounds and videos as <code>key: URI</code> lines. An
+        image can use <code>ref</code> instead of <code>src</code> to name one, and so can a clip (<code>{`{%text%}`}</code>), which is a
+        sound or a video with the text to show when it can't be played. A clip needs <code>type: audio</code> or <code>type: video</code>.
+        In the Design section it's <code>background-image: ref(key)</code>, or <code>foreground-image</code>.
       </p>
 
-      <h3>Extension: Notes section</h3>
+      <div className="example-block">
+        <pre>
+          {`## Clues
+
+A17. Pictured: {!A sperm whale | ref: whale!} ~ AHAB
+A18. Name this tune: {%Listen | ref: tune; type: audio%} ~ YESTERDAY
+
+## Media
+
+whale: https://example.com/whale.png
+tune: data:audio/mpeg;base64,SUQzBAAAAAAA`}
+        </pre>
+      </div>
+
+      <h2>Community conventions</h2>
 
       <p>
-        A <code>## Notes</code> section holds free-form text about the puzzle.
+        The spec above says how a file is read. This part names the metadata fields, clue metadata keys and sections that tools have agreed
+        on, and a writer that records one of these things should use the name given here. A value is free text and may carry xdown, unless
+        it says otherwise.
       </p>
 
-      <h3>Extension: Start section</h3>
+      <h3>Metadata fields</h3>
 
-      <p>
-        A <code>## Start</code> grid pre-fills letters for the solver, using <code>.</code> for empty cells and <code>#</code> for blocks:
-      </p>
+      <ul>
+        <li>
+          <code>Title</code>, <code>Author</code>, <code>Editor</code> and <code>Copyright</code>, and <code>Date</code>: when the puzzle
+          was first published, as <code>YYYY-MM-DD</code> in plain text
+        </li>
+        <li>
+          <code>Byline</code> - the credit exactly as published, when it says more than Author and Editor
+        </li>
+        <li>
+          <code>Meta</code> - the prompt for a meta, and <code>Meta-Answer</code> its answer, which runs to the end of the line
+        </li>
+        <li>
+          <code>Notes</code> - a short note about the puzzle, on one line. A longer one goes in a <code>## Notes</code> section
+        </li>
+      </ul>
+
+      <h3>Clue metadata keys</h3>
+
+      <ul>
+        <li>
+          <code>^Refs:</code> - the other clues this one refers to, separated by spaces (<code>A1 ^Refs: A2 D4</code>)
+        </li>
+        <li>
+          <code>^Hint:</code> - an easier clue for the same answer, which a solving app may show when the solver asks for help
+        </li>
+        <li>
+          <code>^Cite:</code> - sources for the facts in the clue, as URLs separated by spaces
+        </li>
+      </ul>
+
+      <h3>Sections</h3>
+
+      <ul>
+        <li>
+          <code>## Notes</code> - notes about the puzzle, which a reader may show before the solve
+        </li>
+        <li>
+          <code>## End Message</code> - text to show once the puzzle is solved
+        </li>
+        <li>
+          <code>## Start</code> - letters printed in the grid for the solver to start from, a grid the same shape as the puzzle with{" "}
+          <code>.</code> or <code>#</code> in every other cell
+        </li>
+      </ul>
+
+      <p>Notes and End Message hold free text with xdown, and a blank line starts a new paragraph.</p>
 
       <div className="example-block">
         <pre>
@@ -555,6 +704,13 @@ GO..##FOR#IT...
 .....#...#.....`}
         </pre>
       </div>
+
+      <h2>Puzzmo extensions</h2>
+
+      <p>
+        These are supported by <code>xd-crossword-tools</code> but are not part of the xd spec, so a strictly conforming parser may not
+        understand them.
+      </p>
 
       <h3>Extension: Metapuzzle section</h3>
 
@@ -593,16 +749,10 @@ D26. Band ~ OKGO ~ OKAY // OK|GO OK|AY`}</pre>
 
       <h3>Extension: Colors</h3>
 
-      <p>Inline text colors in xdown, with a color for light and dark themes:</p>
+      <p>Inline text colors in xdown, with a color for light and dark themes (cell colors are in the Design section):</p>
 
       <div className="example-block">
         <pre>{`A18. The {#red | light: #c00000; dark: #ff6666#} planet ~ MARS`}</pre>
-      </div>
-
-      <p>And per-cell background colors in the Design section:</p>
-
-      <div className="example-block">
-        <pre>{`R { background-light: #FF69B4; background-dark: #C71585 }`}</pre>
       </div>
 
       <h3>Extension: Schrödinger squares</h3>
@@ -661,13 +811,44 @@ D2 ^alt: IPAD`}
           The <code>## Design</code> section (adopted from Puzzmo's extension, without its <code>&lt;style&gt;</code> wrapper) replaces the
           'Special' field and lowercase special cells
         </li>
-        <li>Barred grids and background images can be represented</li>
+        <li>
+          A <code>## Bars</code> section holds the bars of a barred grid. [BREAKING] The Design properties <code>bar-top</code> and{" "}
+          <code>bar-left</code> are renamed <code>border-top</code> and <code>border-left</code>, and are only drawn
+        </li>
+        <li>
+          A design cell may carry a background color and a letter color, as published. A circle is <code>decoration: circle</code>, so that
+          a cell can be circled and colored
+        </li>
+        <li>Images can be drawn in the grid, under or over the letters</li>
+        <li>
+          <code>## Design: dark</code> and <code>## Design: solved</code> sections override the Design section in a dark theme and once the
+          puzzle is solved
+        </li>
         <li>
           A clue line holds a <code> ~ </code>-separated list of answers; an answer is a single word and text following it is ignored
         </li>
+        <li>
+          A clue line ending in <code> ~</code> has an empty answer, and one with no <code> ~ </code> states no answer
+        </li>
+        <li>
+          A clue reference may be anything up to the first <code>.</code>: a number alone is a uniclue
+        </li>
         <li>Markup adds subscript, superscript, and small caps, and formally nests</li>
+        <li>A reader shows the content of a span whose type it does not know, so a later version can add span types</li>
+        <li>
+          A Community conventions part lists the metadata fields, clue metadata keys and sections that tools agree on: Byline, Meta,
+          Meta-Answer, Notes, <code>^Hint:</code>, <code>^Cite:</code>, <code>## Notes</code>, <code>## End Message</code> and{" "}
+          <code>## Start</code>
+        </li>
         <li>
           Links and images take named attributes (<code>href</code>, <code>src</code>, <code>display</code>) rather than positional parts
+        </li>
+        <li>
+          A <code>{`{%clip%}`}</code> span carries a sound or a video
+        </li>
+        <li>
+          A <code>## Media</code> section, last in the file, holds a puzzle's images, sounds and videos by key, for <code>ref</code> in an
+          image, a clip or a Design image
         </li>
         <li>
           A <code>{`{\\literal\\}`}</code> span replaces backslash escapes, and <code>{`{\\\\}`}</code> is a line break

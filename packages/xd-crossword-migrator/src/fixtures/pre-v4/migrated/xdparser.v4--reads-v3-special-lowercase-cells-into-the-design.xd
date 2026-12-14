@@ -15,7 +15,7 @@ D1. Hi ~ AC
 D2. Hi ~ BD
 ## Design
 
-O { background: circle }
+O { decoration: circle }
 
 O.
 .O

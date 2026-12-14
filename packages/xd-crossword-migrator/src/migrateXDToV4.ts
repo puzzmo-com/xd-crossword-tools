@@ -48,6 +48,8 @@ const TITLECASE_KEYS = Object.fromEntries(
     "AcrossClues",
     "DownClues",
     "Refs",
+    // From the spec's community conventions
+    "Meta-Answer",
   ].map((k) => [k.toLowerCase(), k]),
 )
 
@@ -81,6 +83,9 @@ function formatKey(key: string, keyCase: "lowercase" | "titlecase") {
  * - Split characters move out of answers into an end-of-line annotation: `~ OK|GO ~ OK|AY` becomes `~ OKGO ~ OKAY // OK|GO OK|AY`
  * - A duplicated clue line which repeats the answer, which pre-v4 Puzzmo used as a hint, becomes `^hint:` metadata
  * - The v3 `Special: circle|shaded` field and lowercase grid cells become a `## Design` section
+ * - Pre-v4 Puzzmo design properties: `background: circle` becomes `decoration: circle`, `background: shade`
+ *   becomes `shaded`, and `background-light` becomes `background`, with a `## Design: dark` section for a
+ *   different `background-dark`
  * - `## Design` sections lose their `<style>` wrapper, and use '.' for an unstyled cell and '#' for a black square
  * - Barred grids: the design's `bar-left` and `bar-top` move to a `## Bars` section, and `form: barred` goes
  * - The `Rebus` field: repeated keys (`1=O 1=A`) become '|' options (`1=O|A`), rules joined with ',' are split
@@ -220,9 +225,10 @@ export function migrateXDToV4(xd: string, options: MigrateOptions = {}): string 
   if (special) {
     if (!design) {
       design = { type: "design", header: "## Design", lines: [""] }
-      const notes = sections.findIndex((s) => s.type === "notes")
-      if (notes === -1) sections.push(design)
-      else sections.splice(notes, 0, design)
+      // Before the notes, and a Media section has to stay last
+      const next = sections.findIndex((s) => s.type === "notes" || s.type === "media")
+      if (next === -1) sections.push(design)
+      else sections.splice(next, 0, design)
     }
     addSpecialCellsToDesign(design, special, puzzle)
   }
@@ -230,6 +236,7 @@ export function migrateXDToV4(xd: string, options: MigrateOptions = {}): string 
   // Bars: pre-v4 Puzzmo barred grids kept them in the design
   if (!puzzle.hasBarsSection) addBarsSection(sections, puzzle)
   if (design && removeBarsFromDesign(design, puzzle)) sections.splice(sections.indexOf(design), 1)
+  else if (design) migrateDesignProperties(design, sections)
 
   const migrated = joinSections(sections)
   return crlf ? migrated.replace(/\n/g, "\r\n") : migrated
@@ -776,6 +783,62 @@ function removeBarsFromDesign(design: Section, puzzle: LegacyPuzzle) {
   return false
 }
 
+/**
+ * Pre-v4 Puzzmo circled a cell with `background: circle`, and colored one with `background-light` and
+ * `background-dark`, using each in its own theme. v4 circles a cell with `decoration: circle` and colors it with
+ * `background`, and a `## Design: dark` section, after the Design section, changes the color for a dark theme.
+ * A light color without a dark one is `background: none` there, as Puzzmo's player showed no color.
+ * `background: shade` was how the ipuz importer wrote `shaded`.
+ */
+function migrateDesignProperties(design: Section, sections: Section[]) {
+  const gridStart = designGridStart(design.lines)
+  const { styles } = parseDesignRules(design.lines.slice(0, gridStart).join("\n"))
+  const background = (value: string | undefined) => value?.trim().toLowerCase()
+  const isPreV4 = (rule: Record<string, string>) =>
+    background(rule.background) === "circle" || background(rule.background) === "shade" || "background-light" in rule || "background-dark" in rule
+  if (!Object.values(styles).some(isPreV4)) return
+
+  const migrated: DesignStyles = {}
+  const dark: DesignStyles = {}
+  for (const [char, rule] of Object.entries(styles)) {
+    const { "background-light": light, "background-dark": darkColor, ...rest } = rule
+    const v4 = Object.fromEntries(
+      Object.entries(rest).map(([key, value]) => {
+        if (key !== "background") return [key, value]
+        if (background(value) === "circle") return ["decoration", "circle"]
+        // The ipuz importer wrote highlighted cells as 'shade'
+        return [key, background(value) === "shade" ? "shaded" : value]
+      }),
+    )
+    if (light !== undefined) v4.background = light
+    if (darkColor !== undefined && darkColor !== v4.background) dark[char] = { background: darkColor }
+    else if (darkColor === undefined && light !== undefined) dark[char] = { background: "none" }
+    migrated[char] = v4
+  }
+
+  design.lines = ["", ...serializeDesignRules(migrated).split("\n"), "", ...design.lines.slice(gridStart)]
+  if (!Object.keys(dark).length) return
+
+  // The design ends with its grid, so the variant needs a blank line before its heading
+  if (design.lines[design.lines.length - 1].trim()) design.lines.push("")
+  const variant: Section = { type: "design variant", header: "## Design: dark", lines: ["", ...serializeDesignRules(dark).split("\n"), ""] }
+  sections.splice(sections.indexOf(design) + 1, 0, variant)
+}
+
+/** Where a design section's grid starts, after the style rules */
+function designGridStart(lines: string[]) {
+  let insideRule = false
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim()
+    if (!insideRule && trimmed && !trimmed.includes("{")) return i
+    for (const char of trimmed) {
+      if (char === "{") insideRule = true
+      if (char === "}") insideRule = false
+    }
+  }
+  return lines.length
+}
+
 type SpecialCells = { kind: "circle" | "shaded"; cells: Cell[] }
 
 function migrateSpecialCells(puzzle: LegacyPuzzle, sections: Section[]): SpecialCells | undefined {
@@ -802,7 +865,7 @@ function addSpecialCellsToDesign(design: Section, special: SpecialCells, puzzle:
   const gridStart = contentIndexes.find((i) => !design.lines[i].includes("{") && !design.lines[i].includes("}") && !design.lines[i].includes(":"))
 
   const existingRules = parseDesignRules(design.lines.slice(0, gridStart ?? design.lines.length).join("\n")).styles
-  const rule = `${char} { background: ${special.kind} }`
+  const rule = special.kind === "circle" ? `${char} { decoration: circle }` : `${char} { background: shaded }`
 
   if (gridStart === undefined) {
     // No design grid yet, so make one the size of the puzzle

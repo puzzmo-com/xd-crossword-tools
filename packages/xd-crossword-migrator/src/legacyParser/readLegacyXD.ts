@@ -95,7 +95,9 @@ export function splitIntoSections(xd: string): Section[] {
   for (const line of xd.split("\n")) {
     if (line.startsWith("## ")) {
       const title = line.slice(3).trim().toLowerCase()
-      const type = ["metadata", "grid", "clues", "design", "notes", "bars"].find((t) => title.startsWith(t)) || (title === "meta" ? "metadata" : title)
+      // A v4 '## Design: dark' only has style rules, which change the Design section's
+      const variant = /^design\s*:/.test(title) ? "design variant" : undefined
+      const type = variant || ["metadata", "grid", "clues", "design", "notes", "bars"].find((t) => title.startsWith(t)) || (title === "meta" ? "metadata" : title)
       sections.push({ type, header: line, lines: [] })
       continue
     }

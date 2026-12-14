@@ -84,8 +84,8 @@ ${start}
     expect(messages).toEqual(["👍🏽", "👨‍👩‍👧", "🇺🇸", "1️⃣"])
   })
 
-  it("allows single-code-point emoji and emoji declared as a rebus", () => {
-    expect(errorsFor(emojiXD("B🔑LB"))).toEqual([])
+  it("allows a single-code-point emoji as a rebus key, and an emoji declared as a rebus", () => {
+    expect(errorsFor(emojiXD("B🔑LB", "....", "rebus: 🔑=U"))).toEqual([])
     expect(errorsFor(emojiXD("B1LB", ".1..", "rebus: 1=🏖️"))).toEqual([])
   })
 
@@ -170,5 +170,67 @@ ${start}
 
   it("only warns in strict mode", () => {
     expect(xdToJSON(startXD("BULB", ".X..")).report.warnings).toEqual([])
+  })
+})
+
+describe("undeclared rebus keys", () => {
+  // Only A-Z are letters in an xd v4 grid, every other character is a rebus key which the Rebus field declares
+  const xd = (topRow: string, meta = "") => `## Metadata
+
+title: Keys
+${meta}
+
+## Grid
+
+${topRow}
+TEE
+
+## Clues
+
+A1. Bashful ~ SHY
+A4. Golf pegs ~ TEE
+`
+  const errorsFor = (input: string) => xdToJSON(input, true).report.errors.map(({ message, position, length }) => ({ message, position, length }))
+
+  it("errors for a key the Rebus field doesn't declare, pointing at its first cell", () => {
+    expect(errorsFor(xd("S/Y"))).toEqual([
+      {
+        message: "The grid has '/', which is a rebus key as only A-Z are letters, but the Rebus field doesn't declare it. Declare it, like 'Rebus: /=/', or use a letter",
+        position: { col: 1, index: 7 },
+        length: 1,
+      },
+    ])
+    expect(errorsFor(xd("S/Y", "rebus: /=H"))).toEqual([])
+  })
+
+  it("reports each character once, with how many cells have it", () => {
+    const errors = errorsFor(xd("  ÑÑ1"))
+    expect(errors.map((e) => [e.message.split(",")[0], e.position])).toEqual([
+      ["The grid has 'Ñ' (in 2 cells)", { col: 2, index: 7 }],
+      ["The grid has '1'", { col: 4, index: 7 }],
+    ])
+  })
+
+  it("explains lowercase letters and spaces", () => {
+    expect(errorsFor(xd("SxY")).map((e) => e.message)).toEqual([
+      "The grid has 'x', which is a rebus key in xd v4 as only A-Z are letters, and the Rebus field doesn't declare it. Use 'X', and a '## Design' section for a circled or shaded square",
+    ])
+    expect(errorsFor(xd("S Y")).map((e) => e.message)).toEqual([
+      "The grid has a space, which isn't a cell: use '#' or '.' for a block, or '_' for a square which doesn't exist",
+    ])
+  })
+
+  it("allows blocks, spacers and unfilled cells", () => {
+    const gridErrors = (input: string) => errorsFor(input).filter((e) => e.message.startsWith("The grid has"))
+    for (const char of ["#", ".", "_", "?"]) expect(gridErrors(xd(`S${char}Y`))).toEqual([])
+  })
+
+  it("leaves pre-v4 '*' squares and 'Special' lowercase cells to their deprecation warnings", () => {
+    expect(errorsFor(xd("S*Y"))).toEqual([])
+    expect(errorsFor(xd("ShY", "special: circle"))).toEqual([])
+  })
+
+  it("only errors in strict mode, so published puzzles keep parsing", () => {
+    expect(xdToJSON(xd("S/Y")).report.errors).toEqual([])
   })
 })

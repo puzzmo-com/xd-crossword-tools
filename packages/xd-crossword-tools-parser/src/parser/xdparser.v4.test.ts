@@ -42,9 +42,61 @@ describe("xd v4 clue lines", () => {
     expect(json.clues.across[0].metadata).toMatchObject({ refs: "A5 D1", hint: "A {/flat/} thing", "hint:plain": "A flat thing" })
   })
 
-  it("explains that uniclues are not supported yet", () => {
-    const json = xdToJSON(puzzle(`1. Reposition an icon ~ TILE`))
-    expect(json.report.errors.map((e) => e.message)).toContain("Uniclue clues (a clue number without an A or D) are not supported yet: '1. Reposition an icon ~ TILE'")
+  it("reads a ' ~' which ends the line as an empty answer, listed last", () => {
+    const json = xdToJSON(puzzle(`A1. Mosaic piece ~ TILE ~\nA5. What's uttered by a mime ~   \nA6. Sugar ____ ~ CONE ~ CANE // CO|NE ~`, "Rebus: 1=O|A"))
+    expect(json.report.errors).toEqual([])
+    const [a1, a5, a6] = json.clues.across
+    expect(a1).toMatchObject({ body: "Mosaic piece", answer: "TILE", answers: [{ answer: "TILE" }, { answer: "" }] })
+    expect(a5).toMatchObject({ body: "What's uttered by a mime", answer: "", answers: [{ answer: "" }] })
+    expect(a6).toMatchObject({ answers: [{ answer: "CONE", splits: [1] }, { answer: "CANE" }, { answer: "" }] })
+  })
+
+  it("reads a clue line without a ' ~ ' as a clue with no answer", () => {
+    const json = xdToJSON(puzzle(`A1. Mosaic piece\nA5. Peak`))
+    expect(json.report.errors).toEqual([])
+    expect(json.clues.across.map((c) => [c.body, c.answer, c.answers])).toEqual([
+      ["Mosaic piece", "", []],
+      ["Peak", "", []],
+    ])
+  })
+
+  it("reads a number alone as a uniclue, and keeps other references without placing them", () => {
+    const json = xdToJSON(
+      puzzle(`A1. Mosaic piece ~ TILE
+
+1. Tile and tack ~ TILETACK
+1 ^Hint: {/Both/} ways
+1-2. A barber's implement ~ RAZOR
+Bonus. Spot the theme ~ TILES`),
+    )
+    expect(json.report.errors).toEqual([])
+    expect(json.clues.across.map((c) => c.number)).toEqual([1])
+    expect(json.clues.down).toEqual([])
+    expect(json.clues.other).toEqual([
+      {
+        reference: "1",
+        number: 1,
+        position: { col: 0, index: 0 },
+        body: "Tile and tack",
+        display: [["text", "Tile and tack"]],
+        plain: "Tile and tack",
+        answer: "TILETACK",
+        answers: [{ answer: "TILETACK" }],
+        metadata: { hint: "{/Both/} ways", "hint:display": [["italics", "Both", [["text", "Both"]]], ["text", " ways"]], "hint:plain": "Both ways" },
+      },
+      { reference: "1-2", body: "A barber's implement", display: [["text", "A barber's implement"]], plain: "A barber's implement", answer: "RAZOR", answers: [{ answer: "RAZOR" }] },
+      { reference: "Bonus", body: "Spot the theme", display: [["text", "Spot the theme"]], plain: "Spot the theme", answer: "TILES", answers: [{ answer: "TILES" }] },
+    ])
+  })
+
+  it("errors for a uniclue whose number isn't in the grid", () => {
+    const json = xdToJSON(puzzle(`A1. Mosaic piece ~ TILE\n\n40. Nowhere ~ GONE`))
+    expect(json.report.errors.map((e) => e.message)).toEqual(["There's no square numbered 40 for the uniclue '40.'"])
+    expect(json.clues.other?.[0]).toMatchObject({ reference: "40", number: 40, answer: "GONE" })
+  })
+
+  it("only has 'clues.other' when the puzzle has a clue which isn't across or down", () => {
+    expect(xdToJSON(puzzle(`A1. Mosaic piece ~ TILE`)).clues).not.toHaveProperty("other")
   })
 })
 
@@ -219,7 +271,7 @@ describe("deprecations", () => {
 
 describe("design positions", () => {
   it("have a row for every grid row, even when the design grid is shorter", () => {
-    const json = xdToJSON(`## Grid\n\nAB\nCD\nEF\n\n## Design\n\nO { background: circle }\n\nO.\n`)
+    const json = xdToJSON(`## Grid\n\nAB\nCD\nEF\n\n## Design\n\nO { decoration: circle }\n\nO.\n`)
     expect(json.design?.positions).toEqual([["O"], [], []])
   })
 

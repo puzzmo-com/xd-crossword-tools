@@ -142,7 +142,7 @@ it("handles greyd backgrounds", () => {
 
     ## Design
 
-    O { background: circle }
+    O { decoration: circle }
 
     ...............
     ...............

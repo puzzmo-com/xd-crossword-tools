@@ -118,8 +118,12 @@ it("correctly handles inline colors", () => {
   ])
 })
 
-it("handles malformed color syntax gracefully", () => {
-  expect(parseXDown("This {#malformed#} color will be treated as text")).toEqual([["text", "This {#malformed#} color will be treated as text"]])
+it("shows a color without any colors as its content, like a span type xd doesn't define", () => {
+  expect(parseXDown("This {#malformed#} color is shown as its text")).toEqual([
+    ["text", "This "],
+    ["unknown", "malformed", "{#malformed#}", [["text", "malformed"]]],
+    ["text", " color is shown as its text"],
+  ])
 })
 
 it("correctly handles inline images with width and height", () => {
@@ -406,8 +410,23 @@ describe("xd v4 spec examples", () => {
     expect(parseXDown("A {set} of {1, 2}")).toEqual([["text", "A {set} of {1, 2}"]])
   })
 
-  it("shows spans using reserved, but undefined, type characters as-is", () => {
-    expect(parseXDown("Costs {$5$} today")).toEqual([["text", "Costs {$5$} today"]])
+  it("shows the content of a span whose type isn't defined, dropping anything from the first '|'", () => {
+    const xd = "Costs {$5$} today, {&{/five/} | currency: usd; note: {@not a link@}&} tomorrow"
+    const components = parseXDown(xd)
+    expect(components).toEqual([
+      ["text", "Costs "],
+      ["unknown", "5", "{$5$}", [["text", "5"]]],
+      ["text", " today, "],
+      ["unknown", "{/five/}", "{&{/five/} | currency: usd; note: {@not a link@}&}", [["italics", "five", t("five")]]],
+      ["text", " tomorrow"],
+    ])
+    expect(xdownToPlainText(components)).toBe("Costs 5 today, five tomorrow")
+    // The span is written as it was, so a later version can read it
+    expect(serializeXDown(components)).toBe(xd)
+  })
+
+  it("only reads a punctuation character after '{' as a span", () => {
+    expect(parseXDown("{a} {1} { $} {$unclosed")).toEqual([["text", "{a} {1} { $} {$unclosed"]])
   })
 
   it("keeps a literal inside a span from closing it", () => {

@@ -270,10 +270,10 @@ D59 ^hint: Messy place spelled in the odd letters of "satay
 
 ## Design
 
-O { background: circle }
-R { background-light: #FF69B4; background-dark: #C71585 }
-G { background-light: #00FF00; background-dark: #008000 }
-B { background-light: #00FFFF; background-dark: #00008B }
+O { decoration: circle }
+R { background: #FF69B4 }
+G { background: #00FF00 }
+B { background: #00FFFF }
 
 ...#...#...#.....
 ...#..OOO..#.....
@@ -288,3 +288,9 @@ B { background-light: #00FFFF; background-dark: #00008B }
 .....#....#......
 .....#....#......
 .....#....#......
+
+## Design: dark
+
+R { background: #C71585 }
+G { background: #008000 }
+B { background: #00008B }

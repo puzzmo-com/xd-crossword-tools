@@ -50,12 +50,26 @@ const renderComponent = (component: XDownComponent, key: number): React.ReactNod
           key={key}
           src={src}
           alt={alt}
-          width={width}
-          height={height}
+          width={width || undefined}
+          height={height || undefined}
           style={{ display: block ? "block" : "inline", maxWidth: "100%", verticalAlign: "middle" }}
         />
       )
     }
+    case "clip": {
+      const [, , src, media, children] = component
+      const fallback = <XDown components={children} />
+      if (!src) return <React.Fragment key={key}>{fallback}</React.Fragment>
+      const Player = media
+      return (
+        <Player key={key} controls preload="none" src={src} style={{ maxWidth: "100%", verticalAlign: "middle" }}>
+          {fallback}
+        </Player>
+      )
+    }
+    // A span type xd doesn't define yet, which is shown as its content
+    case "unknown":
+      return <XDown key={key} components={component[3]} />
     default: {
       // Keeps this switch exhaustive when new xdown span types are added
       const _exhaustive: never = component

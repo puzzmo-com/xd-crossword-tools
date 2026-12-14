@@ -364,10 +364,10 @@ function parseIpuzJSON(source: string): Record<string, any> {
 }
 
 /**
- * Builds the xd Design section styles for circled (style.shapebg) and shaded
- * (style.highlight / style.color) cells. Each unique combination of flags on a
- * cell gets its own style letter - 'O' for a plain circle and 'S' for a plain
- * shade by convention, then 'A', 'B', ... for anything else. Bars go in the Bars section.
+ * Builds the xd Design section styles for circled (style.shapebg), colored (style.color) and shaded
+ * (style.highlight) cells. Each unique combination on a cell gets its own style letter - 'O' for a plain
+ * circle and 'S' for a plain shade by convention, then 'A', 'B', ... for anything else. Bars go in the
+ * Bars section.
  */
 function generateDesign(cells: IpuzCellInfo[][]): CrosswordJSON["design"] {
   const height = cells.length
@@ -392,10 +392,13 @@ function generateDesign(cells: IpuzCellInfo[][]): CrosswordJSON["design"] {
       if (info.kind !== "cell") continue
 
       const circle = info.style?.shapebg === "circle"
-      const shade = info.style?.highlight === true || typeof info.style?.color === "string"
-      if (!circle && !shade) continue
+      // An ipuz color is an RGB hex string, with or without its '#'. Any other color is only known to be a shade
+      const rawColor = typeof info.style?.color === "string" ? info.style.color.trim() : undefined
+      const color = rawColor && /^#?[0-9a-f]{6}$/i.test(rawColor) ? `#${rawColor.replace(/^#/, "")}` : undefined
+      const shade = !color && (info.style?.highlight === true || rawColor !== undefined)
+      if (!circle && !color && !shade) continue
 
-      const combo = [circle && "circle", shade && "shade"].filter(Boolean).join("+")
+      const combo = [circle && "circle", color, shade && "shade"].filter(Boolean).join("+")
       let letter = comboLetters.get(combo)
       if (!letter) {
         if (combo === "circle" && !usedLetters.has("O")) letter = "O"
@@ -404,10 +407,10 @@ function generateDesign(cells: IpuzCellInfo[][]): CrosswordJSON["design"] {
         usedLetters.add(letter)
         comboLetters.set(combo, letter)
 
-        // xd only has one background per style, so a circle wins over a shade
         const style: Record<string, string> = {}
-        if (circle) style["background"] = "circle"
-        else if (shade) style["background"] = "shade"
+        if (circle) style["decoration"] = "circle"
+        if (color) style["background"] = color
+        else if (shade) style["background"] = "shaded"
         styles[letter] = style
       }
       positions[row][col] = letter

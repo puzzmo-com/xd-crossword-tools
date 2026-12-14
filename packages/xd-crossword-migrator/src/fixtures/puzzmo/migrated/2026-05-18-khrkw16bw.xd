@@ -247,7 +247,7 @@ D50 ^hint: Nickname hidden in "civilization"
 
 ## Design
 
-O { background: circle }
+O { decoration: circle }
 
 ##.....#.....##
 ##.....#......#

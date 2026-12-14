@@ -165,12 +165,9 @@ export function convertAmuseToCrosswordJSON(amuseJson: AmuseTopLevel): Crossword
           }
 
           const style: Record<string, string> = {}
-          if (circled) style["background"] = "circle"
-          // Amuse only provides a single color, so use it for both light and dark mode
-          if (bgColor) {
-            style["background-light"] = bgColor
-            style["background-dark"] = bgColor
-          }
+          if (circled) style["decoration"] = "circle"
+          // Amuse only provides a single color, which xd v4 uses in dark mode too unless a '## Design: dark' changes it
+          if (bgColor) style["background"] = bgColor
           designStyles[letter] = style
           circleColorLetters.set(comboKey, letter)
         }

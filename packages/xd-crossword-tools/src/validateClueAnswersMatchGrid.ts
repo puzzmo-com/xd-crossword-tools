@@ -7,6 +7,9 @@ export function validateClueAnswersMatchGrid(json: CrosswordJSON): Report[] {
   const splitChar = json.meta.splitCharacter || "|"
 
   for (const clue of allClues) {
+    // A clue with no answer, or an empty one, has nothing to compare
+    if (!clue.answer) continue
+
     // Skip clues with Schrödinger squares for now (TODO)
     const hasSchrodinger = clue.tiles.some((tile) => tile.type === "schrodinger")
     if (hasSchrodinger) continue

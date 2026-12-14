@@ -28,7 +28,7 @@ D4 ^hint: {@Breakups | href: https://example.com@}
 ## Design
 
 S { background: shaded }
-O { background: circle }
+O { decoration: circle }
 
 S..O
 ....

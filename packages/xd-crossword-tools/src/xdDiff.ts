@@ -115,16 +115,24 @@ export const xdDiff = (beforeXD: string, afterXD: string) => {
   }
 
   // Util fns ------------------------
+
+  /** The clue line as written: an empty answer is a ' ~' which ends it, and a clue without answers has no ' ~ ' */
+  function clueLine(clue: Clue, prefix: string) {
+    const answers = clue.metadata?.["answers:unprocessed"] ?? clue.metadata?.["answer:unprocessed"]
+    const answerText = answers ? ` ~ ${answers}` : clue.answers?.length ? " ~" : ""
+    return `${prefix}${clue.number}. ${clue.body}${answerText}`
+  }
+
   function printClue(before: Clue | undefined, after: Clue | undefined, prefix = "A") {
     // Body
     if (!before && after) {
-      const line = `${prefix}${after.number}. ${after.body} ~ ${after.metadata?.["answers:unprocessed"] ?? after.metadata?.["answer:unprocessed"]}`
+      const line = clueLine(after, prefix)
       diff.push({ type: "add", after: line, afterLine: Number(after.metadata?.["body:line"]) })
     } else if (before && !after) {
-      const line = `${prefix}${before.number}. ${before.body} ~ ${before.metadata?.["answers:unprocessed"] ?? before.metadata?.["answer:unprocessed"]}`
+      const line = clueLine(before, prefix)
       diff.push({ type: "remove", before: line, beforeLine: Number(before.metadata?.["body:line"]) })
     } else if (before && after && before.body === after.body) {
-      const line = `${prefix}${before.number}. ${before.body} ~ ${before.metadata?.["answers:unprocessed"] ?? before.metadata?.["answer:unprocessed"]}`
+      const line = clueLine(before, prefix)
       diff.push({
         type: "same",
         content: line,
@@ -132,8 +140,8 @@ export const xdDiff = (beforeXD: string, afterXD: string) => {
         afterLine: Number(after.metadata?.["body:line"]),
       })
     } else if (before && after && before.body !== after.body) {
-      const afterLine = `${prefix}${after.number}. ${after.body} ~ ${after.metadata?.["answers:unprocessed"] ?? after.metadata?.["answer:unprocessed"]}`
-      const beforeLine = `${prefix}${before.number}. ${before.body} ~ ${before.metadata?.["answers:unprocessed"] ?? before.metadata?.["answer:unprocessed"]}`
+      const afterLine = clueLine(after, prefix)
+      const beforeLine = clueLine(before, prefix)
 
       diff.push({
         type: "change",

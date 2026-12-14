@@ -618,7 +618,7 @@ function App() {
     const cols = tiles[0]?.length || 0 // width
 
     // xd v4 design: style rules first (no <style> wrapper), then the design grid where '.' is an unstyled cell
-    let pattern = `O { background: circle }\n\n`
+    let pattern = `O { decoration: circle }\n\n`
 
     for (let row = 0; row < rows; row++) {
       pattern += ".".repeat(cols) + "\n"

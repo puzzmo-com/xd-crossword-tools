@@ -178,7 +178,7 @@ D117. Pioneering ISP ~ AOL
 
 ## Design
 
-O { background-light: #CCCCCC; background-dark: #444444 }
+O { background: #CCCCCC }
 
 ....#....#....#......
 ....#....#....#......
@@ -201,3 +201,7 @@ OOO.......#...#...###
 ......#.........#..OO
 ......#....#....#....
 ......#....#....#....
+
+## Design: dark
+
+O { background: #444444 }

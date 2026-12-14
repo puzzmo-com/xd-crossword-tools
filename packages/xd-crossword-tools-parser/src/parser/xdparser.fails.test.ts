@@ -196,15 +196,13 @@ a2. asda
   expect(throwsWithError(xd)).toMatchInlineSnapshot(`
     [
       {
-        "clueNum": 2,
-        "clueType": "A",
         "length": -1,
-        "message": "This clue does not match either the 'A2. [clue] ~ [answer]' for a clue, or 'A2 ^[key]: [value]' for a clue's metadata.",
+        "message": "The clue across2 is malformed: Could not find positioning data",
         "position": {
           "col": 0,
           "index": 5,
         },
-        "type": "clue_msg",
+        "type": "syntax",
       },
       {
         "length": -1,

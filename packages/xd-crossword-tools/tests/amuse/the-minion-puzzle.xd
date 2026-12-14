@@ -148,12 +148,12 @@ D87. "why are the women in this moderate-to-severe plaque psoriasis ___ happier 
 
 ## Design
 
-A { background-light: #ffb929; background-dark: #ffb929 }
-B { background-light: #ffd55e; background-dark: #ffd55e }
-C { background-light: #b7b7b7; background-dark: #b7b7b7 }
-D { background-light: #d7d7d7; background-dark: #d7d7d7 }
-E { background-light: #8b582f; background-dark: #8b582f }
-F { background-light: #2978a2; background-dark: #2978a2 }
+A { background: #ffb929 }
+B { background: #ffd55e }
+C { background: #b7b7b7 }
+D { background: #d7d7d7 }
+E { background: #8b582f }
+F { background: #2978a2 }
 
 ####AAAAAAAAAAA####
 ###ABBBBBBBBBBBA###

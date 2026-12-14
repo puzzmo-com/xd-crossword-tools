@@ -25,7 +25,7 @@ D2. Right ~ BD
 
 ## Design
 
-A, C { background: circle }
+A, C { decoration: circle }
 
 A.
 .C
