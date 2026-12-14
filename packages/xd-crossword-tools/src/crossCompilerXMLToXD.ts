@@ -361,17 +361,17 @@ export function crossCompilerXMLToXD(xmlString: string): string {
 
     // Splits: prefer the word's explicit solution (e.g. "rear-view"), otherwise
     // fall back to the clue's format attribute (e.g. "4-4").
+    const format = attr(clueEl, "format")?.trim()
     let splits: number[] = []
     if (word.solution) {
       splits = splitsFromSolution(word.solution, wordTiles.length)
     }
-    if (splits.length === 0) {
-      const format = attr(clueEl, "format")
-      if (format) splits = splitsFromFormat(format, wordTiles.length)
+    if (splits.length === 0 && format) {
+      splits = splitsFromFormat(format, wordTiles.length)
     }
     if (splits.length > 0) anySplits = true
 
-    // Per-clue metadata (citation, hint URL, tags, theme flag).
+    // Per-clue metadata (citation, hint URL, tags, theme flag, enumeration...).
     const metadata: Record<string, string> = {}
     const citation = attr(clueEl, "citation")
     if (citation) metadata.citation = citation
@@ -380,6 +380,7 @@ export function crossCompilerXMLToXD(xmlString: string): string {
     const tags = attr(clueEl, "tags")
     if (tags) metadata.tags = tags
     if (word.isTheme) metadata.theme = "true"
+    if (format && format !== String(answer.length)) metadata.enumeration = format
 
     const first = word.cells[0]
     const clue: Clue = {
