@@ -53,6 +53,15 @@ yarn test -u
 yarn type-check
 ```
 
+### Bundle Size
+
+```bash
+# Each package's entry points minified and gzipped, compared with its latest beta on npm (build first)
+yarn bundle-size
+```
+
+The `dangerfile.ts` (run by [risk](https://github.com/danger/risk) in `.github/workflows/danger.yml`) posts the same table on pull requests, and warns when an entry point grows more than 10% since the beta.
+
 ### Running the Website
 
 ```bash
