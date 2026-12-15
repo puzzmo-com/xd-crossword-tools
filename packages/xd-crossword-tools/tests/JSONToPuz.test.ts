@@ -87,6 +87,75 @@ describe(JSONToPuz.name, () => {
     })
   })
 
+  describe("metadata", () => {
+    // alpha-bits has "editor: Not set" and "date: Not set"
+    const alphaBits = readFileSync(`${__dirname}/puz/alpha-bits.xd`, "utf8")
+    const puzMeta = (xd: string) => puzDecode(toArrayBuffer(JSONToPuz(xdToJSON(xd)))).meta
+
+    it("puts the editor after the author", () => {
+      const xd = alphaBits.replace("editor: Not set", "editor: Brooke Husic")
+      expect(puzMeta(xd).author).toEqual("Drew Hodson / ed. Brooke Husic")
+    })
+
+    it("leaves the editor out when it isn't set", () => {
+      expect(puzMeta(alphaBits).author).toEqual("Drew Hodson")
+    })
+
+    it("uses the byline as published over the author and editor", () => {
+      const xd = alphaBits
+        .replace("editor: Not set", "editor: Brooke Husic")
+        .replace("description: N/A", "byline: Puzzle by Drew Hodson, edited by Brooke Husic")
+      expect(puzMeta(xd).author).toEqual("Puzzle by Drew Hodson, edited by Brooke Husic")
+    })
+
+    it("writes fields as plain text", () => {
+      const xd = alphaBits.replace("title: Alpha-Bits", "title: Alpha-{/Bits/}").replace("editor: Not set", "editor: {*Brooke Husic*}")
+      const meta = puzMeta(xd)
+      expect(meta.title).toEqual("Alpha-Bits")
+      expect(meta.author).toEqual("Drew Hodson / ed. Brooke Husic")
+    })
+
+    it("leaves out fields which aren't set, rather than the parser's placeholder", () => {
+      const xd = alphaBits.replace("title: Alpha-Bits\n", "").replace("author: Drew Hodson\n", "")
+      const meta = puzMeta(xd)
+      expect(meta.title).toEqual("")
+      expect(meta.author).toEqual("")
+    })
+
+    it("round-trips xd -> puz -> xd with an editor", () => {
+      const xd = migrateXDToV4(alphaBits.replace("editor: Not set", "editor: Brooke Husic"))
+      expect(puzToXD(Buffer.from(xdToPuz(xd)))).toEqual(xd)
+    })
+  })
+
+  describe("circles", () => {
+    // The first row is "AHAB..CUD.SERIF", so squares 4, 5 and 9 are black
+    const withDesign = (design: string) => readFileSync(`${__dirname}/puz/alpha-bits.xd`, "utf8") + `\n## Design\n\n${design}\n`
+    const puzCircles = (xd: string) => puzDecode(toArrayBuffer(JSONToPuz(xdToJSON(xd)))).circles
+
+    it("circles the circled squares", () => {
+      expect(puzCircles(withDesign("O { decoration: circle }\n\nO.........O...."))).toEqual([0, 10])
+    })
+
+    it("circles shaded and colored squares when there are no circles, but not black ones", () => {
+      expect(puzCircles(withDesign("S { background: shaded }\nC { background: #FFCC00 }\n\nS...S.....C...."))).toEqual([0, 10])
+    })
+
+    it("leaves shaded squares out when there are circles", () => {
+      expect(puzCircles(withDesign("O { decoration: circle }\nS { background: shaded }\n\nO.........S...."))).toEqual([0])
+    })
+
+    it("doesn't circle squares which are only shaded once solved", () => {
+      const xd = withDesign("S { background: none }\n\nS.........S....") + "\n## Design: solved\n\nS { background: shaded }\n"
+      expect(puzCircles(xd)).toEqual([])
+    })
+
+    it("round-trips xd -> puz -> xd with shaded squares", () => {
+      const xd = migrateXDToV4(withDesign("S { background: shaded }\n\nS.........S...."))
+      expect(puzToXD(Buffer.from(xdToPuz(xd)))).toEqual(xd)
+    })
+  })
+
   describe("notes", () => {
     it("round-trips multi-line notes through their own section", () => {
       const xd = readFileSync(`${__dirname}/puz/alpha-bits.xd`, "utf8") + "\n## Notes\n\nLine one of the notes\nLine two: has a colon\n"
@@ -100,6 +169,16 @@ describe(JSONToPuz.name, () => {
     it("falls back to the description metadata from older .puz imports", () => {
       const xd = readFileSync(`${__dirname}/puz/alpha-bits.xd`, "utf8").replace("description: N/A", "description: Some notes")
       expect(puzDecode(toArrayBuffer(JSONToPuz(xdToJSON(xd)))).meta.description).toEqual("Some notes")
+    })
+
+    it("falls back to the one-line Notes field", () => {
+      const xd = readFileSync(`${__dirname}/puz/alpha-bits.xd`, "utf8").replace("description: N/A", "notes: A {/short/} note")
+      expect(puzDecode(toArrayBuffer(JSONToPuz(xdToJSON(xd)))).meta.description).toEqual("A short note")
+    })
+
+    it("prefers the Notes section to the Notes field", () => {
+      const xd = readFileSync(`${__dirname}/puz/alpha-bits.xd`, "utf8").replace("description: N/A", "notes: A short note") + "\n## Notes\n\nThe long notes\n"
+      expect(puzDecode(toArrayBuffer(JSONToPuz(xdToJSON(xd)))).meta.description).toEqual("The long notes")
     })
   })
 

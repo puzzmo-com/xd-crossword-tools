@@ -5495,7 +5495,7 @@ const xd = acrossTextToXD(acrossText)
 
 ### .xd to .puz
 
-`xdToPuz` writes a .puz file as a `Uint8Array`, which you can write to a file in node or offer as a download on the web. Clues use their plain text (markup removed), and the original .xd is embedded so `puzToXD` can re-import it losslessly. Use `JSONToPuz(json, { xd })` if you already have a `CrosswordJSON`.
+`xdToPuz` writes a .puz file as a `Uint8Array`, which you can write to a file in node or offer as a download on the web. Clues and metadata use their plain text (markup removed), and the original .xd is embedded so `puzToXD` can re-import it losslessly. A .puz has one credit string, which is the `Byline` if the puzzle has one, otherwise `Author / ed. Editor`. A .puz can only circle squares, so a puzzle without circled squares has its shaded or colored ones circled. Use `JSONToPuz(json, { xd })` if you already have a `CrosswordJSON`.
 
 ```ts
 import { xdToPuz } from "xd-crossword-tools"

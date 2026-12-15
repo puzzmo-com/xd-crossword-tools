@@ -55,6 +55,7 @@ The library now targets the [xd v4 spec](https://github.com/century-arcade/xdfor
 - Every parser report has a `code` (the new `ReportCode` type), so an editor can tell reports apart without matching their messages. In editor mode, `editorInfo` gains source ranges for metadata lines, the parts of each clue line, grid, start, design and bars cells, rebus keys, media items and design rules. Reports now point at the part of a line they're about, such as an annotation word, a design declaration or a bar cell. The design's `ref()` errors are on the rule's line, not the section's.
 - A clue whose square isn't in the grid gets a clearer error at its reference, such as "There's no square numbered 9 in the grid, so the clue 'D9.' has no entry" or "Square 2 doesn't start a down entry". It used to say "The clue down2 is malformed: Could not find positioning data".
 - Fixes the clue linter reversing `clue.splits` in place.
+- `JSONToPuz` writes the .puz author as `Author / ed. Editor` when there's an `Editor`, or the `Byline` as is when there's one. Title, author and copyright are plain text (xdown removed), and an unset field is empty rather than the parser's `Not set`. The .puz notes fall back to the one-line `Notes` field when there's no `## Notes` section. A .puz can only circle squares, so when a puzzle has no circles its shaded or colored squares (`background: shaded` or `#RRGGBB`) are circled.
 
 ### 14.2.0
 
