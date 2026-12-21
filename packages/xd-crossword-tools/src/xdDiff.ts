@@ -17,6 +17,15 @@ export type DiffResults =
       notes: any
     }
 
+/** The line of a clue's last metadata, from the 'hint:line' keys which an editor parse adds, or -1 without any */
+const lastMetadataLine = (clue: Clue | undefined) =>
+  Math.max(
+    -1,
+    ...Object.entries(clue?.metadata ?? {})
+      .filter(([key]) => key.endsWith(":line"))
+      .map(([, line]) => Number(line)),
+  )
+
 /** Creates an array of lines with a (mostly) semantic diff for a lot of the key changes in an xd file.
  * For the lower-priority ones, we use a simpler text diff. Aims to keep track of the lines from both before and after.  */
 export const xdDiff = (beforeXD: string, afterXD: string) => {
@@ -93,10 +102,7 @@ export const xdDiff = (beforeXD: string, afterXD: string) => {
 
     // Add a new line between the across and down clues
     const lastAcross = after.clues.across[after.clues.across.length - 1]
-    const lineReferences = Object.entries(lastAcross.metadata ?? {})
-      .filter(([k]) => k.includes(":"))
-      .map(([, v]) => Number(v) || -1)
-    const lastAcrossLine = Math.max(...lineReferences)
+    const lastAcrossLine = lastMetadataLine(lastAcross)
 
     diff.push({ type: "same", content: "", beforeLine: lastAcrossLine, afterLine: lastAcrossLine })
 
@@ -202,10 +208,7 @@ export const xdDiff = (beforeXD: string, afterXD: string) => {
       }
     }
 
-    const lineReferences = Object.entries(after?.metadata ?? before?.metadata ?? {})
-      .filter(([k]) => k.includes(":"))
-      .map(([, v]) => Number(v) || -1)
-    const lastAcrossLine = Math.max(...lineReferences)
+    const lastAcrossLine = lastMetadataLine(after?.metadata ? after : before)
 
     diff.push({
       type: "same",

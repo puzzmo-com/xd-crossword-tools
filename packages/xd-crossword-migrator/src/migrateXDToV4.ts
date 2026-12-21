@@ -3,6 +3,7 @@ import { parseXDown, serializeXDown } from "./legacyParser/xdown"
 import { type DesignStyles, parseDesignRules, serializeDesignRules } from "./legacyParser/design"
 import { parseRebusField, serializeRebusField, type RebusRule } from "./legacyParser/rebus"
 import { REBUS_KEY_CANDIDATES } from "./rebusKeys"
+import { isXDownClueMetadata } from "./clueMetadata"
 import {
   type Cell,
   type LegacyPuzzle,
@@ -187,8 +188,8 @@ export function migrateXDToV4(xd: string, options: MigrateOptions = {}): string 
 
       if (entry.kind === "meta") {
         const keyText = entry.rawKey.replace(entry.rawKey.trim(), formatKey(entry.rawKey.trim(), keyCase))
-        const migrated = migrateXDown(entry.value)
-        if ((entry.key === "hint" || entry.key === "revealer") && migrated !== entry.value) return [`${entry.indent}${entry.ref} ^${keyText}: ${migrated}`]
+        const migrated = isXDownClueMetadata(entry.key) ? migrateXDown(entry.value) : entry.value
+        if (migrated !== entry.value) return [`${entry.indent}${entry.ref} ^${keyText}: ${migrated}`]
         return [line.replace(`^${entry.rawKey}:`, `^${keyText}:`)]
       }
 

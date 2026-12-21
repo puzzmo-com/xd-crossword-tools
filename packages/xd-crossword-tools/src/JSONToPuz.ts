@@ -51,7 +51,7 @@ export const JSONToPuzInput = (json: CrosswordJSON): PuzEncodeInput => {
       )
 
     circles.push(...squaresStyled((style) => style.decoration?.trim().toLowerCase() === "circle"))
-    if (!circles.length) circles.push(...squaresStyled((style) => /^(shaded|#[0-9a-f]{6})$/i.test(style.background?.trim() ?? "")))
+    if (!circles.length) circles.push(...squaresStyled((style) => /^(shaded|#([0-9a-f]{2}){3,4})$/i.test(style.background?.trim() ?? "")))
   }
 
   // Pre-filled squares from the Start section go into the player's grid, flagged as given

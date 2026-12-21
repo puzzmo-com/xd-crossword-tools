@@ -94,7 +94,12 @@ function puzzle(json: any, version: Version) {
         clues[ref].answers = [...new Set([...clues[ref].answers, ...answers])]
         continue
       }
-      const metadata = Object.fromEntries(Object.entries(c.metadata || {}).filter(([k, v]) => !k.includes(":") && !/^alt\d*$/.test(k) && k !== "hint" && k !== "revealer" && String(v).trim()))
+      // 14.x only reads the markup in hints and revealers, so the others are read here
+      const metadata = Object.fromEntries(
+        Object.entries(c.metadata || {})
+          .filter(([k, v]) => !k.includes(":") && !/^alt\d*$/.test(k) && String(v).trim())
+          .map(([k, v]) => [k, /^(refs|cite)$/.test(k) ? v : markup(c.metadata[`${k}:display`] || (version === "v14" && v14.xdMarkupProcessor(v as string)))]),
+      )
       clues[ref] = {
         position: c.position,
         length: c.tiles.length,
@@ -102,8 +107,6 @@ function puzzle(json: any, version: Version) {
         splits: c.splits?.length ? c.splits : undefined,
         rebusInternalSplits: Object.keys(c.rebusInternalSplits || {}).length ? c.rebusInternalSplits : undefined,
         display: markup(c.display),
-        hint: markup(c.metadata?.["hint:display"]),
-        revealer: markup(c.metadata?.["revealer:display"]),
         metadata,
       }
     }
@@ -139,7 +142,6 @@ function puzzle(json: any, version: Version) {
     clues,
     design,
     start: json.start?.map((row: string[]) => json.tiles[0].map((_: unknown, x: number) => (row[x] ? (symbols[row[x]] ?? row[x]) : ".")).join(" ")),
-    metapuzzle: json.metapuzzle,
     notes: json.notes,
     unknownSections: Object.values(json.unknownSections).filter((s: any) => s.title !== "Media"),
     // Uniclues and other references, which 14.x doesn't have
@@ -157,7 +159,7 @@ function withoutLost(shape: ReturnType<typeof puzzle>, lost: V3Loss[], original:
       const clue = copy.clues[ref]
       if (loss.kind === "splits") clue.splits = clue.rebusInternalSplits = undefined
       if (loss.kind === "extra-answer") clue.answers = clue.answers.slice(0, 1)
-      if (loss.kind === "xdown") clue.display = clue.hint = clue.revealer = "lost"
+      if (loss.kind === "xdown") clue.display = clue.metadata = "lost"
       // An empty answer isn't written, and a clue without an answer gets what its squares spell
       if (loss.kind === "answer") clue.answers = "lost"
     }

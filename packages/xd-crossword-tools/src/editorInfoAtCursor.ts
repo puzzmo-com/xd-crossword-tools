@@ -22,7 +22,6 @@ export const editorInfoAtCursor =
       case "bars":
       case "design":
       case "media":
-      case "metapuzzle":
       case "notes":
       case "start":
       case "unknown":

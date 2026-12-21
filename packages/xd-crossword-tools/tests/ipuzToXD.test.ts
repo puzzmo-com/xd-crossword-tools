@@ -66,9 +66,15 @@ describe(ipuzToXD.name, () => {
       A1. Farm animal that eats everything ~ GOAT
       A4. Number of candles on a cake ~ AGE
       A5. Dime's worth ~ TEN
+      A5 ^revealer: A {/dime/} is ten cents
+      A5 ^explanation: A {/dime/} is ten cents
+
 
       D1. Greatest of all time ~ GOAT
       D2. Era ~ AGE
+      D2 ^revealer: <marquee>An age</marquee>
+      D2 ^explanation: <marquee>An age</marquee>
+
       D3. Base of the decimal system ~ TEN
 
       ## Design

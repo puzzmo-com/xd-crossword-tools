@@ -44,7 +44,7 @@ D4 ^hint: Orphan
 
 O { decoration: circle }
 P { background: red }
-    ^^^^^^^^^^^^^^^ warning design-value: The 'P' style's 'background: red' isn't a color xd reads, which is '#' and six hex digits, like '#FF69B4', or 'shaded'
+    ^^^^^^^^^^^^^^^ warning design-value: The 'P' style's 'background: red' isn't a color xd reads, which is '#' and six or eight hex digits, like '#FF69B4', or 'shaded'
 
 O.P.
 .Z..

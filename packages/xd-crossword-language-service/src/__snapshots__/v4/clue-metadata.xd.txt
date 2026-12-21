@@ -1,0 +1,32 @@
+## Metadata
+
+title: Clue metadata
+author: Orta
+date: 2026-12-21
+editor: Not set
+
+## Grid
+
+CAT
+ ^ hint unchecked-square: This square is only in A1, it's unchecked
+A.A
+^ hint unchecked-square: This square is only in D1, it's unchecked
+  ^ hint unchecked-square: This square is only in D2, it's unchecked
+BET
+ ^ hint unchecked-square: This square is only in A3, it's unchecked
+
+## Clues
+
+A1. Feline ~ CAT
+A1 ^hint: It {/purrs/}
+A1 ^revealer: C(A)T, {*literally*}
+A1 ^refs: A3 D1
+A1 ^cite: https://example.com/{*cats*}
+
+A3. Wager ~ BET
+
+D1. Taxi ~ CAB
+D1 ^credit: From {@Orta | href: https://example.com/it's-orta@}, {\*\} and all
+D1 ^year: 1984
+
+D2. Tit for ___ ~ TAT

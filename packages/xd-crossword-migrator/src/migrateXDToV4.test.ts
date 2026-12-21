@@ -325,6 +325,53 @@ A1. {!https://cdn.puzzmo.com/game-assets/california-bear.svg|a bear!} Band ~ OKG
     ])
   })
 
+  it("quotes an image's src when an apostrophe in it would hide the attributes after it", () => {
+    const src = "https://example.com/who's-asleep.png"
+    const xd = `## Metadata
+
+Title: Images
+
+## Grid
+
+OKGO
+
+## Clues
+
+A1. {![${src}|asleep|20]!} Band ~ OKGO
+`
+    const migrated = migrateXDToV4(xd)
+    expect(migrated).toContain(`A1. {!asleep | src: "${src}"; width: 20!} Band ~ OKGO`)
+    expect(xdToJSON(migrated).clues.across[0].display[0]).toEqual(v14.xdToJSON(xd).clues.across[0].display[0])
+    expect(migrateXDToV4(migrated)).toEqual(migrated)
+  })
+
+  it("migrates the markup in any clue metadata, apart from refs, cites and alt answers", () => {
+    const xd = `## Metadata
+
+Title: Clue metadata
+
+## Grid
+
+OKGO
+
+## Clues
+
+A1. Band ~ OKGO
+A1 ^Hint: {@Treadmills|https://example.com@}
+A1 ^Credit: {@Orta|https://example.com@}
+A1 ^Cite: {@Orta|https://example.com@}
+A1 ^Refs: A1
+`
+    const migrated = migrateXDToV4(xd)
+    expect(migrated).toContain(`A1 ^hint: {@Treadmills | href: https://example.com@}
+A1 ^credit: {@Orta | href: https://example.com@}
+A1 ^cite: {@Orta|https://example.com@}
+A1 ^refs: A1
+`)
+    expect(xdToJSON(migrated).report.warnings).toEqual([])
+    expect(migrateXDToV4(migrated)).toEqual(migrated)
+  })
+
   it("moves split characters out of the answer and into an annotation", () => {
     const xd = `## Metadata
 

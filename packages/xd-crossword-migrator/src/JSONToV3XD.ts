@@ -1,6 +1,7 @@
 import type { Clue, CrosswordJSON, Position, Tile, XDownComponent } from "xd-crossword-tools-parser"
 import { parseXDown } from "./legacyParser/xdown"
 import { REBUS_KEY_CANDIDATES } from "./rebusKeys"
+import { isXDownClueMetadata } from "./clueMetadata"
 
 /** The kinds of xd v4 features which pre-v4 xd has no way to write */
 export type V3LossKind =
@@ -87,14 +88,6 @@ export function JSONToV3XD(json: CrosswordJSON): V3XDResult {
   sections.push(section("Grid", grid.rows))
   sections.push(section("Clues", [...clues.across, "", ...clues.down]))
 
-  if (json.metapuzzle) {
-    const answer = json.metapuzzle.answer.split("\n")
-    if (answer.some((line) => line.trim().startsWith(">"))) {
-      lost.push({ kind: "section", message: "A line of the metapuzzle's answer starts with '>', which 14.x reads as the metapuzzle's clue" })
-    }
-    sections.push(section("Metapuzzle", [`> ${json.metapuzzle.clue}`, "", ...answer]))
-  }
-
   if (design.length) sections.push(section("Design", design))
 
   if (json.start) sections.push(section("Start", writeStart(json, grid.keys, lost)))
@@ -102,9 +95,12 @@ export function JSONToV3XD(json: CrosswordJSON): V3XDResult {
   if (json.notes) sections.push(section("Notes", checkComments(json.notes, "the notes", lost)))
 
   for (const unknown of Object.values(json.unknownSections)) {
-    // v4 reads '## Meta' as a section it doesn't know, 14.x as the metadata
-    if (unknown.title.trim().toLowerCase() === "meta") {
+    // v4 doesn't know either of these sections, but 14.x does
+    const title = unknown.title.trim().toLowerCase()
+    if (title === "meta") {
       lost.push({ kind: "section", message: "14.x reads a '## Meta' section as the metadata, rather than a section it doesn't know" })
+    } else if (title.startsWith("metapuzzle")) {
+      lost.push({ kind: "section", message: "14.x reads a '## Metapuzzle' section as a question and answer, rather than a section it doesn't know" })
     }
     sections.push(section(unknown.title, checkComments(unknown.content, `'## ${unknown.title}'`, lost)))
   }
@@ -367,8 +363,8 @@ function writeClues(json: CrosswordJSON, grid: ReturnType<typeof writeGrid>, bar
       const metadata: [string, string][] = []
       for (const [key, value] of Object.entries(clue.metadata || {})) {
         if (key.includes(":") || typeof value !== "string" || !value.trim()) continue
-        if (key === "hint" || key === "revealer") {
-          const markup = writeMarkup(value, clue.metadata?.[`${key}:display`] as XDownComponent[] | undefined)
+        if (isXDownClueMetadata(key)) {
+          const markup = writeMarkup(value, clue.metadata?.[`${key}:display`] as unknown as XDownComponent[] | undefined)
           markup.lost.forEach((message) => lost.push({ kind: "xdown", message: `${ref}'s ${key}: ${message}`, clues: [ref] }))
           metadata.push([key, markup.text])
         } else {

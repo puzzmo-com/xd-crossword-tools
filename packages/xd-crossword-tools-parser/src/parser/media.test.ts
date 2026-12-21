@@ -64,16 +64,25 @@ describe("the Media section", () => {
     expect(errors(changed)).toEqual([[expect.stringContaining("P { foreground-image: ref(petal-3)"), "The 'P' style's 'foreground-image: ref(petal-3)' isn't in the Media section"]])
   })
 
+  it("gets the URI from a url() with an escaped quote", () => {
+    expect(designImageURI(String.raw`url('https://example.com/it\'s.png')`)).toBe("https://example.com/it's.png")
+    expect(designImageURI(String.raw`url("https://example.com/\"a\\b\".png")`)).toBe(String.raw`https://example.com/"a\b".png`)
+  })
+
   it("errors on lines it can't read, and repeated keys", () => {
     const changed = xd + "no value:\nnothing\nbad key: https://example.com\nBat: https://example.com/other.png\n"
     expect(errors(changed).map(([line]) => line)).toEqual(["no value:", "nothing", "bad key: https://example.com", "Bat: https://example.com/other.png"])
     expect(xdToJSON(changed).media).toEqual(xdToJSON(xd).media)
   })
 
-  it("reads a section which isn't last, with an error in strict mode", () => {
+  it("reads a section which isn't last, with a warning in strict mode", () => {
     const changed = xd + "\n## Credits\n\nThanks\n"
-    expect(errors(changed)).toEqual([])
-    expect(errors(changed, true)).toEqual([["## Media", "The Media section should be the last section in the file"]])
+    expect(xdToJSON(changed).report).toEqual({ success: true, errors: [], warnings: [] })
+    const { success, warnings } = xdToJSON(changed, true).report
+    expect(success).toBe(true)
+    expect(warnings.map((w) => [w.code, changed.split("\n")[w.position.index], w.message])).toEqual([
+      ["media-not-last", "## Media", "The Media section should be the last section in the file"],
+    ])
     expect(xdToJSON(changed).media).toEqual(xdToJSON(xd).media)
   })
 

@@ -195,11 +195,6 @@ export const JSONToXD = (json: CrosswordJSON): string => {
     xd += getOtherCluesXD(json.clues.other)
   }
 
-  if (json.metapuzzle) {
-    xd += `\n\n## Metapuzzle\n\n`
-    xd += `${json.metapuzzle.clue}\n\n> ${json.metapuzzle.answer}`
-  }
-
   if (json.design) {
     xd += `\n\n## Design\n\n`
     xd += serializeDesignRules(json.design.styles)

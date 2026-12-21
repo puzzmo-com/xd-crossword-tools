@@ -141,6 +141,10 @@ describe(JSONToPuz.name, () => {
       expect(puzCircles(withDesign("S { background: shaded }\nC { background: #FFCC00 }\n\nS...S.....C...."))).toEqual([0, 10])
     })
 
+    it("circles a square whose color has alpha", () => {
+      expect(puzCircles(withDesign("C { background: #FFCC0080 }\n\nC.............."))).toEqual([0])
+    })
+
     it("leaves shaded squares out when there are circles", () => {
       expect(puzCircles(withDesign("O { decoration: circle }\nS { background: shaded }\n\nO.........S...."))).toEqual([0])
     })
@@ -191,6 +195,16 @@ describe(JSONToPuz.name, () => {
     it("round-trips the exact document", () => {
       const v4 = migrateXDToV4(xd)
       expect(puzToXD(Buffer.from(xdToPuz(v4)))).toEqual(v4)
+    })
+
+    it("round-trips explanations and revealers, which .puz has no field for", () => {
+      const explained = migrateXDToV4(xd).replace(
+        "A1 ^hint: Moby-Dick’s nemesis\n",
+        "A1 ^hint: Moby-Dick’s nemesis\nA1 ^revealer: From {/Moby-Dick/}\nA1 ^explanation: From {/Moby-Dick/}\n",
+      )
+      const imported = puzToXD(Buffer.from(xdToPuz(explained)))
+      expect(imported).toEqual(explained)
+      expect(xdToJSON(imported).clues.across[0].metadata!["explanation:plain"]).toEqual("From Moby-Dick")
     })
 
     it("round-trips unfilled cells", () => {

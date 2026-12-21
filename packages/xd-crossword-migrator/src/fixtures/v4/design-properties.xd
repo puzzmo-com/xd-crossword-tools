@@ -1,0 +1,31 @@
+## Metadata
+
+title: Design properties
+author: Orta
+date: 2026-12-21
+editor: Not set
+
+## Grid
+
+CAT
+A.A
+BET
+
+## Clues
+
+A1. Feline, like {!the cat who's asleep | src: 'https://example.com/who\'s;asleep.png'; width: 20!} ~ CAT
+A3. {@Wager | href: https://example.com/what's-a-wager@} ~ BET
+
+D1. Taxi ~ CAB
+D2. Tit for ___ ~ TAT
+
+## Design
+
+O { decoration: circle; decoration-color: #FF69B480 }
+B { background: #FF69B480; color: #000000FF; border-top: #C71585; border-left: true }
+F { foreground-image: url('https://example.com/it\'s}.png'); foreground-size: 2 2 }
+Q { background-image: url("https://example.com/\"quoted\".png") }
+
+O.B
+.#.
+FQ.

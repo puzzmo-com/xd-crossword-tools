@@ -15,6 +15,7 @@
  */
 
 import type { ReportCode, SourceRange } from "../types"
+import { unescapeQuoted } from "./declarations"
 
 /** Each item's URI, by its key. Keys are lowercased because they are case-insensitive in xd */
 export type Media = Record<string, string>
@@ -88,5 +89,6 @@ export const designImageRef = (value: string) => value.trim().match(/^ref\((.*)\
 export function designImageURI(value: string, media?: Media): string | undefined {
   const ref = designImageRef(value)
   if (ref !== undefined) return findMedia(media, ref)
-  return value.trim().match(/^url\(\s*(['"])(.*)\1\s*\)$/i)?.[2]
+  const quoted = value.trim().match(/^url\(\s*(['"])(.*)\1\s*\)$/i)?.[2]
+  return quoted === undefined ? undefined : unescapeQuoted(quoted)
 }

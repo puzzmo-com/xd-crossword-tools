@@ -8,6 +8,7 @@
  * - A key ends at the first `:`, so a value can contain unquoted colons (`href: https://...`)
  * - Quoted values (`'...'` or `"..."`) can contain `;`, `:`, `,` and `}` - a value which is
  *   entirely quoted has its quotes removed, `url('...')` keeps them
+ * - Inside quotes `\'`, `\"` and `\\` stand for the character after the backslash, any other backslash is only that
  */
 export function parseDeclarations(body: string, opts: { rejectCommas?: boolean } = {}) {
   const declarations: [key: string, value: string][] = []
@@ -34,26 +35,31 @@ export function parseDeclarations(body: string, opts: { rejectCommas?: boolean }
   return { declarations, errors }
 }
 
-/** Writes declarations back out, quoting any value which would not survive being re-read */
-export function serializeDeclarations(declarations: [key: string, value: string][]) {
-  return declarations.map(([key, value]) => `${key}: ${quoteIfNeeded(value)}`).join("; ")
+/**
+ * Writes declarations back out, quoting any value which would not survive being re-read. In a design rule (`inRule`)
+ * that includes a comma, and an apostrophe anywhere, as it would open a quote which hides the rule's `}`
+ */
+export function serializeDeclarations(declarations: [key: string, value: string][], opts: { inRule?: boolean } = {}) {
+  return declarations
+    .map(([key, value], i) => {
+      const hasNext = opts.inRule || i < declarations.length - 1
+      const needsQuotes =
+        isQuote(value[0]) ||
+        value !== value.trim() ||
+        [";", "}", ...(opts.inRule ? [","] : [])].some((delimiter) => indexOutsideQuotes(value, delimiter) !== -1) ||
+        (hasNext && hasUnclosedQuote(value))
+      return `${key}: ${needsQuotes ? quote(value) : value}`
+    })
+    .join("; ")
 }
 
 /** Splits on a character which is not inside a quoted string */
 export function splitOutsideQuotes(str: string, char: string) {
   const parts: string[] = []
   let start = 0
-  let quote: string | undefined
-  for (let i = 0; i < str.length; i++) {
-    const c = str[i]
-    if (quote) {
-      if (c === quote) quote = undefined
-    } else if (c === "'" || c === '"') {
-      quote = c
-    } else if (c === char) {
-      parts.push(str.slice(start, i))
-      start = i + 1
-    }
+  for (let i = indexOutsideQuotes(str, char); i !== -1; i = indexOutsideQuotes(str, char, start)) {
+    parts.push(str.slice(start, i))
+    start = i + 1
   }
   parts.push(str.slice(start))
   return parts
@@ -61,33 +67,53 @@ export function splitOutsideQuotes(str: string, char: string) {
 
 /** indexOf, but ignoring anything inside a quoted string */
 export function indexOutsideQuotes(str: string, char: string, from = 0) {
-  let quote: string | undefined
   for (let i = from; i < str.length; i++) {
-    const c = str[i]
-    if (quote) {
-      if (c === quote) quote = undefined
-    } else if (c === "'" || c === '"') {
-      quote = c
-    } else if (c === char) {
+    if (isQuote(str[i])) {
+      const close = closingQuote(str, str[i], i + 1)
+      if (close === -1) return -1
+      i = close
+    } else if (str[i] === char) {
       return i
     }
   }
   return -1
 }
 
-const unquote = (value: string) => {
-  if (value.length >= 2 && (value[0] === "'" || value[0] === '"') && value[value.length - 1] === value[0]) {
-    const inner = value.slice(1, -1)
-    // Only strip when it really is a single quoted string, not `'a' 'b'`
-    if (!inner.includes(value[0])) return inner
+/** Where a quoted string ends, looking from just inside of it, or -1 when it doesn't. A `\'` doesn't end one */
+export function closingQuote(str: string, quote: string, from: number) {
+  for (let i = from; i < str.length; i++) {
+    if (str[i] === "\\" && (isQuote(str[i + 1]) || str[i + 1] === "\\")) i++
+    else if (str[i] === quote) return i
   }
-  return value
+  return -1
 }
 
-const quoteIfNeeded = (value: string) => {
-  const startsQuoted = value[0] === "'" || value[0] === '"'
-  const hasDelimiter = indexOutsideQuotes(value, ";") !== -1 || indexOutsideQuotes(value, "}") !== -1
-  const needsQuotes = startsQuoted || hasDelimiter || value !== value.trim()
-  if (!needsQuotes) return value
-  return value.includes("'") ? `"${value}"` : `'${value}'`
+export const isQuote = (char: string | undefined) => char === "'" || char === '"'
+
+/** The text of a quoted string, without its escapes */
+export const unescapeQuoted = (inner: string) => inner.replace(/\\(['"\\])/g, "$1")
+
+const unquote = (value: string) => {
+  // Only when it really is a single quoted string, not `'a' 'b'`
+  if (value.length < 2 || !isQuote(value[0]) || closingQuote(value, value[0], 1) !== value.length - 1) return value
+  return unescapeQuoted(value.slice(1, -1))
+}
+
+const quote = (value: string) => {
+  const mark = value.includes("'") && !value.includes('"') ? '"' : "'"
+  // A backslash only needs escaping where it would escape something itself
+  const escaped = value
+    .replace(/\\(?=['"\\]|$)/g, "\\\\")
+    .split(mark)
+    .join(`\\${mark}`)
+  return mark + escaped + mark
+}
+
+const hasUnclosedQuote = (value: string) => {
+  for (let i = 0; i < value.length; i++) {
+    if (!isQuote(value[i])) continue
+    i = closingQuote(value, value[i], i + 1)
+    if (i === -1) return true
+  }
+  return false
 }

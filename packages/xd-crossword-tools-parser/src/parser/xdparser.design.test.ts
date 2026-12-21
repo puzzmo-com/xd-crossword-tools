@@ -317,8 +317,20 @@ W { background: none; color: none }
     expect(xdToJSON(xd).report.warnings).toEqual([])
     expect(xdToJSON(xd, true).report.warnings.map((w) => w.message)).toEqual([
       "The 'R' style's 'decoration: square' isn't one xd reads, which is 'circle' or 'none'",
-      "The 'R' style's 'background: #F69' isn't a color xd reads, which is '#' and six hex digits, like '#FF69B4', or 'shaded'",
-      "The 'R' style's 'background: red' isn't a color xd reads, which is '#' and six hex digits, like '#FF69B4', or 'shaded'",
+      "The 'R' style's 'background: #F69' isn't a color xd reads, which is '#' and six or eight hex digits, like '#FF69B4', or 'shaded'",
+      "The 'R' style's 'background: red' isn't a color xd reads, which is '#' and six or eight hex digits, like '#FF69B4', or 'shaded'",
+    ])
+  })
+
+  it("reads colors with alpha, and a color for circles and borders", () => {
+    const xd = withVariants("", `R { decoration: circle; decoration-color: #FF69B480; border-top: #C71585 }\nW { background: #00000080; color: #FFFFFFFF; border-left: true }`)
+    expect(xdToJSON(xd, true).report.warnings).toEqual([])
+
+    const wrong = withVariants("", `R { decoration-color: pink; border-top: #C7158 }\nW { border-left: thick }`)
+    expect(xdToJSON(wrong, true).report.warnings.map((w) => w.message)).toEqual([
+      "The 'R' style's 'decoration-color: pink' isn't a color xd reads, which is '#' and six or eight hex digits, like '#FF69B4'",
+      "The 'R' style's 'border-top: #C7158' isn't a color xd reads, which is '#' and six or eight hex digits, like '#FF69B4', or 'true'",
+      "The 'W' style's 'border-left: thick' isn't a color xd reads, which is '#' and six or eight hex digits, like '#FF69B4', or 'true'",
     ])
   })
 
@@ -408,6 +420,25 @@ describe("large design sections", () => {
     expect(performance.now() - start).toBeLessThan(500)
     expect(Object.keys(json.design!.styles)).toHaveLength(52)
     expect(json.design!.positions).toEqual([["A", "B"]])
+  })
+
+  it("reads escaped quotes and backslashes in a quoted value", () => {
+    const rules = String.raw`A { background-image: url('https://a.b/it\'s}.png'); label: 'it\'s; "it"' }
+B { label: "a\\"; decoration: circle }`
+    const { styles, errors } = parseDesignRules(rules)
+    expect(errors).toEqual([])
+    expect(styles).toEqual({
+      A: { "background-image": String.raw`url('https://a.b/it\'s}.png')`, label: `it's; "it"` },
+      B: { label: "a\\", decoration: "circle" },
+    })
+    expect(parseDesignRules(serializeDesignRules(styles)).styles).toEqual(styles)
+  })
+
+  it("quotes values which a rule couldn't have as they are", () => {
+    const styles = { A: { label: "it's" }, B: { label: "a, b" }, C: { label: `it's "a\\"` } }
+    const rules = serializeDesignRules(styles)
+    expect(rules.split("\n")).toEqual([`A { label: "it's" }`, `B { label: 'a, b' }`, String.raw`C { label: 'it\'s "a\\"' }`])
+    expect(parseDesignRules(rules)).toEqual({ styles, errors: [] })
   })
 
   it("does not end a rule at a '}' inside a quoted value", () => {

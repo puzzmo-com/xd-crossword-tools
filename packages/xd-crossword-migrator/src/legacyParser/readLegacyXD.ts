@@ -1,5 +1,6 @@
 import { addHeadersToImplicitSections, hasImplicitSections } from "./implicitSections"
 import { type DesignStyles, parseDesignRules } from "./design"
+import { closingQuote, isQuote } from "./declarations"
 import { parseRebusField, type RebusRule } from "./rebus"
 
 /** The grid character for an unfilled cell, which is also how one is written in an answer */
@@ -148,14 +149,16 @@ function readDesign(lines: string[]): LegacyPuzzle["design"] {
 }
 
 function scanDesignRuleText(text: string, state: { insideRule: boolean; quote: string | undefined }) {
-  for (const char of text) {
+  for (let i = 0; i < text.length; i++) {
     if (state.quote) {
-      if (char === state.quote) state.quote = undefined
+      i = closingQuote(text, state.quote, i)
+      if (i === -1) return
+      state.quote = undefined
     } else if (!state.insideRule) {
-      if (char === "{") state.insideRule = true
-    } else if (char === "'" || char === '"') {
-      state.quote = char
-    } else if (char === "}") {
+      if (text[i] === "{") state.insideRule = true
+    } else if (isQuote(text[i])) {
+      state.quote = text[i]
+    } else if (text[i] === "}") {
       state.insideRule = false
     }
   }

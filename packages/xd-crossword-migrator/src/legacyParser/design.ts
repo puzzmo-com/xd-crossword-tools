@@ -93,7 +93,7 @@ export function serializeDesignRules(styles: DesignStyles) {
   const empty = selectors.filter((selector) => Object.keys(styles[selector]).length === 0)
 
   return [
-    ...[...rules.values()].map((rule) => `${rule.selectors.join(", ")} { ${serializeDeclarations(rule.declarations)} }`),
+    ...[...rules.values()].map((rule) => `${rule.selectors.join(", ")} { ${serializeDeclarations(rule.declarations, { inRule: true })} }`),
     ...empty.map((selector) => `${selector} {}`),
   ].join("\n")
 }

@@ -37,11 +37,6 @@ export type CrosswordJSON = {
 
   /** A Key : Value list of rebus tiles */
   rebuses: Record<string, string>
-  /** An after the puzzle is done question */
-  metapuzzle?: {
-    clue: string
-    answer: string
-  }
   /** Aesthetics */
   design?: {
     /** CSS-like rules, keyed by their single character selector, e.g. `{ O: { decoration: "circle" } }` */
@@ -403,15 +398,20 @@ export interface Clue {
    * Clue metadata lines (e.g. "A23 ^Hint: A shot to the heart") add { "hint": "A shot to the heart" }
    * to the metadata. This works for any key, and keys are lowercased as they are case-insensitive
    *
-   * When either 'hint' or 'revealer' are set, then template string processing is applied
-   * resulting in "hint:display" and "revealer:display" which contain processed markup components,
-   * alongside "hint:plain" and "revealer:plain" which contain the flattened strings.
+   * Values can have xdown in them, so each key also gets a "hint:display" with the parsed components, and a
+   * "hint:plain" with those flattened into a string. The exceptions are 'refs' and 'cite', which are only ever
+   * clue references and URLs.
+   *
+   * The types only know about the hint's, revealer's and explanation's, and have any other key's "key:display" as a string: typing
+   * them all would mean a `Record<string, string>` couldn't be used as a clue's metadata.
    */
   metadata?: Record<string, string> & {
     "hint:display"?: XDownComponent[]
     "revealer:display"?: XDownComponent[]
+    "explanation:display"?: XDownComponent[]
     "hint:plain"?: string
     "revealer:plain"?: string
+    "explanation:plain"?: string
   }
 }
 

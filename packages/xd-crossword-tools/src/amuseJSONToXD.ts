@@ -3,6 +3,7 @@ import type { Clue, Position as CluePosition, CrosswordJSON, Report, TileDesignF
 import { serializeRebusRule, serializeXDown } from "xd-crossword-tools-parser"
 
 import type { CellInfo, PlacedWord, AmuseTopLevel, PublishTimeZone } from "./amuseJSONToXD.types.d.ts"
+import { explanationMetadata } from "./utils/explanation"
 
 /** Convert an Amuse JSON to an XD file. */
 export const amuseToXD = (amuseJSON: AmuseTopLevel) => JSONToXD(convertAmuseToCrosswordJSON(amuseJSON))
@@ -265,9 +266,9 @@ export function convertAmuseToCrosswordJSON(amuseJson: AmuseTopLevel): Crossword
       metadata: {},
     }
 
-    // Add revealer metadata if refText exists - metadata values are also single lines
+    // A clue's refText explains its answer
     if (currentClue.metadata && placedWord.clue.refText) {
-      currentClue.metadata.revealer = convertHtmlToXdMarkup(placedWord.clue.refText).replace(/\n/g, " ")
+      Object.assign(currentClue.metadata, explanationMetadata(convertHtmlToXdMarkup(placedWord.clue.refText)))
     }
 
     // Add refs metadata for linked clues

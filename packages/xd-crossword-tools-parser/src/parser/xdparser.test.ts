@@ -80,9 +80,13 @@ SomethingWithColon: here's an example: of something
 })
 
 describe("metapuzzle", () => {
-  it("can handle the metapuzzle", () => {
+  it("is a section the parser doesn't know, a meta goes in the metadata", () => {
     const xd = `
 ## Metadata
+
+Meta: How are the words sorted?
+Meta-Answer: In reverse, alphabetically
+
 ## Notes
 ## Grid
 ## Clues
@@ -94,14 +98,12 @@ sure thing. This is legal in markdown,
 > The answer
   `
 
-    const { metapuzzle } = xdToJSON(xd, false)
-    expect(metapuzzle).toMatchInlineSnapshot(`
-{
-  "answer": "Hello world, multiline
-sure thing. This is legal in markdown,",
-  "clue": "The answer",
-}
-`)
+    const json = xdToJSON(xd, false)
+    expect(json).not.toHaveProperty("metapuzzle")
+    expect(json.meta).toMatchObject({ meta: "How are the words sorted?", "meta-answer": "In reverse, alphabetically" })
+    expect(json.unknownSections).toEqual({
+      metapuzzle: { title: "Metapuzzle", content: "Hello world, multiline\nsure thing. This is legal in markdown,\n\n> The answer" },
+    })
   })
 })
 

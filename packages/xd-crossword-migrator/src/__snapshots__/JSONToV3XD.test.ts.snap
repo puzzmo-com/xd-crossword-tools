@@ -12,6 +12,8 @@ exports[`JSONToV3XD > v4/barred.xd 2`] = `
 ]
 `;
 
+exports[`JSONToV3XD > v4/clue-metadata.xd 2`] = `[]`;
+
 exports[`JSONToV3XD > v4/clues.xd 2`] = `
 [
   {
@@ -46,6 +48,21 @@ exports[`JSONToV3XD > v4/clues.xd 2`] = `
   {
     "kind": "other-clue",
     "message": "The clue 'Bonus. Spot the theme' isn't written, pre-v4 xd only has across and down clues",
+  },
+]
+`;
+
+exports[`JSONToV3XD > v4/design-properties.xd 2`] = `
+[
+  {
+    "kind": "design",
+    "message": "The 'F' style's 'foreground-image: url('https://example.com/it\\'s}.png')' isn't written, 14.x's style parser can't read it",
+    "style": "F",
+  },
+  {
+    "kind": "design",
+    "message": "The 'Q' style's 'background-image: url("https://example.com/\\"quoted\\".png")' isn't written, 14.x's style parser can't read it",
+    "style": "Q",
   },
 ]
 `;
@@ -228,6 +245,10 @@ exports[`JSONToV3XD > v4/v4-only.xd 2`] = `
   {
     "kind": "section",
     "message": "Lines in the notes which start with '<!--' aren't written, 14.x skips them as comments",
+  },
+  {
+    "kind": "section",
+    "message": "14.x reads a '## Metapuzzle' section as a question and answer, rather than a section it doesn't know",
   },
 ]
 `;

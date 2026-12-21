@@ -27,12 +27,6 @@ D3. Countdown start ~ TEN
 D3 ^refs: A1 D1
 D3 ^hint: Ten after nine
 
-## Metapuzzle
-
-> What's on the menu?
-
-PIZZA
-
 ## Design
 
 <style>
@@ -53,6 +47,12 @@ O..
 ## Notes
 
 But it's a note
+
+## Metapuzzle
+
+> What's on the menu?
+
+PIZZA
 
 ## Credits
 

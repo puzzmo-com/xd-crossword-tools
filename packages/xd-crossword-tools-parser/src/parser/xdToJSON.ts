@@ -17,15 +17,19 @@ import { addHeadersToImplicitSections, hasImplicitSections } from "./implicitSec
 import { parseXDown, xdownToPlainText, type XDownParseOptions } from "./xdown"
 import { DESIGN_IMAGE_PROPERTIES, designImageRef, findMedia, isMediaHeader, readMediaSection } from "./media"
 import { designRulePositions, designVariantModes, parseDesignRules, type DesignStyles } from "./design"
+import { closingQuote, isQuote } from "./declarations"
 import { parseRebusField } from "./rebus"
 import { UNFILLED_CELL } from "../utils/unfilledCells"
 
 // These are all the sections supported by this parser, xd v4 defines metadata, grid, bars, clues, design and
-// media, and notes and start are community conventions - metapuzzle is a Puzzmo extension
-const knownHeaders = ["grid", "clues", "notes", "metadata", "metapuzzle", "start", "design", "bars", "media"] as const
+// media, and notes and start are community conventions
+const knownHeaders = ["grid", "clues", "notes", "metadata", "start", "design", "bars", "media"] as const
 const mustHave = ["grid", "clues", "metadata"] as const
 
 export type ParseMode = (typeof knownHeaders)[number] | "unknown"
+
+// Clue metadata which isn't read as xdown: the spec has these as clue references and URLs
+const plainClueMetadata = ["refs", "cite"]
 
 type RawClue = {
   num: number
@@ -48,11 +52,14 @@ type RawClue = {
   ranges?: ClueLineRanges
 }
 
-/** The values xd v4 gives the Design properties which take a keyword or a color ('#RRGGBB'), 'none' turns one off */
+/** The values xd v4 gives the Design properties which take a keyword or a color ('#RRGGBB' or '#RRGGBBAA'), 'none' turns one off */
 const DESIGN_VALUES: Record<string, string[]> = {
   decoration: ["circle", "none"],
+  "decoration-color": ["#RRGGBB", "none"],
   background: ["shaded", "#RRGGBB", "none"],
   color: ["#RRGGBB", "none"],
+  "border-top": ["true", "#RRGGBB", "none"],
+  "border-left": ["true", "#RRGGBB", "none"],
 }
 
 /** A clue whose reference isn't an across or down one, like a uniclue ('1. ...') or '1-2. ...' */
@@ -194,7 +201,12 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
   if (media) json.media = media
   if (json.editorInfo) json.editorInfo.media = mediaEntries
   mediaErrors.forEach((e) => addSyntaxError(e.message, e.line, e.code))
-  if (strict) notLast.forEach((line) => addSyntaxError(`The Media section should be the last section in the file`, line, "media-not-last"))
+  if (strict) {
+    // It reads the same anywhere, the spec prefers it last because its data URIs make it so long
+    for (const line of notLast) {
+      json.report.warnings.push({ type: "syntax", ...reportPosition(line), message: `The Media section should be the last section in the file`, code: "media-not-last" })
+    }
+  }
 
   const xdownOptions = (line: number): XDownParseOptions => ({
     media,
@@ -390,14 +402,6 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         continue
       }
 
-      // This will keep mutating that metapuzzle object as each line comes though,
-      // note that it does not have the trimmed and return check, because whitespace
-      // could be kinda important here
-      case "metapuzzle": {
-        json.metapuzzle = updateMetaPuzzleForLine(trimmed, json.metapuzzle)
-        continue
-      }
-
       // Create a sparse array of letters to add by default to the crossword
       case "start": {
         if (trimmed === "") continue
@@ -515,10 +519,11 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
         for (const [property, value] of Object.entries(rule)) {
           const allowed = DESIGN_VALUES[property]
           const v = value.trim().toLowerCase()
-          const isColor = allowed?.includes("#RRGGBB") && /^#[0-9a-f]{6}$/.test(v)
+          const isColor = allowed?.includes("#RRGGBB") && /^#([0-9a-f]{2}){3,4}$/.test(v)
           if (!allowed || isColor || allowed.includes(v) || (property === "background" && v === "circle")) continue
+          const keyword = allowed.find((a) => a !== "#RRGGBB" && a !== "none")
           const message = allowed.includes("#RRGGBB")
-            ? `The '${char}' style's '${property}: ${value}' isn't a color xd reads, which is '#' and six hex digits, like '#FF69B4'${property === "background" ? ", or 'shaded'" : ""}`
+            ? `The '${char}' style's '${property}: ${value}' isn't a color xd reads, which is '#' and six or eight hex digits, like '#FF69B4'${keyword ? `, or '${keyword}'` : ""}`
             : `The '${char}' style's '${property}: ${value}' isn't one xd reads, which is ${allowed.map((a) => `'${a}'`).join(" or ")}`
           json.report.warnings.push({ type: "syntax", ...reportPosition(declaration(char, property)), message, code: "design-value" })
         }
@@ -654,8 +659,6 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     })
   }
 
-  // The process above will make pretty white-spacey answers.
-  if (json.metapuzzle) json.metapuzzle.answer = json.metapuzzle.answer.trim()
   json.notes = json.notes.trimEnd()
 
   // Pre-v4 Puzzmo barred grids said so with 'form: barred', and put their bars in the design section
@@ -797,7 +800,7 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
   json.report.success = json.report.errors.length === 0
   return json
 
-  /** A clue's metadata, with the hint and revealer read as xdown, and the answers as written for an editor */
+  /** A clue's metadata, with its values read as xdown, and the answers as written for an editor */
   function clueMetadata(clue: RawClue | RawOtherClue) {
     if (editorInfo && clue.metadata) {
       // The first answer with its split characters (as in 14.x), and everything after the ' ~ ' as written
@@ -805,18 +808,18 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
       clue.metadata["answers:unprocessed"] = clue.answersText
     }
 
-    // Process hint and revealer metadata through xdown
-    const processedMetadata: RawClue["metadata"] = clue.metadata ? { ...clue.metadata } : {}
+    const processedMetadata: Record<string, string | XDownComponent[]> = clue.metadata ? { ...clue.metadata } : {}
     if (clue.metadata) {
-      for (const key of ["hint", "revealer"] as const) {
-        if (!clue.metadata[key]) continue
+      for (const key of Object.keys(clue.metadata)) {
+        // A key with a ':' is ours, like the 'hint:line' an editor gets
+        if (!clue.metadata[key] || key.includes(":") || plainClueMetadata.includes(key)) continue
         const { media, onError } = xdownOptions(Number(clue.metadata[`${key}:line`] ?? clue.line))
         const display = parseXDown(clue.metadata[key], { media, onError })
         processedMetadata[`${key}:display`] = display
         processedMetadata[`${key}:plain`] = xdownToPlainText(display)
       }
     }
-    return Object.keys(processedMetadata).length > 0 ? processedMetadata : undefined
+    return Object.keys(processedMetadata).length > 0 ? (processedMetadata as RawClue["metadata"]) : undefined
   }
 
   /**
@@ -878,8 +881,6 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
       return "notes"
     } else if (title.startsWith("start")) {
       return "start"
-    } else if (title.startsWith("metapuzzle")) {
-      return "metapuzzle"
     } else if (title.startsWith("metadata")) {
       return "metadata"
     } else if (title.trim() === "meta") {
@@ -903,14 +904,16 @@ export const isBarredGrid = (json: Pick<CrosswordJSON, "tiles">) => json.tiles.s
 
 /** Moves the design rule scanning state along a chunk of text: is it inside a `{ ... }`, and inside quotes */
 function scanDesignRuleText(text: string, state: { insideRule: boolean; quote: string | undefined }) {
-  for (const char of text) {
+  for (let i = 0; i < text.length; i++) {
     if (state.quote) {
-      if (char === state.quote) state.quote = undefined
+      i = closingQuote(text, state.quote, i)
+      if (i === -1) return
+      state.quote = undefined
     } else if (!state.insideRule) {
-      if (char === "{") state.insideRule = true
-    } else if (char === "'" || char === '"') {
-      state.quote = char
-    } else if (char === "}") {
+      if (text[i] === "{") state.insideRule = true
+    } else if (isQuote(text[i])) {
+      state.quote = text[i]
+    } else if (text[i] === "}") {
       state.insideRule = false
     }
   }
@@ -1397,23 +1400,6 @@ const slugify = (text: string): string => {
     .replace(/\s+/g, "-") // Replace spaces with hyphens
     .replace(/-+/g, "-") // Replace multiple hyphens with single hyphen
     .replace(/^-|-$/g, "") // Remove leading/trailing hyphens
-}
-
-function updateMetaPuzzleForLine(
-  input: string,
-  metapuzzle: { clue: string; answer: string } | undefined,
-): { clue: string; answer: string } {
-  if (!metapuzzle) {
-    metapuzzle = { clue: "", answer: "" }
-  }
-
-  if (input.startsWith(">")) {
-    metapuzzle.clue = input.slice(1).trim()
-  } else {
-    metapuzzle.answer += input.trim() + "\n"
-  }
-
-  return metapuzzle
 }
 
 /** Why a Start value does not match the solution tile under it, or undefined when it does */

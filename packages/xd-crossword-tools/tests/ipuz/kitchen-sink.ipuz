@@ -25,11 +25,11 @@
     "Across": [
       [1, "Farm animal that eats everything"],
       [4, "Number of candles on a cake"],
-      [5, "Dime's worth"]
+      { "number": 5, "clue": "Dime's worth", "explanation": "A <i>dime</i> is<br/>ten cents" }
     ],
     "Down": [
       [1, "Greatest of all time"],
-      [2, "Era"],
+      { "number": 2, "clue": "Era", "explanation": "<marquee>An age</marquee>" },
       [3, "Base of the decimal system"]
     ]
   }

@@ -30,7 +30,6 @@ export const SECTIONS: SpecItem[] = [
   { name: "End Message", doc: "Text to show once the puzzle is solved. Free text with xdown." },
   { name: "Start", doc: "Letters printed in the grid for the solver to start from: a grid the same shape as the puzzle, with `.` or `#` in every other cell." },
   { name: "Media", doc: "The puzzle's images, sounds and videos as `key: URI` lines, for `ref: key` in xdown and `ref(key)` in a design. It's the last section in the file." },
-  { name: "Metapuzzle", doc: "A Puzzmo extension: a meta clue, with the answer on a line starting with `>`." },
 ]
 
 export const METADATA_FIELDS: SpecItem[] = [
@@ -66,17 +65,19 @@ export interface DesignProperty extends SpecItem {
 
 export const DESIGN_PROPERTIES: DesignProperty[] = [
   { name: "decoration", doc: "`circle` draws a circle in the cell.", values: ["circle", "none"] },
-  { name: "background", doc: "`shaded` shades the cell in a color the reader picks, or `#RRGGBB` gives its background color.", values: ["shaded", "#RRGGBB", "none"] },
-  { name: "color", doc: "The color of the cell's letter, `#RRGGBB`.", values: ["#RRGGBB", "none"] },
+  { name: "decoration-color", doc: "The color of the cell's circle, `#RRGGBB` or `#RRGGBBAA`.", values: ["#RRGGBB", "none"] },
+  { name: "background", doc: "`shaded` shades the cell in a color the reader picks, or `#RRGGBB` (`#RRGGBBAA` with alpha) gives its background color.", values: ["shaded", "#RRGGBB", "none"] },
+  { name: "color", doc: "The color of the cell's letter, `#RRGGBB` or `#RRGGBBAA`.", values: ["#RRGGBB", "none"] },
   {
     name: "background-image",
     doc: "An image drawn under the cell's letter: `url('...')` (a data URI keeps the file self-contained) or `ref(key)` for one in the Media section.",
     values: ["url('')", "ref()"],
   },
   { name: "foreground-image", doc: "An image drawn over the cell's letter: `url('...')` or `ref(key)`.", values: ["url('')", "ref()"] },
-  { name: "background-size", doc: "How many cells an image spans, to the right and downward: `2 2`. `1 1` when not set, a bigger image is only marked at its top-left cell.", values: ["1 1", "2 2"] },
-  { name: "border-top", doc: "A line drawn on the top edge of the cell. It's only drawn, a bar which ends entries goes in the `## Bars` section.", values: ["true"] },
-  { name: "border-left", doc: "A line drawn on the left edge of the cell. It's only drawn, a bar which ends entries goes in the `## Bars` section.", values: ["true"] },
+  { name: "background-size", doc: "How many cells the `background-image` spans, to the right and downward: `2 2`. `1 1` when not set, a bigger image is only marked at its top-left cell.", values: ["1 1", "2 2"] },
+  { name: "foreground-size", doc: "How many cells the `foreground-image` spans, to the right and downward: `2 2`. `1 1` when not set, a bigger image is only marked at its top-left cell.", values: ["1 1", "2 2"] },
+  { name: "border-top", doc: "A line drawn on the top edge of the cell, `true` or its color. It's only drawn, a bar which ends entries goes in the `## Bars` section.", values: ["true", "#RRGGBB"] },
+  { name: "border-left", doc: "A line drawn on the left edge of the cell, `true` or its color. It's only drawn, a bar which ends entries goes in the `## Bars` section.", values: ["true", "#RRGGBB"] },
 ]
 
 export const findSpec = (items: SpecItem[], name: string) => items.find((item) => item.name.toLowerCase() === name.trim().toLowerCase())

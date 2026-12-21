@@ -712,22 +712,6 @@ GO..##FOR#IT...
         understand them.
       </p>
 
-      <h3>Extension: Metapuzzle section</h3>
-
-      <p>
-        A <code>## Metapuzzle</code> section holds a meta clue, with the answer on a line starting with <code>&gt;</code>:
-      </p>
-
-      <div className="example-block">
-        <pre>
-          {`## Metapuzzle
-
-What do the starred answers have in common?
-
-> CATS`}
-        </pre>
-      </div>
-
       <h3>Extension: Split character</h3>
 
       <p>

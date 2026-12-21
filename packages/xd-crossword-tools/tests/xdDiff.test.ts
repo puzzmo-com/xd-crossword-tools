@@ -1,4 +1,15 @@
+import { readFileSync } from "fs"
 import { DiffResults, xdDiff } from "../src/xdDiff"
+
+it("doesn't read a clue's metadata as a line number", () => {
+  const xd = readFileSync(__dirname + "/v4/clue-metadata.xd", "utf8").replace("^hint: It {/purrs/}", "^hint: 1984")
+  const { diff } = xdDiff(xd, xd.replace("A3. Wager", "A3. Gamble")) as Extract<ReturnType<typeof xdDiff>, { diff: unknown }>
+  expect(diff.some((d) => d.type === "change")).toBe(true)
+  for (const d of diff) {
+    if ("beforeLine" in d) expect(d.beforeLine).toBeLessThan(xd.split("\n").length)
+    if ("afterLine" in d) expect(d.afterLine).toBeLessThan(xd.split("\n").length)
+  }
+})
 
 it("works", () => {
   const results = xdDiff(baseXD, editedXD)

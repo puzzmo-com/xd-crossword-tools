@@ -567,6 +567,21 @@ A1. Not too much! ~ JUSTASKOSH // JUST|A|SKOSH\n\n`
     expect(resolveFullClueAnswer(clue, "|")).toEqual("TWITCH|D|OT|T|V")
   })
 
+  it("round-trips a meta's fields, and a pre-v4 Metapuzzle section as it was written", () => {
+    const xd = readFileSync(__dirname + "/v4/design-properties.xd", "utf8").replace(
+      "editor: Not set\n",
+      "editor: Not set\nmeta: How are the words sorted?\nmeta-answer: In reverse, alphabetically\n",
+    )
+    const metapuzzle = "## Metapuzzle\n\nHow are the\nwords sorted?\n\n> Alphabetic"
+    const json = xdToJSON(`${xd.trimEnd()}\n\n${metapuzzle}\n`, true)
+    expect(json.report.errors).toEqual([])
+
+    const roundTripped = JSONToXD(json)
+    expect(roundTripped).toContain("meta: How are the words sorted?\nmeta-answer: In reverse, alphabetically\n")
+    expect(roundTripped).toContain(metapuzzle)
+    expect(JSONToXD(xdToJSON(roundTripped))).toEqual(roundTripped)
+  })
+
   it("unknown section content does not grow through repeated round-trips", () => {
     const puzzle = `## Metadata
 
@@ -732,6 +747,34 @@ describe("xd v4", () => {
     expect(json.report.warnings).toEqual([])
     expect(json.design?.variants?.map((v) => v.modes.join(" "))).toEqual(["dark", "solved", "dark solved"])
     expect(JSONToXD(json)).toEqual(xd)
+  })
+
+  it("round-trips the rest of the design properties, and escaped quotes", () => {
+    const xd = readFileSync(__dirname + "/v4/design-properties.xd", "utf8")
+    const json = xdToJSON(xd, true)
+    expect(json.report.errors).toEqual([])
+    expect(json.report.warnings).toEqual([])
+    expect(json.clues.across[0].display[1]).toEqual(["img", "https://example.com/who's;asleep.png", "the cat who's asleep", false, "20"])
+    expect(JSONToXD(json)).toEqual(xd)
+  })
+
+  it("round-trips clue metadata, which is xdown unless it's refs or a cite", () => {
+    const xd = readFileSync(__dirname + "/v4/clue-metadata.xd", "utf8")
+    const json = xdToJSON(xd, true)
+    expect(json.report.errors).toEqual([])
+    expect(json.report.warnings).toEqual([])
+
+    const cat = json.clues.across[0].metadata!
+    const taxi = json.clues.down[0].metadata!
+    expect(cat["hint:plain"]).toEqual("It purrs")
+    expect(cat["revealer:display"]).toEqual([["text", "C(A)T, "], ["bold", "literally", [["text", "literally"]]]])
+    expect(taxi["credit:display"][1]).toEqual(["link", "Orta", "https://example.com/it's-orta", [["text", "Orta"]]])
+    expect(taxi["credit:plain"]).toEqual("From [Orta](https://example.com/it's-orta), * and all")
+    expect(taxi["year:plain"]).toEqual("1984")
+    expect(cat).toMatchObject({ refs: "A3 D1", cite: "https://example.com/{*cats*}" })
+    expect(Object.keys(cat).filter((k) => /^(refs|cite):/.test(k))).toEqual([])
+
+    expect(JSONToXD(json).trimEnd()).toEqual(xd.trimEnd())
   })
 
   it("writes Media after every other section", () => {

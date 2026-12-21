@@ -433,8 +433,10 @@ describeConditional("amuseJSONToXD", () => {
         // Use the barred cryptic JSON file which has refText entries
         const xdOutput = amuseToXD(amuseJSON)
 
-        // Check that XD output contains revealer metadata
-        expect(xdOutput).toContain("revealer:")
+        // The same text is in both, as Puzzmo reads the revealer and the xd spec may call it an explanation
+        const values = (key: string) => [...xdOutput.matchAll(new RegExp(`\\^${key}: (.*)`, "g"))].map((m) => m[1])
+        expect(values("revealer").length).toBeGreaterThan(0)
+        expect(values("explanation")).toEqual(values("revealer"))
 
         // Should contain the specific revealer content from refText
         expect(xdOutput).toContain("SCAB + BARD")

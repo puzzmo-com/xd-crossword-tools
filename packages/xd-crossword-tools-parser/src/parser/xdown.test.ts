@@ -462,6 +462,14 @@ describe("serializeXDown escaping", () => {
     expect(serializeXDown([["link", "a|b", "https://x.com", t("a|b")]])).toBe("{@a{\\|\\}b | href: https://x.com@}")
   })
 
+  it("escapes quotes in an attribute value, which only needs quoting when something comes after it", () => {
+    const src = "https://a.b/it's.png"
+    expect(parseXDown(String.raw`{!alt | src: 'https://a.b/it\'s.png'; width: 10!}`)).toEqual([["img", src, "alt", false, "10"]])
+    expect(roundtrips([["img", src, "alt", false, "10"]])).toBe(`{!alt | src: "https://a.b/it's.png"; width: 10!}`)
+    expect(roundtrips([["img", `it's;"it"`, "alt", false, "10"]])).toBe(String.raw`{!alt | src: 'it\'s;"it"'; width: 10!}`)
+    expect(roundtrips([["link", "a", "https://a.b/it's", t("a")]])).toBe("{@a | href: https://a.b/it's@}")
+  })
+
   it("quotes attribute values which contain a ;", () => {
     expect(roundtrips([["img", "data:image/png;base64,abc=", "dot", false]])).toBe("{!dot | src: 'data:image/png;base64,abc='!}")
   })

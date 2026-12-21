@@ -123,12 +123,15 @@ function clueCompletions(doc: ReadDocument, pos: Position, text: string, before:
 }
 
 function designCompletions(doc: XDDocument, section: Section, pos: Position, before: string, from: (start: number) => Range): CompletionItem[] {
-  // Only inside a rule's '{ ... }', where a quoted value can have a '}'
+  // Only inside a rule's '{ ... }', where a quoted value can have a '}', or its own quote mark after a '\'
   let inside = false
   let quote: string | undefined
+  let escaped = false
   for (const char of [...doc.lines.slice(section.headerLine + 1, pos.line), before].join("\n")) {
     if (quote) {
-      if (char === quote) quote = undefined
+      if (escaped) escaped = false
+      else if (char === "\\") escaped = true
+      else if (char === quote) quote = undefined
     } else if (!inside) {
       if (char === "{") inside = true
     } else if (char === "'" || char === '"') quote = char

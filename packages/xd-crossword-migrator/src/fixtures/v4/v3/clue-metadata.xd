@@ -1,0 +1,28 @@
+## Metadata
+
+title: Clue metadata
+author: Orta
+date: 2026-12-21
+editor: Not set
+
+## Grid
+
+CAT
+A.A
+BET
+
+## Clues
+
+A1. Feline ~ CAT
+A1 ^hint: It {/purrs/}
+A1 ^revealer: C(A)T, {*literally*}
+A1 ^refs: A3 D1
+A1 ^cite: https://example.com/{*cats*}
+
+A3. Wager ~ BET
+
+D1. Taxi ~ CAB
+D1 ^credit: From {@Orta|https://example.com/it's-orta@}, * and all
+D1 ^year: 1984
+
+D2. Tit for ___ ~ TAT

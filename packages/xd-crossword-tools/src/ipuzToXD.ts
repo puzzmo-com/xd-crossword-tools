@@ -1,6 +1,8 @@
 import { Clue, CrosswordJSON, CursorDirection, Tile, serializeRebusRule } from "xd-crossword-tools-parser"
 import { JSONToXD } from "./JSONtoXD"
 import { makeGetNewRebusSymbol } from "./utils/rebusSymbols"
+import { convertHtmlToXdMarkup } from "./amuseJSONToXD"
+import { explanationMetadata } from "./utils/explanation"
 
 /** The intermediate representation of a single ipuz `puzzle` grid cell. */
 interface IpuzCellInfo {
@@ -217,6 +219,7 @@ export function ipuzToXD(source: string | object): string {
       let body: string | undefined
       let explicitCells: Array<[number, number]> | undefined
       let enumeration: string | undefined
+      let explanation: string | undefined
 
       if (Array.isArray(entry) && entry.length >= 2) {
         number = typeof entry[0] === "number" ? entry[0] : Number.parseInt(String(entry[0]), 10)
@@ -227,6 +230,7 @@ export function ipuzToXD(source: string | object): string {
         if (typeof obj.clue === "string") body = obj.clue
         if (Array.isArray(obj.cells)) explicitCells = obj.cells
         if (typeof obj.enumeration === "string") enumeration = obj.enumeration
+        if (typeof obj.explanation === "string") explanation = obj.explanation
       } else if (typeof entry === "string") {
         body = entry
       }
@@ -284,6 +288,7 @@ export function ipuzToXD(source: string | object): string {
         display: [],
         plain: "",
         tiles: clueTiles,
+        ...(explanation?.trim() && { metadata: explanationMetadata(htmlToXDown(explanation)) }),
       }
       clues[direction].push(clue)
     })
@@ -340,6 +345,15 @@ export function ipuzToXD(source: string | object): string {
   }
 
   return JSONToXD(crosswordJSON)
+}
+
+/** An ipuz clue's HTML as xdown, or as it is when it has a tag which xdown can't do */
+const htmlToXDown = (html: string) => {
+  try {
+    return convertHtmlToXdMarkup(html)
+  } catch {
+    return html
+  }
 }
 
 const str = (value: unknown) => (typeof value === "string" ? value.trim() : "")
