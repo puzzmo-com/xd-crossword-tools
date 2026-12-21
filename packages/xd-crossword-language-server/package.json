@@ -1,6 +1,6 @@
 {
   "name": "xd-crossword-language-server",
-  "version": "15.0.0-beta.11",
+  "version": "15.0.0-rc.1",
   "description": "A Language Server Protocol server for xd v4 crossword files, wrapping xd-crossword-language-service",
   "license": "MIT",
   "main": "dist/index.js",
