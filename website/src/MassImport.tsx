@@ -1,406 +1,167 @@
-import React, { useState } from "react"
-import "./Homepage.scss"
-
-import Container from "react-bootstrap/esm/Container"
-import Card from "react-bootstrap/esm/Card"
-import Button from "react-bootstrap/esm/Button"
-import Badge from "react-bootstrap/esm/Badge"
-import Navbar from "react-bootstrap/esm/Navbar"
-import Form from "react-bootstrap/esm/Form"
-import Nav from "react-bootstrap/esm/Nav"
-import Toast from "react-bootstrap/esm/Toast"
-import ToastContainer from "react-bootstrap/esm/ToastContainer"
-import { Link } from "wouter"
+import React, { useCallback, useState } from "react"
 import JSZip from "jszip"
+import { fileToXD, type CrosswordFileFormat } from "xd-crossword-tools"
 
-import { MultiDragAndDrop } from "./components/MultiDragAndDrop"
-import { decodePuzzleMeHTML, amuseToXD } from "xd-crossword-tools"
-import { resolvePuzzleMeUrl, couldBePuzzleMeUrl } from "./utils/resolvePuzzleMeUrl"
+import { FILE_TYPES, FileDrop, FilePicker } from "./components/FileDrop"
+import { Header } from "./components/Header"
+import { download } from "./utils/download"
+import { importPuzzleMe } from "./utils/importPuzzleMe"
+import { couldBePuzzleMeUrl } from "./utils/resolvePuzzleMeUrl"
 
-interface ConversionResult {
-  filename: string
-  status: "success" | "error"
-  xd?: string
-  error?: string
-  originalFormat: string
+type Conversion = { filename: string; from: string } & ({ xd: string } | { error: string })
+
+// Human-readable labels for the format fileToXD detected.
+const formatLabels: Record<CrosswordFileFormat, string> = {
+  xd: "xd",
+  jpz: "jpz",
+  puz: "puz",
+  amuse: "Amuse JSON",
+  "uclick-xml": "UClick XML",
+  "crossword-compiler-xml": "Crossword Compiler XML",
+  "across-lite": "Across Text",
+  "puzzleme-html": "PuzzleMe HTML",
+  ipuz: "ipuz",
 }
 
-type ImportMode = "files" | "puzzleme"
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : "Unknown error")
+const toXDFilename = (filename: string) => filename.replace(/\.[^/.]+$/, "") + ".xd"
+const plural = (count: number, name: string) => `${count} ${name}${count === 1 ? "" : "s"}`
+
+const convertFile = async (file: File): Promise<Conversion> => {
+  try {
+    const { xd, format } = await fileToXD(file.name, file)
+    return { filename: file.name, from: formatLabels[format], xd }
+  } catch (error) {
+    return { filename: file.name, from: "", error: messageOf(error) }
+  }
+}
+
+const convertURL = async (url: string): Promise<Conversion> => {
+  try {
+    const { xd, id, title } = await importPuzzleMe(url)
+    return { filename: `${id}.xd`, from: `PuzzleMe, ${title}`, xd }
+  } catch (error) {
+    return { filename: url, from: "", error: messageOf(error) }
+  }
+}
 
 function MassImport() {
-  const [mode, setMode] = useState<ImportMode>("files")
-  const [results, setResults] = useState<ConversionResult[]>([])
-  const [isProcessing, setIsProcessing] = useState(false)
-  const [isCreatingZip, setIsCreatingZip] = useState(false)
+  const [results, setResults] = useState<Conversion[]>([])
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  const [urls, setURLs] = useState("")
 
-  // PuzzleMe mode state
-  const [puzzleMeUrls, setPuzzleMeUrls] = useState("")
-  const [isLoadingUrls, setIsLoadingUrls] = useState(false)
-  const [currentUrlIndex, setCurrentUrlIndex] = useState(0)
-  const [totalUrls, setTotalUrls] = useState(0)
-  const [networkErrorToast, setNetworkErrorToast] = useState<string | null>(null)
-
-  const handleFilesProcessed = (newResults: ConversionResult[]) => {
-    setResults((prev) => [...prev, ...newResults])
-  }
-
-  const handlePuzzleMeBatchImport = async () => {
-    const urls = puzzleMeUrls
-      .split("\n")
-      .map((url) => url.trim())
-      .filter((url) => url.length > 0 && couldBePuzzleMeUrl(url))
-
-    if (urls.length === 0) return
-
-    setIsLoadingUrls(true)
-    setTotalUrls(urls.length)
-    setCurrentUrlIndex(0)
-
-    for (let i = 0; i < urls.length; i++) {
-      const url = urls[i]
-      setCurrentUrlIndex(i + 1)
-
-      try {
-        // Resolve the URL to a PuzzleMe URL (handles iframes in blog posts, etc.)
-        const { puzzleMeUrl } = await resolvePuzzleMeUrl(url)
-
-        const proxyUrl = `https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(puzzleMeUrl)}`
-        const response = await fetch(proxyUrl)
-
-        if (!response.ok) {
-          const body = (await response.text().catch(() => "")).trim()
-          const detail = body ? ` — ${body.slice(0, 300)}` : ""
-          throw new Error(`Failed to fetch (${response.status} ${response.statusText})${detail}`)
-        }
-
-        const html = await response.text()
-        const amuseData = decodePuzzleMeHTML(html)
-        const xd = amuseToXD(amuseData)
-
-        const puzzleId = amuseData.data.attributes.amuse_data.id || "puzzle"
-        const title = amuseData.data.attributes.amuse_data.title || puzzleId
-
-        const result: ConversionResult = {
-          filename: `${puzzleId}.xd`,
-          status: "success",
-          xd: xd,
-          originalFormat: `PuzzleMe (${title})`,
-        }
-
-        setResults((prev) => [...prev, result])
-      } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : "Unknown error"
-
-        // Extract puzzle ID from URL for error reporting
-        const urlMatch = url.match(/[?&]id=([^&]+)/)
-        const puzzleId = urlMatch ? urlMatch[1] : "unknown"
-
-        const result: ConversionResult = {
-          filename: `${puzzleId}.xd`,
-          status: "error",
-          error: errorMessage,
-          originalFormat: "PuzzleMe",
-        }
-
-        setResults((prev) => [...prev, result])
-        setNetworkErrorToast(errorMessage)
-      }
-
-      // Small delay between requests to be nice to the server
-      if (i < urls.length - 1) {
-        await new Promise((resolve) => setTimeout(resolve, 500))
-      }
+  const convertAll = useCallback(async <T,>(items: T[], convert: (item: T) => Promise<Conversion>, batchSize: number, delay: number) => {
+    setProgress({ done: 0, total: items.length })
+    for (let i = 0; i < items.length; i += batchSize) {
+      // A pause between batches keeps the page responsive, and is nicer to someone else's server
+      if (i > 0) await new Promise((resolve) => setTimeout(resolve, delay))
+      const converted = await Promise.all(items.slice(i, i + batchSize).map(convert))
+      setResults((previous) => [...previous, ...converted])
+      setProgress({ done: i + converted.length, total: items.length })
     }
+    setProgress(null)
+  }, [])
 
-    setIsLoadingUrls(false)
-    setPuzzleMeUrls("")
-  }
+  const convertFiles = useCallback((files: File[]) => convertAll(files, convertFile, 5, 100), [convertAll])
 
-  const clearResults = () => {
-    setResults([])
-  }
-
-  const downloadAllXD = async () => {
-    const successfulResults = results.filter((r) => r.status === "success" && r.xd)
-
-    if (successfulResults.length === 0) return
-
-    setIsCreatingZip(true)
-
-    try {
-      const zip = new JSZip()
-
-      successfulResults.forEach((result) => {
-        const filename = result.filename.replace(/\.[^/.]+$/, ".xd")
-        zip.file(filename, result.xd!)
-      })
-
-      const content = await zip.generateAsync({ type: "blob" })
-
-      const url = URL.createObjectURL(content)
-      const a = document.createElement("a")
-      a.href = url
-      a.download = `converted-puzzles-${new Date().toISOString().split("T")[0]}.zip`
-      a.click()
-      URL.revokeObjectURL(url)
-    } catch (error) {
-      console.error("Error creating zip file:", error)
-      alert("Error creating zip file. Please try again.")
-    } finally {
-      setIsCreatingZip(false)
-    }
-  }
-
-  const downloadSingleXD = (result: ConversionResult) => {
-    if (!result.xd) return
-
-    const blob = new Blob([result.xd], { type: "text/plain;charset=utf-8" })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = result.filename.replace(/\.[^/.]+$/, ".xd")
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-
-  const successCount = results.filter((r) => r.status === "success").length
-  const errorCount = results.filter((r) => r.status === "error").length
-
-  const validUrlCount = puzzleMeUrls
+  const validURLs = urls
     .split("\n")
     .map((url) => url.trim())
-    .filter((url) => url.length > 0 && couldBePuzzleMeUrl(url)).length
+    .filter((url) => url && couldBePuzzleMeUrl(url))
+
+  const handleURLs = async (e: React.FormEvent) => {
+    e.preventDefault()
+    await convertAll(validURLs, convertURL, 1, 500)
+    setURLs("")
+  }
+
+  const converted = results.filter((r) => "xd" in r)
+  const failed = results.length - converted.length
+
+  const downloadAll = async () => {
+    const zip = new JSZip()
+    for (const result of converted) zip.file(toXDFilename(result.filename), result.xd)
+    download(`converted-puzzles-${new Date().toISOString().split("T")[0]}.zip`, await zip.generateAsync({ type: "blob" }), "application/zip")
+  }
 
   return (
     <>
-      <Navbar className="modern-header shadow-sm mb-0" expand="lg">
-        <Container fluid>
-          <Navbar.Brand className="brand-title">
-            XD Crossword Tools
-            <Badge bg="primary" className="ms-2 version-badge">
-              mass import
-            </Badge>
-          </Navbar.Brand>
-          <div className="header-subtitle">Batch convert multiple crossword files to XD format</div>
-          <Link to="/">
-            <Button variant="outline-light" size="sm">
-              Back to Editor
-            </Button>
-          </Link>
-        </Container>
-      </Navbar>
+      <Header page="mass-import" />
+      <main className="mass-import">
+        <div className="mass-import-sources">
+          <h1>Mass import</h1>
+          <p>Converts a lot of crosswords to xd in one go.</p>
 
-      <Container fluid className="main-content">
-        <div className="row g-3">
-          <div className="col-md-6">
-            <Card className="modern-card h-100">
-              <Card.Header className="card-header p-0">
-                <Nav variant="tabs" activeKey={mode} onSelect={(k) => setMode(k as ImportMode)}>
-                  <Nav.Item>
-                    <Nav.Link eventKey="files" className="px-4">
-                      Files
-                    </Nav.Link>
-                  </Nav.Item>
-                  <Nav.Item>
-                    <Nav.Link eventKey="puzzleme" className="px-4">
-                      PuzzleMe URLs
-                    </Nav.Link>
-                  </Nav.Item>
-                </Nav>
-              </Card.Header>
-              <Card.Body>
-                {mode === "files" && (
-                  <>
-                    <MultiDragAndDrop onFilesProcessed={handleFilesProcessed} setIsProcessing={setIsProcessing} />
+          <h2>Files</h2>
+          <p>Drop them anywhere on this page, or choose them. It reads {FILE_TYPES.slice(0, -1).join(", ")} and .puz.txt.</p>
+          <FilePicker label="Choose files" className="primary" multiple onFiles={convertFiles} />
 
-                    <div className="mt-3">
-                      <p className="text-muted">
-                        Supported formats: <code>.puz</code>, <code>.jpz</code>, <code>.json</code> (amuse), <code>.xml</code> (uclick or Crossword Compiler)
-                      </p>
-                      <p className="text-muted">Drop multiple files or folders to convert them all at once.</p>
-                    </div>
-                  </>
-                )}
-
-                {mode === "puzzleme" && (
-                  <>
-                    <Form.Group className="mb-3">
-                      <Form.Label>Paste PuzzleMe URLs (one per line)</Form.Label>
-                      <Form.Control
-                        as="textarea"
-                        rows={10}
-                        placeholder={
-                          "https://puzzleme.amuselabs.com/pmm/crossword?id=puzzle1&set=...\nhttps://blog.example.com/crossword-post (pages with PuzzleMe iframes)\nhttps://puzzleme.amuselabs.com/pmm/crossword?id=puzzle2&set=..."
-                        }
-                        value={puzzleMeUrls}
-                        onChange={(e) => setPuzzleMeUrls(e.target.value)}
-                        disabled={isLoadingUrls}
-                        style={{ fontFamily: "monospace", fontSize: "0.85rem" }}
-                      />
-                    </Form.Group>
-
-                    {isLoadingUrls && (
-                      <div className="mb-3">
-                        <div className="d-flex align-items-center gap-2 mb-2">
-                          <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-                          <span>
-                            Processing URL {currentUrlIndex} of {totalUrls}...
-                          </span>
-                        </div>
-                        <div className="progress">
-                          <div
-                            className="progress-bar"
-                            role="progressbar"
-                            style={{ width: `${(currentUrlIndex / totalUrls) * 100}%` }}
-                            aria-valuenow={currentUrlIndex}
-                            aria-valuemin={0}
-                            aria-valuemax={totalUrls}
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    <Button
-                      variant="primary"
-                      onClick={handlePuzzleMeBatchImport}
-                      disabled={isLoadingUrls || validUrlCount === 0}
-                      className="w-100"
-                    >
-                      {isLoadingUrls ? (
-                        <>
-                          <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                          Importing...
-                        </>
-                      ) : (
-                        `Import ${validUrlCount} URL${validUrlCount !== 1 ? "s" : ""}`
-                      )}
-                    </Button>
-
-                    <p className="text-muted small mt-2">
-                      Each URL will be fetched and converted to XD format. Supports direct PuzzleMe URLs or pages containing PuzzleMe
-                      iframes.
-                    </p>
-                  </>
-                )}
-
-                {results.length > 0 && (
-                  <div className="mt-3 d-flex gap-2">
-                    <Button variant="success" onClick={downloadAllXD} disabled={successCount === 0 || isCreatingZip}>
-                      {isCreatingZip ? (
-                        <>
-                          <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                          Creating ZIP...
-                        </>
-                      ) : (
-                        `Download ZIP (${successCount} files)`
-                      )}
-                    </Button>
-                    <Button variant="outline-danger" onClick={clearResults}>
-                      Clear Results
-                    </Button>
-                  </div>
-                )}
-              </Card.Body>
-            </Card>
-          </div>
-
-          <div className="col-md-6">
-            <Card className="modern-card h-100">
-              <Card.Header className="card-header">
-                <Card.Title className="mb-0">
-                  Conversion Results
-                  {results.length > 0 && (
-                    <>
-                      <Badge bg="success" className="ms-2">
-                        {successCount} succeeded
-                      </Badge>
-                      {errorCount > 0 && (
-                        <Badge bg="danger" className="ms-2">
-                          {errorCount} failed
-                        </Badge>
-                      )}
-                    </>
-                  )}
-                </Card.Title>
-              </Card.Header>
-              <Card.Body style={{ maxHeight: "70vh", overflow: "auto" }}>
-                {(isProcessing || isLoadingUrls) && results.length === 0 && (
-                  <div className="text-center p-4">
-                    <div className="spinner-border text-primary" role="status">
-                      <span className="visually-hidden">Processing...</span>
-                    </div>
-                    <p className="mt-2">Processing...</p>
-                  </div>
-                )}
-
-                {!isProcessing && !isLoadingUrls && results.length === 0 && (
-                  <div className="text-center text-muted p-4">
-                    <p>
-                      No files processed yet.{" "}
-                      {mode === "files"
-                        ? "Drop some crossword files on the left to get started!"
-                        : "Paste some PuzzleMe URLs and click Import!"}
-                    </p>
-                  </div>
-                )}
-
-                {results.map((result, index) => (
-                  <div
-                    key={index}
-                    className={`mb-3 p-3 border rounded ${result.status === "success" ? "border-success" : "border-danger"}`}
-                  >
-                    <div className="d-flex justify-content-between align-items-start">
-                      <div>
-                        <h6 className="mb-1">
-                          {result.status === "success" ? "✅" : "❌"} {result.filename}
-                        </h6>
-                        <small className="text-muted">Format: {result.originalFormat}</small>
-                      </div>
-                      {result.status === "success" && (
-                        <Button size="sm" variant="outline-primary" onClick={() => downloadSingleXD(result)}>
-                          Download
-                        </Button>
-                      )}
-                    </div>
-
-                    {result.status === "error" && (
-                      <div className="mt-2">
-                        <small className="text-danger">{result.error}</small>
-                      </div>
-                    )}
-
-                    {result.status === "success" && result.xd && (
-                      <details className="mt-2">
-                        <summary className="cursor-pointer text-primary">Preview XD</summary>
-                        <pre className="mt-2 p-2 bg-light rounded" style={{ maxHeight: "200px", overflow: "auto", fontSize: "0.8rem" }}>
-                          {result.xd.substring(0, 500)}...
-                        </pre>
-                      </details>
-                    )}
-                  </div>
-                ))}
-              </Card.Body>
-            </Card>
-          </div>
+          <form onSubmit={handleURLs}>
+            <h2>
+              <label htmlFor="puzzleme-urls">PuzzleMe links</label>
+            </h2>
+            <p>One on each line. A page with a PuzzleMe puzzle in it works too.</p>
+            <textarea
+              id="puzzleme-urls"
+              rows={8}
+              placeholder="https://puzzleme.amuselabs.com/pmm/crossword?id=..."
+              value={urls}
+              onChange={(e) => setURLs(e.target.value)}
+              disabled={!!progress}
+            />
+            <button type="submit" className="primary" disabled={!!progress || !validURLs.length}>
+              {validURLs.length ? `Import ${plural(validURLs.length, "link")}` : "Import"}
+            </button>
+          </form>
         </div>
-      </Container>
 
-      <ToastContainer position="bottom-end" className="p-3" style={{ position: "fixed", zIndex: 1080 }}>
-        <Toast
-          onClose={() => setNetworkErrorToast(null)}
-          show={networkErrorToast !== null}
-          delay={8000}
-          autohide
-          bg="danger"
-        >
-          <Toast.Header closeButton>
-            <strong className="me-auto">Import failed</strong>
-          </Toast.Header>
-          <Toast.Body className="text-white" style={{ wordBreak: "break-word" }}>
-            {networkErrorToast}
-          </Toast.Body>
-        </Toast>
-      </ToastContainer>
+        <div className="mass-import-results">
+          <div className="results-header">
+            <p aria-live="polite">
+              {progress
+                ? `Converting ${progress.done} of ${progress.total}`
+                : results.length
+                  ? `${plural(converted.length, "puzzle")} converted${failed ? `, ${failed} failed` : ""}`
+                  : "Converted puzzles will be listed here."}
+            </p>
+            {results.length > 0 && (
+              <div className="button-row">
+                <button type="button" onClick={downloadAll} disabled={!converted.length}>
+                  Download all
+                </button>
+                <button type="button" onClick={() => setResults([])} disabled={!!progress}>
+                  Clear
+                </button>
+              </div>
+            )}
+          </div>
+
+          <ul className="results">
+            {results.map((result, index) => (
+              <li key={index}>
+                <div>
+                  <strong>{result.filename}</strong>
+                  {result.from && <span className="muted">{result.from}</span>}
+                </div>
+                {"xd" in result ? (
+                  <>
+                    <button type="button" onClick={() => download(toXDFilename(result.filename), result.xd, "text/plain;charset=utf-8")}>
+                      Download
+                    </button>
+                    <details>
+                      <summary>Show the xd</summary>
+                      <pre>{result.xd}</pre>
+                    </details>
+                  </>
+                ) : (
+                  <p className="error-text">{result.error}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </main>
+      <FileDrop onFiles={convertFiles} />
     </>
   )
 }

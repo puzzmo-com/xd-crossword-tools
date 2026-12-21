@@ -1,4 +1,4 @@
-import { xdownToPlainText, type CrosswordJSON } from "xd-crossword-tools"
+import { xdownToPlainText, type Clue, type CrosswordJSON, type Tile } from "xd-crossword-tools"
 // @jaredreisinger/react-crossword data format
 export interface CrosswordData {
   across: Record<number, ClueData>
@@ -13,35 +13,30 @@ export interface ClueData {
 }
 
 export function convertToCrosswordFormat(xdJson: CrosswordJSON): CrosswordData {
-  const across: Record<number, ClueData> = {}
-  const down: Record<number, ClueData> = {}
-
-  // Process across clues
-  for (const clue of xdJson.clues.across) {
-    const cleanAnswer = clue.answer.replace(/[^A-Z]/g, "") // Remove non-letter characters
-    across[clue.number] = {
-      // The preview engine only takes strings, so flatten the xdown markup
-      clue: xdownToPlainText(clue.display),
-      answer: cleanAnswer,
-      row: clue.position.index,
-      col: clue.position.col,
+  const convert = (clues: Clue[]) => {
+    const data: Record<number, ClueData> = {}
+    for (const clue of clues) {
+      if (!clue.tiles.length) continue
+      data[clue.number] = {
+        // The preview engine only takes strings, the preview has its own clue list for the markup
+        clue: xdownToPlainText(clue.display),
+        // One character per square, as the engine lays out the grid from the answers
+        answer: clue.tiles.map(squareLetter).join(""),
+        row: clue.position.index,
+        col: clue.position.col,
+      }
     }
+    return data
   }
 
-  // Process down clues
-  for (const clue of xdJson.clues.down) {
-    const cleanAnswer = clue.answer.replace(/[^A-Z]/g, "") // Remove non-letter characters
-    down[clue.number] = {
-      // The preview engine only takes strings, so flatten the xdown markup
-      clue: xdownToPlainText(clue.display),
-      answer: cleanAnswer,
-      row: clue.position.index,
-      col: clue.position.col,
-    }
-  }
+  return { across: convert(xdJson.clues.across), down: convert(xdJson.clues.down) }
+}
 
-  return {
-    across,
-    down,
-  }
+/** What you'd type in a square: the first letter of a rebus, or of the first answer to a Schrödinger square */
+const squareLetter = (tile: Tile) => {
+  let fill = ""
+  if (tile.type === "letter") fill = tile.letter
+  if (tile.type === "rebus") fill = tile.word
+  if (tile.type === "schrodinger") fill = tile.validLetters[0] ?? tile.validRebuses[0]?.letters
+  return [...(fill || "?")][0].toUpperCase()
 }

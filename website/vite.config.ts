@@ -4,6 +4,8 @@ import { readFileSync } from "fs"
 import { resolve } from "path"
 import MarkdownIt from "markdown-it"
 
+const REPO_FILES = "https://github.com/puzzmo-com/xd-crossword-tools/blob/main/"
+
 // Plugin to include README.md as a virtual module
 function readmePlugin() {
   const virtualModuleID = "virtual:readme"
@@ -29,7 +31,11 @@ function readmePlugin() {
             linkify: true,
             typographer: true,
           })
-          const htmlContent = md.render(readmeContent)
+          // The README's links are relative to the repo, and leaving the page would leave the editor
+          const htmlContent = md
+            .render(readmeContent)
+            .replace(/href="(?:\.\/)?(?!https?:|#|mailto:)/g, `href="${REPO_FILES}`)
+            .replace(/<a href="http/g, `<a target="_blank" rel="noopener noreferrer" href="http`)
 
           // Return as ES module
           return `export const readmeHtml = ${JSON.stringify(htmlContent)};`

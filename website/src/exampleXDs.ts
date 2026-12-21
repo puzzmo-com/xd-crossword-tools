@@ -1,7 +1,7 @@
 export const exampleXDs = [
   {
-    title: "Creature Feature by Orta, Danger & Brooke simplified",
-    note: "",
+    title: "Creature Feature",
+    note: "Orta, Danger and Brooke. Only the basics: metadata, a grid and clues",
     xd: `## Metadata
 
 Title: Creature Feature
@@ -64,8 +64,8 @@ D28. Winter clock setting on the LES ~ EST // E|S|T
   },
 
   {
-    title: "Creature Feature by Orta, Danger & Brooke (Puzzmo)",
-    note: "",
+    title: "Creature Feature, as it was on Puzzmo",
+    note: "The same puzzle, with a hint for each clue and all its metadata",
     xd: `## Metadata
 
 Title: Creature Feature
@@ -207,8 +207,8 @@ D28 ^Hint: Time zone that looks like a superlative suffix: Abbr.
 `,
   },
   {
-    title: "Pick a Side by Orta & Brooke",
-    note: "",
+    title: "Pick a Side",
+    note: "Orta and Brooke. A bigger one from Puzzmo, with hints",
     xd: `## Metadata
 
 Title: Pick a Side
@@ -403,8 +403,8 @@ D36 ^Refs: A20 A35 D20 D30
 `,
   },
   {
-    title: "Cab Ride - an xd v4 feature tour",
-    note: "xdown in metadata and clues, a spacer square and a design section with dark and solved variants",
+    title: "Cab Ride",
+    note: "A tour of xd v4: markup in the clues, a spacer square, and a design which changes once it's solved",
     xd: `## Metadata
 
 Title: {/Cab Ride/}

@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react"
-import Form from "react-bootstrap/esm/Form"
 import { convertImplicitOrderedXDToExplicitHeaders, shouldConvertToExplicitHeaders } from "xd-crossword-tools"
 
 const CDN_BASE = "https://puzmo.blob.core.windows.net/xdg-mirror"
@@ -25,11 +24,12 @@ function decodeIndex(index: Record<string, [string, string, Record<string, strin
   return tree
 }
 
-interface CDNBrowserProps {
+interface GXDBrowserProps {
   onSelect: (xd: string) => void
 }
 
-export function CDNBrowser({ onSelect }: CDNBrowserProps) {
+/** The gxd archive, by publication and year */
+export function GXDBrowser({ onSelect }: GXDBrowserProps) {
   const [index, setIndex] = useState<DecodedIndex | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -77,6 +77,7 @@ export function CDNBrowser({ onSelect }: CDNBrowserProps) {
 
   const handleFileClick = async (pubKey: string, year: string, filename: string) => {
     setLoadingFile(filename)
+    setError(null)
     try {
       const path = year === "_" ? `${pubKey}/${filename}.xd` : `${pubKey}/${year}/${filename}.xd`
       const response = await fetch(`${CDN_BASE}/${path}`)
@@ -91,80 +92,87 @@ export function CDNBrowser({ onSelect }: CDNBrowserProps) {
     }
   }
 
-  if (loading) return <div className="text-muted">Loading index...</div>
-  if (error) return <div className="text-danger">{error}</div>
-  if (!index) return null
+  if (loading) return <p className="muted">Loading the archive</p>
+  if (!index) return error ? <p className="error-text">The archive didn't load: {error}</p> : null
 
-  const pubEntries = Object.entries(index)
   const years = selectedPub ? Object.keys(index[selectedPub].years).sort().reverse() : []
-  const files = selectedPub && selectedYear ? index[selectedPub].years[selectedYear] : []
-  const totalFiles = files.length
+  const files = (selectedPub && selectedYear && index[selectedPub].years[selectedYear]) || []
+  const months = groupByMonth(files)
+  const undated = files.filter((f) => !dateIn(f))
+
+  const FileButton = ({ filename, label }: { filename: string; label: string }) => (
+    <button
+      type="button"
+      title={filename}
+      aria-busy={loadingFile === filename}
+      disabled={loadingFile !== null}
+      onClick={() => handleFileClick(selectedPub, selectedYear, filename)}
+    >
+      {label}
+    </button>
+  )
 
   return (
-    <div>
-      <p className="text-muted small mb-2">
-        Crosswords from the{" "}
-        <a href="https://xd.saul.pw/data" target="_blank" rel="noreferrer">
-          gxd
-        </a>{" "}
-        dataset, mirrored by Puzzmo in March 2026.
-      </p>
-      <div className="d-flex gap-2 mb-2 flex-wrap align-items-center">
-        <Form.Select
-          size="sm"
-          value={selectedPub}
-          onChange={(e) => handlePubChange(e.target.value)}
-          style={{ maxWidth: "220px" }}
-        >
-          {pubEntries.map(([key, { name }]) => (
+    <div className="gxd">
+      <div className="gxd-pickers">
+        <select aria-label="Publication" value={selectedPub} onChange={(e) => handlePubChange(e.target.value)}>
+          {Object.entries(index).map(([key, { name }]) => (
             <option key={key} value={key}>
               {name}
             </option>
           ))}
-        </Form.Select>
-        <Form.Select
-          size="sm"
+        </select>
+        <select
+          aria-label="Year"
           value={selectedYear}
-          onChange={(e) => { cachedYear = e.target.value; setSelectedYear(e.target.value) }}
-          style={{ maxWidth: "120px" }}
-          disabled={!selectedPub}
+          onChange={(e) => {
+            cachedYear = e.target.value
+            setSelectedYear(e.target.value)
+          }}
         >
           {years.map((year) => (
             <option key={year} value={year}>
-              {year === "_" ? "All" : year}
+              {year === "_" ? "Undated" : year}
             </option>
           ))}
-        </Form.Select>
-        <span className="text-muted small">{totalFiles} puzzle{totalFiles !== 1 ? "s" : ""}</span>
+        </select>
+        <span className="muted">
+          {files.length} puzzle{files.length === 1 ? "" : "s"}
+        </span>
       </div>
-      <div style={{ maxHeight: "300px", overflowY: "auto", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px" }}>
-        {files.length === 0 ? (
-          <div className="text-muted">No puzzles found</div>
-        ) : (
-          files.map((filename) => {
-            const dateMatch = filename.match(/(\d{4})-(\d{2})-(\d{2})/)
-            const label = dateMatch
-              ? new Date(`${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}`).toLocaleDateString(undefined, {
-                  year: "numeric",
-                  month: "long",
-                  day: "numeric",
-                  timeZone: "UTC",
-                })
-              : filename
-            return (
-              <button
-                key={filename}
-                className="example-button"
-                style={{ textAlign: "left" }}
-                onClick={() => handleFileClick(selectedPub, selectedYear, filename)}
-                disabled={loadingFile !== null}
-              >
-                <div className="example-title">{loadingFile === filename ? "Loading..." : label}</div>
-              </button>
-            )
-          })
-        )}
-      </div>
+      {error && <p className="error-text">{error}</p>}
+
+      {months.map(([month, days]) => (
+        <div key={month} className="gxd-month">
+          <h3>{monthName(month)}</h3>
+          <div>
+            {days.map((filename) => (
+              <FileButton key={filename} filename={filename} label={String(Number(dateIn(filename)![3]))} />
+            ))}
+          </div>
+        </div>
+      ))}
+      {undated.length > 0 && (
+        <div className="gxd-undated">
+          {undated.map((filename) => (
+            <FileButton key={filename} filename={filename} label={filename} />
+          ))}
+        </div>
+      )}
     </div>
   )
 }
+
+const dateIn = (filename: string) => filename.match(/(\d{4})-(\d{2})-(\d{2})/)
+
+/** The dated puzzles by month, `[["2024-01", ["nyt2024-01-01", ...]], ...]` */
+const groupByMonth = (files: string[]) => {
+  const months: Record<string, string[]> = {}
+  for (const file of files) {
+    const date = dateIn(file)
+    if (date) (months[`${date[1]}-${date[2]}`] ??= []).push(file)
+  }
+  return Object.entries(months).sort(([a], [b]) => a.localeCompare(b))
+}
+
+const monthName = (month: string) => new Date(`${month}-01`).toLocaleDateString(undefined, { month: "long", timeZone: "UTC" })
