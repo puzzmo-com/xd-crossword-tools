@@ -11,9 +11,8 @@ import {
   setLook,
   setProperties,
   squaresWith,
-  styleChars,
   styleLayers,
-  styleLook,
+  styleLooks,
   type Square,
 } from "../../utils/editDesign"
 import { Choice, ColorInput, Field } from "./controls"
@@ -147,7 +146,7 @@ interface LooksProps {
 /** Each of the looks in the puzzle, drawn on a square */
 export const Looks = ({ title, design, styles, media, isDark, current, onPick }: LooksProps) => {
   const theme = gridThemes[isDark ? "dark" : "light"]
-  const chars = styleChars(design).filter((char) => styleLook(design, char) && squaresWith(design, char).length)
+  const chars = Object.entries(styleLooks(design)).flatMap(([char, look]) => (look && squaresWith(design, char).length ? [char] : []))
   if (!chars.length) return null
 
   return (

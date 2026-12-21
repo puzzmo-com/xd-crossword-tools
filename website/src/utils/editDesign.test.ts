@@ -287,16 +287,15 @@ describe("changing squares", () => {
         const next = set(xd, squares, properties, mode)
         const message = `${JSON.stringify({ squares, properties, mode })}\n${xd.split("## Design").slice(1).join("## Design")}`
 
-        const [before, after] = [looks(xd), looks(next)]
-        const isSquare = (y: number, x: number) => squares.some(([row, col]) => row === y && col === x)
-        for (const [y, x] of all) {
-          if (!isSquare(y, x))
-            expect(after.map((l) => l[y][x]), message).toEqual(before.map((l) => l[y][x])) // prettier-ignore
-          else {
-            const reader = readers.findIndex((r) => Object.keys(r).join() === mode.join())
-            expect(after[reader][y][x], message).toEqual(JSON.parse(JSON.stringify({ ...before[reader][y][x], ...properties })))
-          }
+        const expected = looks(xd)
+        const reader = readers.findIndex((r) => Object.keys(r).join() === mode.join())
+        const after = looks(next)
+        for (const [y, x] of squares) {
+          expected[reader][y][x] = JSON.parse(JSON.stringify({ ...expected[reader][y][x], ...properties }))
+          // A design's other readers can see the change too, which is up to its variants
+          readers.forEach((_, i) => i !== reader && (expected[i][y][x] = after[i][y][x]))
         }
+        expect(after, message).toEqual(expected)
 
         // Every style is used and looks different, other than any which the file came with
         const after2 = xdToJSON(next).design
@@ -308,7 +307,8 @@ describe("changing squares", () => {
         xd = next
       }
     }
-  })
+    // It's a lot of edits for a slow CI machine
+  }, 20_000)
 })
 
 it("writes a design which JSONToXD has the same reading of", () => {

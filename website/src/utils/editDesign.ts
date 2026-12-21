@@ -37,15 +37,19 @@ export const styleChars = (design: Design) => [
 export const squaresWith = (design: Design, char: string) =>
   design.positions.flatMap((row, y) => row.flatMap((c, x): Square[] => (c === char ? [[y, x]] : [])))
 
-/** What a style looks like to every reader, which is the same for two styles when nobody could tell them apart. Empty for a plain square */
-export const styleLook = (design: Design, char: string) => {
-  const looks = [{}, { dark: true }, { solved: true }, { dark: true, solved: true }].map((reader) =>
-    Object.entries(designStylesFor(design, reader)[char] ?? {})
-      .map(([property, value]) => `${property}: ${/image/.test(property) ? value.trim() : value.trim().toLowerCase()}`)
-      .sort()
-      .join("; "),
-  )
-  return looks.some(Boolean) ? looks.join("\n") : ""
+/** What each style looks like to every reader, which is the same for two when nobody could tell them apart. Empty for a plain square */
+export const styleLooks = (design: Design): Record<string, string> => {
+  const readers = [{}, { dark: true }, { solved: true }, { dark: true, solved: true }].map((reader) => designStylesFor(design, reader))
+  const looks = styleChars(design).map((char) => {
+    const parts = readers.map((styles) =>
+      Object.entries(styles[char] ?? {})
+        .map(([property, value]) => `${property}: ${/image/.test(property) ? value.trim() : value.trim().toLowerCase()}`)
+        .sort()
+        .join("; "),
+    )
+    return [char, parts.some(Boolean) ? parts.join("\n") : ""]
+  })
+  return Object.fromEntries(looks)
 }
 
 /**
@@ -77,7 +81,7 @@ export const changeSquares = (xd: string, squares: Square[], change: (xd: string
     if (char !== undefined) split = copyStyle(split, char, added)
     split = change(split, added)
     const look = xdToJSON(split).design!
-    if (!styleLook(look, added)) {
+    if (!styleLooks(look)[added]) {
       if (char !== undefined) xd = paint(xd, group, undefined)
       continue
     }
@@ -105,9 +109,10 @@ export const setLook = (xd: string, squares: Square[], char: string | undefined)
 /** Removes a style which can't be told apart from another, or from a plain square */
 const mergeStyle = (xd: string, char: string) => {
   const { design } = xdToJSON(xd)
-  if (!design || !styleChars(design).includes(char)) return xd
-  const look = styleLook(design, char)
-  const same = look && styleChars(design).find((c) => c !== char && styleLook(design, c) === look)
+  const looks = design ? styleLooks(design) : {}
+  if (!design || !(char in looks)) return xd
+  const look = looks[char]
+  const same = look && Object.keys(looks).find((c) => c !== char && looks[c] === look)
   if (same) return removeStyle(paint(xd, squaresWith(design, char), same), char)
   return look ? xd : removeStyle(xd, char)
 }
