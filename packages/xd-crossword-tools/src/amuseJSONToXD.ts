@@ -1,6 +1,6 @@
 import { JSONToXD } from "./JSONtoXD"
 import type { Clue, Position as CluePosition, CrosswordJSON, Report, TileDesignFlags } from "xd-crossword-tools-parser"
-import { serializeRebusRule } from "xd-crossword-tools-parser"
+import { serializeRebusRule, serializeXDown } from "xd-crossword-tools-parser"
 
 import type { CellInfo, PlacedWord, AmuseTopLevel, PublishTimeZone } from "./amuseJSONToXD.types.d.ts"
 
@@ -376,6 +376,7 @@ export function convertAmuseToCrosswordJSON(amuseJson: AmuseTopLevel): Crossword
  * - <u> → {_text_}
  * - <s>, <strike>, <del> → {-text-}
  * - <a href="url">text</a> → {@text | href: url@}
+ * - <img src="url" alt="alt" /> → {!alt | src: url!}
  * - <span> tags are removed (unwrapped)
  * - Unsupported tags cause an exception
  */
@@ -415,15 +416,19 @@ export function convertHtmlToXdMarkup(html: string | undefined): string {
     // Links: <a href="url">text</a> → {@text | href: url@}
     { from: /<a\s+[^>]*href\s*=\s*["']([^"']*)["'][^>]*>([^<>]*)<\/a>/g, to: "{@$2 | href: $1@}" },
 
-    // Images: <img src="url" alt="alt" /> → {!alt | src: url!} (inline image)
-    { from: /<img\s+[^>]*src\s*=\s*["']([^"']*)["'][^>]*(?:alt\s*=\s*["']([^"']*)["'][^>]*)?[^>]*\/?>/g, to: "{!$2 | src: $1!}" },
-
     // Block elements: <div>, <p> → newlines (strip tags but preserve content)
     { from: /<\/?(?:div|p)(?:\s[^>]*)?>/g, to: "\n" },
 
     // Line breaks: <br> → newlines
     { from: /<br\s*\/?>/g, to: "\n" },
   ]
+
+  // Images: <img src="url" alt="alt" /> → {!alt | src: url!} (inline image)
+  // These go first, so that an image can be inside a link or a styled span
+  result = result.replace(/<img\b[^>]*>/g, (tag) => {
+    const attribute = (name: string) => tag.match(new RegExp(`\\s${name}\\s*=\\s*(["'])(.*?)\\1`, "is"))?.[2] ?? ""
+    return serializeXDown([["img", attribute("src"), attribute("alt"), false]])
+  })
 
   // Apply conversions
   for (const conversion of conversions) {

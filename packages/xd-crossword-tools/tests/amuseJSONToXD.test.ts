@@ -644,6 +644,42 @@ describe("cell colors", () => {
   })
 })
 
+describe("images in clues", () => {
+  const withClue = (clue: string) => {
+    const json: AmuseTopLevel = JSON.parse(JSON.stringify(colorAmuseExample))
+    json.data.attributes.amuse_data.placedWords[0].clue.clue = clue
+    return json
+  }
+
+  it.each([
+    ["src first", `<img src="https://a.com/cat.png" alt="A cat"/>`, "https://a.com/cat.png", "A cat"],
+    ["alt first", `<img class="big" alt="A cat" src="https://a.com/cat.png">`, "https://a.com/cat.png", "A cat"],
+    ["no alt", `<img src="https://a.com/cat.png">`, "https://a.com/cat.png", ""],
+    ["an apostrophe in the alt", `<img src="https://a.com/cat.png" alt="A cat's toy">`, "https://a.com/cat.png", "A cat's toy"],
+    ["a data URI", `<img src="data:image/png;base64,iVBORw0KGgo=" alt="A cat">`, "data:image/png;base64,iVBORw0KGgo=", "A cat"],
+  ])("converts an image with %s", (_, html, src, alt) => {
+    const xd = amuseToXD(withClue(`Who is ${html}?`))
+    const json = xdToJSON(xd)
+    expect(json.report.errors).toEqual([])
+    expect(json.report.warnings).toEqual([])
+
+    const clue = [...json.clues.across, ...json.clues.down][0]
+    expect(clue.display).toEqual([
+      ["text", "Who is "],
+      ["img", src, alt, false],
+      ["text", "?"],
+    ])
+
+    // The clues survive xd -> AST -> xd
+    expect(JSONToXD(json).split("## Clues")[1]).toEqual(xd.split("## Clues")[1])
+  })
+
+  it("converts an image inside a link", () => {
+    const xd = amuseToXD(withClue(`<a href="https://a.com"><img src="https://a.com/cat.png" alt="A cat"></a>`))
+    expect(xd).toContain("{@{!A cat | src: https://a.com/cat.png!} | href: https://a.com@}")
+  })
+})
+
 describe("the minion puzzle", () => {
   // A real-world stress test: a 19x21 grid where every playable cell is colored
   // (the design section draws a minion), plus emoji-heavy clues and clues
