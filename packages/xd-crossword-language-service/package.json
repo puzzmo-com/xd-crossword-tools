@@ -1,6 +1,6 @@
 {
   "name": "xd-crossword-language-service",
-  "version": "15.0.0-beta.10",
+  "version": "15.0.0-beta.11",
   "description": "Diagnostics, hovers, completions, quick fixes and more for editing xd v4 crossword files, with a Monaco adapter",
   "license": "MIT",
   "main": "dist/index.js",
