@@ -109,7 +109,7 @@ export function compareBetas(a: string, b: string): number {
   return index === -1 ? 0 : x[index] - y[index]
 }
 
-/** The highest `-beta.N` version of a package on npm, betas go out on the `next` tag so it isn't `latest` */
+/** The highest `-beta.N` version of a package on npm, `latest` could be a stable release */
 export async function latestBeta(name: string): Promise<{ version: string; tarball: string } | undefined> {
   const response = await fetch(`https://registry.npmjs.org/${name}`, { headers: { accept: "application/vnd.npm.install-v1+json" } })
   if (response.status === 404) return undefined

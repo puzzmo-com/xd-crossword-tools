@@ -1,6 +1,7 @@
 {
   "name": "xd-crossword-tools-parser",
   "version": "15.0.0-beta.10",
+  "license": "MIT",
   "main": "dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
@@ -8,9 +9,7 @@
   "scripts": {
     "build": "tsup src/index.ts --dts --format esm,cjs",
     "dev": "tsup src/index.ts --dts --format esm,cjs --watch",
-    "type-check": "tsc --noEmit",
-    "prepublishOnly": "cp ../../README.md ./README.md",
-    "postpublish": "rm ./README.md"
+    "type-check": "tsc --noEmit"
   },
   "repository": {
     "type": "git",
