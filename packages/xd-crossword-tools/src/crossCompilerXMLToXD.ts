@@ -1,6 +1,8 @@
-import { Clue, CrosswordJSON, Tile } from "xd-crossword-tools-parser"
+import { parseXDown, serializeXDown } from "xd-crossword-tools-parser"
+import { Clue, CrosswordJSON, Tile, TileDesignFlags, serializeRebusRule } from "xd-crossword-tools-parser"
 import { JSONToXD } from "./JSONtoXD"
 import { XMLParser } from "fast-xml-parser"
+import { CellPosition, cellsFromRanges } from "./utils/cellRanges"
 
 // -- fast-xml-parser preserveOrder helpers (mirrors jpzToXD) --
 type FxpNode = { [key: string]: any }
@@ -74,11 +76,11 @@ function convertNodesToXDMarkup(nodes: FxpNode[]): string {
     if (tag === "img") {
       const src = attr(node, "src") ?? ""
       const alt = attr(node, "alt") ?? ""
-      result += alt ? `{![${src}|${alt}]!}` : `{![${src}]!}`
+      result += serializeXDown([["img", src, alt, false]])
     } else if (tag === "a") {
       const href = attr(node, "href") ?? ""
       const text = convertNodesToXDMarkup(children)
-      result += `{@${text}|${href}@}`
+      result += serializeXDown([["link", text, href, parseXDown(text)]])
     } else if (tag === "br") {
       result += " "
     } else if (tag in tagMap) {
@@ -92,18 +94,9 @@ function convertNodesToXDMarkup(nodes: FxpNode[]): string {
   return result
 }
 
-/** Parses an attribute like "1-6" or "5" into [start, end] (1-based, inclusive). */
-function parseRange(raw: string | undefined): [number, number] | undefined {
-  if (!raw) return undefined
-  const parts = raw.split("-").map((p) => parseInt(p, 10))
-  if (parts.some((n) => Number.isNaN(n))) return undefined
-  if (parts.length === 1) return [parts[0], parts[0]]
-  return [parts[0], parts[1]]
-}
-
 interface ResolvedWord {
   /** 0-based cell positions (col, row) in order along the word. */
-  cells: Array<{ col: number; row: number }>
+  cells: CellPosition[]
   /** Optional explicit display solution (e.g. "lady chatterleys lover"). */
   solution?: string
   /** Whether the word is flagged as part of a puzzle theme. */
@@ -113,40 +106,24 @@ interface ResolvedWord {
 }
 
 function resolveWord(wordEl: FxpNode): ResolvedWord | undefined {
-  const xRange = parseRange(attr(wordEl, "x"))
-  const yRange = parseRange(attr(wordEl, "y"))
   const solution = attr(wordEl, "solution")
   const isTheme = attr(wordEl, "is-theme") === "true"
 
   // Explicit <cells x= y=/> children take precedence (matches the jpz style usage).
   const cellChildren = filterChildren(nodeChildren(wordEl), "cells")
-  if (cellChildren.length > 0) {
-    const cells = cellChildren.map((c) => ({
-      col: parseInt(attr(c, "x")!, 10) - 1,
-      row: parseInt(attr(c, "y")!, 10) - 1,
-    }))
-    const allSameRow = cells.every((c) => c.row === cells[0].row)
-    const allSameCol = cells.every((c) => c.col === cells[0].col)
-    const direction: "across" | "down" = allSameCol && !allSameRow ? "down" : "across"
-    return { cells, solution, isTheme, direction }
-  }
+  const cells =
+    cellChildren.length > 0
+      ? cellChildren.map((c) => ({
+          col: parseInt(attr(c, "x")!, 10) - 1,
+          row: parseInt(attr(c, "y")!, 10) - 1,
+        }))
+      : cellsFromRanges(attr(wordEl, "x"), attr(wordEl, "y"))
+  if (!cells) return undefined
 
-  if (!xRange || !yRange) return undefined
-
-  const cells: Array<{ col: number; row: number }> = []
-  if (xRange[0] !== xRange[1] && yRange[0] === yRange[1]) {
-    for (let x = xRange[0]; x <= xRange[1]; x++) cells.push({ col: x - 1, row: yRange[0] - 1 })
-    return { cells, solution, isTheme, direction: "across" }
-  }
-  if (yRange[0] !== yRange[1] && xRange[0] === xRange[1]) {
-    for (let y = yRange[0]; y <= yRange[1]; y++) cells.push({ col: xRange[0] - 1, row: y - 1 })
-    return { cells, solution, isTheme, direction: "down" }
-  }
-  // Single cell or diagonal — treat as across by default.
-  for (let x = xRange[0]; x <= xRange[1]; x++) {
-    for (let y = yRange[0]; y <= yRange[1]; y++) cells.push({ col: x - 1, row: y - 1 })
-  }
-  return { cells, solution, isTheme, direction: "across" }
+  const allSameRow = cells.every((c) => c.row === cells[0].row)
+  const allSameCol = cells.every((c) => c.col === cells[0].col)
+  const direction: "across" | "down" = allSameCol && !allSameRow ? "down" : "across"
+  return { cells, solution, isTheme, direction }
 }
 
 /**
@@ -271,7 +248,6 @@ export function crossCompilerXMLToXD(xmlString: string): string {
   // Track decorative cell features so we can render a single Design section.
   type CellDecor = { left?: boolean; top?: boolean; circle?: boolean }
   const cellDecor: { [key: string]: CellDecor } = {}
-  let hasAnyBars = false
   let hasAnyCircle = false
 
   // Pre-filled letters become a sparse Start grid.
@@ -308,12 +284,10 @@ export function crossCompilerXMLToXD(xmlString: string): string {
 
     // Bars
     if (attr(cell, "left-bar") === "true" || attr(cell, "top-bar") === "true") {
-      meta.form = "barred"
       const key = `${y},${x}`
       if (!cellDecor[key]) cellDecor[key] = {}
       if (attr(cell, "left-bar") === "true") cellDecor[key].left = true
       if (attr(cell, "top-bar") === "true") cellDecor[key].top = true
-      hasAnyBars = true
     }
 
     // Circles
@@ -387,17 +361,17 @@ export function crossCompilerXMLToXD(xmlString: string): string {
 
     // Splits: prefer the word's explicit solution (e.g. "rear-view"), otherwise
     // fall back to the clue's format attribute (e.g. "4-4").
+    const format = attr(clueEl, "format")?.trim()
     let splits: number[] = []
     if (word.solution) {
       splits = splitsFromSolution(word.solution, wordTiles.length)
     }
-    if (splits.length === 0) {
-      const format = attr(clueEl, "format")
-      if (format) splits = splitsFromFormat(format, wordTiles.length)
+    if (splits.length === 0 && format) {
+      splits = splitsFromFormat(format, wordTiles.length)
     }
     if (splits.length > 0) anySplits = true
 
-    // Per-clue metadata (citation, hint URL, tags, theme flag).
+    // Per-clue metadata (citation, hint URL, tags, theme flag, enumeration...).
     const metadata: Record<string, string> = {}
     const citation = attr(clueEl, "citation")
     if (citation) metadata.citation = citation
@@ -406,12 +380,14 @@ export function crossCompilerXMLToXD(xmlString: string): string {
     const tags = attr(clueEl, "tags")
     if (tags) metadata.tags = tags
     if (word.isTheme) metadata.theme = "true"
+    if (format && format !== String(answer.length)) metadata.enumeration = format
 
     const first = word.cells[0]
     const clue: Clue = {
       number,
       body,
       answer: answer.toUpperCase(),
+      answers: [{ answer: answer.toUpperCase(), ...(splits.length > 0 && { splits }) }],
       position: { col: first.col, index: first.row },
       direction: word.direction === "across" ? "across" : "down",
       display: [],
@@ -428,41 +404,36 @@ export function crossCompilerXMLToXD(xmlString: string): string {
   clues.across.sort((a, b) => a.number - b.number)
   clues.down.sort((a, b) => a.number - b.number)
 
-  // Build a unified Design section covering bars and circles.
-  let design: CrosswordJSON["design"] | undefined
-  if (hasAnyBars || hasAnyCircle) {
-    const styleMap = new Map<string, string>()
-    const positions: string[][] = Array.from({ length: gridHeight }, () => Array(gridWidth).fill(""))
-    let styleLetterCode = 65 // 'A'
+  // Bars go on the tiles, which JSONToXD writes as a '## Bars' section, and circles go in the design
+  for (const [cellKey, decor] of Object.entries(cellDecor)) {
+    const [y, x] = cellKey.split(",").map(Number)
+    const tile = tiles[y]?.[x]
+    if (!tile || tile.type === "blank" || !(decor.left || decor.top)) continue
+    const flags: TileDesignFlags[] = []
+    if (decor.left) flags.push("bar-left")
+    if (decor.top) flags.push("bar-top")
+    tile.design = flags
+  }
 
+  let design: CrosswordJSON["design"] | undefined
+  if (hasAnyCircle) {
+    const positions: string[][] = Array.from({ length: gridHeight }, () => Array(gridWidth).fill(""))
     for (const [cellKey, decor] of Object.entries(cellDecor)) {
       const [y, x] = cellKey.split(",").map(Number)
-      const styleKey = `${decor.left ? "L" : ""}${decor.top ? "T" : ""}${decor.circle ? "C" : ""}`
-      if (!styleKey) continue
-      if (!styleMap.has(styleKey)) styleMap.set(styleKey, String.fromCharCode(styleLetterCode++))
-      positions[y][x] = styleMap.get(styleKey)!
+      if (decor.circle) positions[y][x] = "O"
     }
-
-    const styles: { [key: string]: { [prop: string]: string } } = {}
-    for (const [styleKey, letter] of styleMap) {
-      const styleObj: { [prop: string]: string } = {}
-      if (styleKey.includes("L")) styleObj["bar-left"] = "true"
-      if (styleKey.includes("T")) styleObj["bar-top"] = "true"
-      if (styleKey.includes("C")) styleObj["background"] = "circle"
-      styles[letter] = styleObj
-    }
-
-    design = { styles, positions }
+    design = { styles: { O: { decoration: "circle" } }, positions }
   }
 
   // Rebus map goes through meta.rebus, joined as "0=AB 1=CD".
   if (Object.keys(rebuses).length > 0) {
     meta.rebus = Object.entries(rebuses)
-      .map(([symbol, word]) => `${symbol}=${word}`)
+      .map(([symbol, word]) => serializeRebusRule({ keys: [symbol], options: [[word]] }))
       .join(" ")
   }
 
   const crosswordJSON: CrosswordJSON = {
+    metaDisplay: {},
     meta,
     tiles,
     clues,

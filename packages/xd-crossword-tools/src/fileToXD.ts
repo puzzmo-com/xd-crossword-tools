@@ -6,6 +6,7 @@ import { acrossTextToXD } from "./acrossTextToXD"
 import { amuseToXD } from "./amuseJSONToXD"
 import { decodePuzzleMeHTML } from "./puzzleMeDecode"
 import { ipuzToXD } from "./ipuzToXD"
+import { migrateXDToV4 } from "xd-crossword-migrator"
 
 /** The different crossword file formats that {@link fileToXD} knows how to convert into xd. */
 export type CrosswordFileFormat =
@@ -20,7 +21,7 @@ export type CrosswordFileFormat =
   | "ipuz"
 
 export interface FileToXDResult {
-  /** The converted (or, for a `.xd` input, verbatim) xd document. */
+  /** The converted xd document, an `.xd` input is migrated to v4 with `migrateXDToV4`. */
   xd: string
   /** The format we detected the input to be. */
   format: CrosswordFileFormat
@@ -60,7 +61,7 @@ export async function fileToXD(filename: string, content: FileToXDContent): Prom
 
   switch (format) {
     case "xd":
-      return { xd: normalized.getText(), format }
+      return { xd: migrateXD(normalized.getText()), format }
     case "jpz":
       return { xd: jpzToXD(normalized.getText()), format }
     case "puz":
@@ -151,6 +152,15 @@ function looksLikePuz(bytes: Uint8Array): boolean {
 }
 
 // --- Conversions needing a little glue --------------------------------------
+
+/** An .xd file may be pre-v4, which the parser would misread, so it's migrated as puzToXD does with an embedded one */
+function migrateXD(xd: string): string {
+  try {
+    return migrateXDToV4(xd)
+  } catch {
+    return xd
+  }
+}
 
 function amuseFromJSON(jsonText: string): string {
   let json: any

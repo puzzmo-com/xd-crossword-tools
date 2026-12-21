@@ -1,3 +1,4 @@
+import { spellLetterTile } from "xd-crossword-tools-parser"
 import type { CrosswordJSON, Clue, Tile, Report } from "xd-crossword-tools-parser"
 
 export function validateClueAnswersMatchGrid(json: CrosswordJSON): Report[] {
@@ -6,6 +7,9 @@ export function validateClueAnswersMatchGrid(json: CrosswordJSON): Report[] {
   const splitChar = json.meta.splitCharacter || "|"
 
   for (const clue of allClues) {
+    // A clue with no answer, or an empty one, has nothing to compare
+    if (!clue.answer) continue
+
     // Skip clues with Schrödinger squares for now (TODO)
     const hasSchrodinger = clue.tiles.some((tile) => tile.type === "schrodinger")
     if (hasSchrodinger) continue
@@ -51,7 +55,7 @@ function buildAnswerFromTiles(tiles: Tile[]): string {
     .map((tile) => {
       switch (tile.type) {
         case "letter":
-          return tile.letter
+          return spellLetterTile(tile)
         case "blank":
           return "" // This shouldn't happen in a valid clue
         case "rebus":

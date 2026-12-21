@@ -31,8 +31,17 @@ jobs:
       - name: Build parser
         run: yarn workspace xd-crossword-tools-parser build
 
+      - name: Build migrator
+        run: yarn workspace xd-crossword-migrator build
+
       - name: Build lib
         run: yarn workspace xd-crossword-tools build
+
+      - name: Build language service
+        run: yarn workspace xd-crossword-language-service build
+
+      - name: Build language server
+        run: yarn workspace xd-crossword-language-server build
 
       - name: Type check
         run: yarn type-check
@@ -48,22 +57,61 @@ jobs:
 
           # Check xd-crossword-tools-parser
           PARSER_LOCAL=$(cd packages/xd-crossword-tools-parser && node -p "require('./package.json').version")
-          PARSER_REMOTE=$(npm view xd-crossword-tools-parser version 2>/dev/null || echo "0.0.0")
-          echo "Parser: Local=$PARSER_LOCAL, Remote=$PARSER_REMOTE"
+          # Look up this exact version, comparing against 'latest' would re-publish prereleases forever
+          PARSER_PUBLISHED=$(npm view "xd-crossword-tools-parser@$PARSER_LOCAL" version 2>/dev/null || true)
+          echo "Parser: Local=$PARSER_LOCAL, Published=${PARSER_PUBLISHED:-no}"
 
-          if [ "$PARSER_LOCAL" != "$PARSER_REMOTE" ]; then
-            echo "xd-crossword-tools-parser needs publishing: $PARSER_LOCAL > $PARSER_REMOTE"
+          if [ -z "$PARSER_PUBLISHED" ]; then
+            echo "xd-crossword-tools-parser needs publishing: $PARSER_LOCAL"
             NEEDS_PUBLISH="$NEEDS_PUBLISH parser"
+          fi
+
+          # Check xd-crossword-migrator
+          MIGRATOR_LOCAL=$(cd packages/xd-crossword-migrator && node -p "require('./package.json').version")
+          MIGRATOR_PUBLISHED=$(npm view "xd-crossword-migrator@$MIGRATOR_LOCAL" version 2>/dev/null || true)
+          echo "Migrator: Local=$MIGRATOR_LOCAL, Published=${MIGRATOR_PUBLISHED:-no}"
+
+          if [ -z "$MIGRATOR_PUBLISHED" ]; then
+            echo "xd-crossword-migrator needs publishing: $MIGRATOR_LOCAL"
+            NEEDS_PUBLISH="$NEEDS_PUBLISH migrator"
           fi
 
           # Check xd-crossword-tools
           TOOLS_LOCAL=$(cd packages/xd-crossword-tools && node -p "require('./package.json').version")
-          TOOLS_REMOTE=$(npm view xd-crossword-tools version 2>/dev/null || echo "0.0.0")
-          echo "Tools: Local=$TOOLS_LOCAL, Remote=$TOOLS_REMOTE"
+          # Look up this exact version, comparing against 'latest' would re-publish prereleases forever
+          TOOLS_PUBLISHED=$(npm view "xd-crossword-tools@$TOOLS_LOCAL" version 2>/dev/null || true)
+          echo "Tools: Local=$TOOLS_LOCAL, Published=${TOOLS_PUBLISHED:-no}"
 
-          if [ "$TOOLS_LOCAL" != "$TOOLS_REMOTE" ]; then
-            echo "xd-crossword-tools needs publishing: $TOOLS_LOCAL > $TOOLS_REMOTE"
+          if [ -z "$TOOLS_PUBLISHED" ]; then
+            echo "xd-crossword-tools needs publishing: $TOOLS_LOCAL"
             NEEDS_PUBLISH="$NEEDS_PUBLISH tools"
+          fi
+
+          # Check xd-crossword-language-service
+          SERVICE_LOCAL=$(cd packages/xd-crossword-language-service && node -p "require('./package.json').version")
+          SERVICE_PUBLISHED=$(npm view "xd-crossword-language-service@$SERVICE_LOCAL" version 2>/dev/null || true)
+          echo "Language service: Local=$SERVICE_LOCAL, Published=${SERVICE_PUBLISHED:-no}"
+
+          if [ -z "$SERVICE_PUBLISHED" ]; then
+            echo "xd-crossword-language-service needs publishing: $SERVICE_LOCAL"
+            NEEDS_PUBLISH="$NEEDS_PUBLISH language-service"
+          fi
+
+          # Check xd-crossword-language-server
+          SERVER_LOCAL=$(cd packages/xd-crossword-language-server && node -p "require('./package.json').version")
+          SERVER_PUBLISHED=$(npm view "xd-crossword-language-server@$SERVER_LOCAL" version 2>/dev/null || true)
+          echo "Language server: Local=$SERVER_LOCAL, Published=${SERVER_PUBLISHED:-no}"
+
+          if [ -z "$SERVER_PUBLISHED" ]; then
+            echo "xd-crossword-language-server needs publishing: $SERVER_LOCAL"
+            NEEDS_PUBLISH="$NEEDS_PUBLISH language-server"
+          fi
+
+          # Prereleases (e.g. 15.0.0-beta.0) go to the 'next' dist-tag so 'latest' doesn't move
+          if [[ "$PARSER_LOCAL" == *-* ]]; then
+            echo "dist-tag=next" >> $GITHUB_OUTPUT
+          else
+            echo "dist-tag=latest" >> $GITHUB_OUTPUT
           fi
 
           if [ -n "$NEEDS_PUBLISH" ]; then
@@ -78,7 +126,19 @@ jobs:
         if: steps.check-versions.outputs.should-publish == 'true' && contains(steps.check-versions.outputs.packages-to-publish, 'parser')
         working-directory: packages/xd-crossword-tools-parser
         run: |
-          npm publish --provenance --access public
+          npm publish --provenance --access public --tag ${{ steps.check-versions.outputs.dist-tag }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      # The migrator goes before the tools, which depend on it
+      - name: Publish xd-crossword-migrator
+        if: steps.check-versions.outputs.should-publish == 'true' && contains(steps.check-versions.outputs.packages-to-publish, 'migrator')
+        working-directory: packages/xd-crossword-migrator
+        run: |
+          # Convert workspace: ranges to the versions of those packages, npm doesn't know them
+          node ../../scripts/resolve-workspace-ranges.mjs .
+          npm publish --provenance --access public --tag ${{ steps.check-versions.outputs.dist-tag }}
+          git checkout -- package.json
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
@@ -86,12 +146,33 @@ jobs:
         if: steps.check-versions.outputs.should-publish == 'true' && contains(steps.check-versions.outputs.packages-to-publish, 'tools')
         working-directory: packages/xd-crossword-tools
         run: |
-          # Convert workspace:* dependency to actual version number
-          PARSER_VERSION=$(cd ../xd-crossword-tools-parser && node -p "require('./package.json').version")
-          sed -i.bak "s/\"xd-crossword-tools-parser\": \"workspace:\*\"/\"xd-crossword-tools-parser\": \"^$PARSER_VERSION\"/" package.json
-          npm publish --provenance --access public
-          # Restore original package.json
-          mv package.json.bak package.json
+          # Convert workspace: ranges to the versions of those packages, npm doesn't know them
+          node ../../scripts/resolve-workspace-ranges.mjs .
+          npm publish --provenance --access public --tag ${{ steps.check-versions.outputs.dist-tag }}
+          git checkout -- package.json
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      # The language service needs the parser and the migrator, and the server needs the service
+      - name: Publish xd-crossword-language-service
+        if: steps.check-versions.outputs.should-publish == 'true' && contains(steps.check-versions.outputs.packages-to-publish, 'language-service')
+        working-directory: packages/xd-crossword-language-service
+        run: |
+          # Convert workspace: ranges to the versions of those packages, npm doesn't know them
+          node ../../scripts/resolve-workspace-ranges.mjs .
+          npm publish --provenance --access public --tag ${{ steps.check-versions.outputs.dist-tag }}
+          git checkout -- package.json
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish xd-crossword-language-server
+        if: steps.check-versions.outputs.should-publish == 'true' && contains(steps.check-versions.outputs.packages-to-publish, 'language-server')
+        working-directory: packages/xd-crossword-language-server
+        run: |
+          # Convert workspace: ranges to the versions of those packages, npm doesn't know them
+          node ../../scripts/resolve-workspace-ranges.mjs .
+          npm publish --provenance --access public --tag ${{ steps.check-versions.outputs.dist-tag }}
+          git checkout -- package.json
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
@@ -99,6 +180,11 @@ jobs:
         if: steps.check-versions.outputs.should-publish == 'true'
         run: |
           VERSION=$(node -p "require('./package.json').version")
+          # A release which only adds new packages is at a version which already has its tag
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "v$VERSION is already tagged"
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git tag -a "v$VERSION" -m "Release v$VERSION"

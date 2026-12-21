@@ -32,8 +32,17 @@ jobs:
       - name: Build parser
         run: yarn workspace xd-crossword-tools-parser build
 
+      - name: Build migrator
+        run: yarn workspace xd-crossword-migrator build
+
       - name: Build lib
         run: yarn workspace xd-crossword-tools build
+
+      - name: Build language service
+        run: yarn workspace xd-crossword-language-service build
+
+      - name: Build language server
+        run: yarn workspace xd-crossword-language-server build
 
       - name: Type check
         run: yarn type-check
@@ -62,8 +71,14 @@ jobs:
       - name: Build parser
         run: yarn workspace xd-crossword-tools-parser build
 
+      - name: Build migrator
+        run: yarn workspace xd-crossword-migrator build
+
       - name: Build lib
         run: yarn workspace xd-crossword-tools build
+
+      - name: Build language service
+        run: yarn workspace xd-crossword-language-service build
 
       - name: Build website
         run: |

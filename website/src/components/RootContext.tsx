@@ -3,15 +3,9 @@ import lzstring, { decompressFromEncodedURIComponent } from "lz-string"
 
 import React from "react"
 
-import {
-  CrosswordJSON,
-  editorInfoAtCursor,
-  xdToJSON,
-  runLinterForClue,
-  validateClueAnswersMatchGrid,
-  PositionInfo,
-  Report,
-} from "xd-crossword-tools"
+import { CrosswordJSON, editorInfoAtCursor, PositionInfo } from "xd-crossword-tools"
+import type { Diagnostic } from "xd-crossword-language-service"
+import { xdService } from "../languageService"
 
 import { defaultExampleXD } from "../exampleXDs"
 // eslint-disable-next-line no-var
@@ -26,7 +20,8 @@ export const RootContext = createContext<{
   lastFileContext: { content: string | object; filename: string } | null
   setLastFileContext: (file: { content: string | object; filename: string }) => void
 
-  validationReports: Report[]
+  /** Everything the language service finds in the file */
+  diagnostics: Diagnostic[]
   cursorInfo: PositionInfo | null
   setCursorInfo: (info: PositionInfo | null) => void
 }>({
@@ -39,7 +34,7 @@ export const RootContext = createContext<{
   lastFileContext: null,
   setLastFileContext: () => {},
 
-  validationReports: [],
+  diagnostics: [],
   cursorInfo: null,
   setCursorInfo: () => {},
 })
@@ -53,42 +48,10 @@ export const RootProvider = ({ children }: React.PropsWithChildren<object>) => {
     return fromParams ? decompressFromEncodedURIComponent(fromParams) : localData || defaultExampleXD.xd
   })
 
-  const [crosswordJSON, editorInfo, validationReports] = useMemo(() => {
-    try {
-      const state = xdToJSON(xd, true, true)
-      const editorInfo = editorInfoAtCursor(state)
-
-      // Run validation
-      const reports: Report[] = []
-
-      // Add existing parser reports if available
-      if (state.report?.errors) {
-        reports.push(...state.report.errors)
-      }
-
-      // Run linter for each clue
-      for (const clue of state.clues.across) {
-        reports.push(...runLinterForClue(clue, "across", state))
-      }
-      for (const clue of state.clues.down) {
-        reports.push(...runLinterForClue(clue, "down", state))
-      }
-
-      // Run grid validation
-      reports.push(...validateClueAnswersMatchGrid(state))
-
-      return [state, editorInfo, reports] as const
-    } catch (error) {
-      // Create a validation report for the parsing error
-      const errorReport: Report = {
-        type: "syntax",
-        message: error instanceof Error ? error.message : "Failed to parse XD content",
-        position: { col: 0, index: 0 },
-        length: -1,
-      }
-
-      return [null, null, [errorReport] as Report[]] as const
-    }
+  // The language service reads the file in strict mode with the editor info, the same as the editor needs
+  const [crosswordJSON, editorInfo, diagnostics] = useMemo(() => {
+    const state = xdService.getDocument(xd).json ?? null
+    return [state, state && editorInfoAtCursor(state), xdService.getDiagnostics(xd)] as const
   }, [xd])
 
   const [lastFileContext, setLastFileContext] = useState<{ content: string | object; filename: string } | null>(null)
@@ -118,7 +81,7 @@ export const RootProvider = ({ children }: React.PropsWithChildren<object>) => {
         editorInfo,
         lastFileContext,
         setLastFileContext,
-        validationReports,
+        diagnostics,
         cursorInfo,
         setCursorInfo,
       }}

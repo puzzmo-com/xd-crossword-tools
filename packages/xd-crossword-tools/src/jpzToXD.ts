@@ -1,7 +1,9 @@
-import { Clue, CrosswordJSON, Tile } from "xd-crossword-tools-parser"
+import { parseXDown, serializeXDown } from "xd-crossword-tools-parser"
+import { Clue, CrosswordJSON, Tile, TileDesignFlags } from "xd-crossword-tools-parser"
 import { JSONToXD } from "./JSONtoXD"
 import { XMLParser } from "fast-xml-parser"
 import { LetterTile } from "xd-crossword-tools-parser"
+import { cellsFromRanges } from "./utils/cellRanges"
 
 // -- fast-xml-parser preserveOrder helpers --
 // With preserveOrder: true, each node is an object like:
@@ -87,11 +89,11 @@ function convertNodesToXDMarkup(nodes: FxpNode[]): string {
     if (tag === "img") {
       const src = attr(node, "src") ?? ""
       const alt = attr(node, "alt") ?? ""
-      result += alt ? `{![${src}|${alt}]!}` : `{![${src}]!}`
+      result += serializeXDown([["img", src, alt, false]])
     } else if (tag === "a") {
       const href = attr(node, "href") ?? ""
       const text = convertNodesToXDMarkup(children)
-      result += `{@${text}|${href}@}`
+      result += serializeXDown([["link", text, href, parseXDown(text)]])
     } else if (tag in tagMap) {
       const { open, close } = tagMap[tag]
       result += `${open}${convertNodesToXDMarkup(children)}${close}`
@@ -108,7 +110,8 @@ const fxpParser = new XMLParser({
   preserveOrder: true,
   ignoreAttributes: false,
   attributeNamePrefix: "",
-  processEntities: false,
+  processEntities: true,
+  htmlEntities: true,
   trimValues: false,
 })
 
@@ -170,7 +173,6 @@ export function jpzToXD(xmlString: string): string {
 
   // Track cells with bars and their combinations
   const cellBars: { [key: string]: { left?: boolean; top?: boolean } } = {}
-  let hasAnyBars = false
 
   const gridChildren = nodeChildren(gridEl)
   for (const cell of filterChildren(gridChildren, "cell")) {
@@ -180,10 +182,6 @@ export function jpzToXD(xmlString: string): string {
     if (attr(cell, "type") === "block") {
       tiles[y][x] = { type: "blank" }
     } else {
-      // Check if there are any definitions for bars
-      const barAttributes = ["left-bar", "right-bar", "top-bar", "bottom-bar"]
-      if (barAttributes.some((a) => attr(cell, a) === "true")) meta.form = "barred"
-
       const tile: LetterTile = {
         type: "letter",
         letter: attr(cell, "solution") ?? "?", // Use '?' if solution missing
@@ -198,11 +196,9 @@ export function jpzToXD(xmlString: string): string {
       const bars: { left?: boolean; top?: boolean } = {}
       if (attr(cell, "left-bar") === "true") {
         bars.left = true
-        hasAnyBars = true
       }
       if (attr(cell, "top-bar") === "true") {
         bars.top = true
-        hasAnyBars = true
       }
 
       // Note: right-bar and bottom-bar are converted to left-bar and top-bar on adjacent cells
@@ -211,13 +207,11 @@ export function jpzToXD(xmlString: string): string {
         const key = `${y},${x + 1}`
         if (!cellBars[key]) cellBars[key] = {}
         cellBars[key].left = true
-        hasAnyBars = true
       }
       if (attr(cell, "bottom-bar") === "true" && y < gridHeight - 1) {
         const key = `${y + 1},${x}`
         if (!cellBars[key]) cellBars[key] = {}
         cellBars[key].top = true
-        hasAnyBars = true
       }
 
       if (bars.left || bars.top) {
@@ -239,12 +233,14 @@ export function jpzToXD(xmlString: string): string {
   for (const wordEl of wordEls) {
     const wordID = attr(wordEl, "id")!
     const cellsEls = filterChildren(nodeChildren(wordEl), "cells")
+    const cells =
+      cellsEls.length > 0
+        ? cellsEls.map((c) => ({ col: parseInt(attr(c, "x")!, 10) - 1, row: parseInt(attr(c, "y")!, 10) - 1 }))
+        : (cellsFromRanges(attr(wordEl, "x"), attr(wordEl, "y")) ?? [])
     let answer = ""
 
-    for (const cellEl of cellsEls) {
-      const x = parseInt(attr(cellEl, "x")!, 10) - 1
-      const y = parseInt(attr(cellEl, "y")!, 10) - 1
-      const tile = tiles[y][x]
+    for (const { col, row } of cells) {
+      const tile = tiles[row][col]
       if (tile.type === "letter") {
         answer += tile.letter
       }
@@ -271,7 +267,10 @@ export function jpzToXD(xmlString: string): string {
 
       // Convert the clue's child nodes (which may contain mixed content
       // like <i>, <b>, etc.) directly to xd markup
-      const text = convertNodesToXDMarkup(clueChildren).trim()
+      // xd clues are one line each
+      const text = convertNodesToXDMarkup(clueChildren)
+        .replace(/\s*[\r\n]+\s*/g, " ")
+        .trim()
 
       const pos = numberPositions[num]
       if (!pos) {
@@ -292,6 +291,7 @@ export function jpzToXD(xmlString: string): string {
         body: text,
         position: { col: pos.col, index: pos.row },
         answer: answer,
+        answers: [{ answer }],
         direction: direction.toUpperCase() as "across" | "down",
         display: [],
         plain: "",
@@ -305,53 +305,19 @@ export function jpzToXD(xmlString: string): string {
   clues.across.sort((a, b) => a.number - b.number)
   clues.down.sort((a, b) => a.number - b.number)
 
-  // Create Design section if there are bars
-  let design = undefined
-  if (hasAnyBars) {
-    // Create unique style combinations
-    const styleMap = new Map<string, string>()
-    const positions: string[][] = Array.from({ length: gridHeight }, () => Array(gridWidth).fill(""))
-
-    // Generate style letters starting from 'A'
-    let styleLetterCode = 65 // ASCII for 'A'
-
-    for (const [cellKey, bars] of Object.entries(cellBars)) {
-      const [y, x] = cellKey.split(",").map(Number)
-
-      // Create a unique key for this bar combination
-      const barKey = `${bars.left ? "L" : ""}${bars.top ? "T" : ""}`
-
-      if (barKey && !styleMap.has(barKey)) {
-        const styleLetter = String.fromCharCode(styleLetterCode++)
-        const barStyles: string[] = []
-
-        if (bars.left) barStyles.push("bar-left: true")
-        if (bars.top) barStyles.push("bar-top: true")
-
-        styleMap.set(barKey, styleLetter)
-      }
-
-      if (barKey) {
-        positions[y][x] = styleMap.get(barKey) || ""
-      }
-    }
-
-    // Convert styleMap to the format expected by the Design section
-    const styles: { [key: string]: { [prop: string]: string } } = {}
-    for (const [barKey, letter] of styleMap) {
-      const styleObj: { [prop: string]: string } = {}
-      if (barKey.includes("L")) styleObj["bar-left"] = "true"
-      if (barKey.includes("T")) styleObj["bar-top"] = "true"
-      styles[letter] = styleObj
-    }
-
-    design = {
-      styles,
-      positions,
-    }
+  // Bars go on the tiles, which JSONToXD writes as a '## Bars' section
+  for (const [cellKey, bars] of Object.entries(cellBars)) {
+    const [y, x] = cellKey.split(",").map(Number)
+    const tile = tiles[y]?.[x]
+    if (!tile || tile.type === "blank") continue
+    const flags: TileDesignFlags[] = []
+    if (bars.left) flags.push("bar-left")
+    if (bars.top) flags.push("bar-top")
+    if (flags.length) tile.design = flags
   }
 
   const crosswordJSON: CrosswordJSON = {
+    metaDisplay: {},
     meta,
     tiles,
     clues,
@@ -359,7 +325,6 @@ export function jpzToXD(xmlString: string): string {
     rebuses: {},
     unknownSections: {},
     report: { success: true, errors: [], warnings: [] },
-    ...(design && { design }),
   }
 
   // For now, log the bars we found

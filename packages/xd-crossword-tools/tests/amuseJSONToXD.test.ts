@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "fs"
 import { amuseToXD, convertAmuseToCrosswordJSON } from "../src/amuseJSONToXD"
 import { JSONToXD } from "../src/JSONtoXD"
 import type { AmuseTopLevel } from "../src/amuseJSONToXD.types"
-import { xdToJSON } from "xd-crossword-tools-parser"
+import { isBarredGrid, xdToJSON } from "xd-crossword-tools-parser"
 import { beforeAll, describe, expect, it } from "vitest"
 import { colorAmuseExample, rebusAmuseExample, schrodingerAmuseExample } from "./amuse/amuseExamples"
 
@@ -31,7 +31,7 @@ describeConditional("amuseJSONToXD", () => {
       expect(result.tiles[0][0].symbol).toBe("1")
     }
 
-    expect(result.meta.rebus).toBe("1=H 1=J")
+    expect(result.meta.rebus).toBe("1=H|J")
 
     expect(result.clues.down[0]).toHaveProperty("answer")
     expect(result.clues.down[0].answer).toEqual("HELLO")
@@ -43,7 +43,7 @@ describeConditional("amuseJSONToXD", () => {
   it("emits rebus-based schrodinger xd which round-trips through the parser", () => {
     const xd = amuseToXD(schrodingerAmuseExample)
 
-    expect(xd).toContain("rebus: 1=H 1=J")
+    expect(xd).toContain("rebus: 1=H|J")
     expect(xd).toContain("~ HELLO")
     expect(xd).not.toContain("^alt")
 
@@ -292,24 +292,16 @@ describeConditional("amuseJSONToXD", () => {
         expect(result).toMatch(/D\d+\.\s.+\s~\s[A-Z]+/m)
       })
 
-      it("includes design section with bars from real data", () => {
+      it("writes the bars of real data as a Bars section", () => {
         const result = amuseToXD(amuseJSON)
+        expect(result).toContain("## Bars")
+        expect(result).not.toContain("bar-left")
+        expect(result).not.toContain("form:")
 
-        // Check that design section exists
-        expect(result).toContain("## Design")
-        expect(result).toContain("<style>")
-        expect(result).toContain("</style>")
-
-        // Check for bar styles
-        expect(result).toMatch(/bar-left.*true/m)
-        expect(result).toMatch(/bar-top.*true/m)
-
-        // The design grid should have letter markers for barred cells
-        const designSection = result.split("## Design")[1]
-        expect(designSection).toBeDefined()
-
-        // Should have style definitions
-        expect(designSection).toContain("{ bar-")
+        const json = xdToJSON(result)
+        expect(json.report.errors).toEqual([])
+        expect(json.report.warnings).toEqual([])
+        expect(isBarredGrid(json)).toBe(true)
       })
     })
 
@@ -393,7 +385,7 @@ describeConditional("amuseJSONToXD", () => {
         expect(result.design?.styles).toBeDefined()
 
         // Should have circle style
-        expect(result.design?.styles["O"]).toEqual({ background: "circle" })
+        expect(result.design?.styles["O"]).toEqual({ decoration: "circle" })
 
         // Check that we have circled positions marked with "O"
         const positions = result.design?.positions || []
@@ -523,82 +515,24 @@ describeConditional("amuseJSONToXD", () => {
       })
 
       it("converts barred grids correctly", () => {
-        // The real JSON file has bars, so we can use it directly
+        // The real JSON file has bars, which go on the tiles rather than in the design
         const result = convertAmuseToCrosswordJSON(amuseJSON)
+        expect(result.design).toBeUndefined()
 
-        // Check that design section exists (since the real data has bars)
-        expect(result.design).toBeDefined()
-
-        // Check that we have bar styles
-        const styles = result.design?.styles || {}
-        const hasBarLeft = Object.values(styles).some((style) => style["bar-left"] === "true")
-        const hasBarTop = Object.values(styles).some((style) => style["bar-top"] === "true")
-
-        expect(hasBarLeft).toBe(true)
-        expect(hasBarTop).toBe(true)
-
-        // The real data should have multiple bar combinations
-        const styleCount = Object.keys(styles).length
-        expect(styleCount).toBeGreaterThan(1) // Should have at least 2 different styles
-
-        // Check that positions are filled with style letters
-        const positions = result.design?.positions || []
-        expect(positions.length).toBe(10) // Height is 10 in the real data
-        expect(positions[0].length).toBe(8) // Width is 8 in the real data
-
-        // Find cells with bars (non-null, non-undefined positions)
-        let cellsWithBars = 0
-        for (const row of positions) {
-          for (const cell of row) {
-            if (cell && styles[cell]) {
-              cellsWithBars++
-            }
-          }
-        }
-
-        // The real barred grid should have many cells with bars
-        expect(cellsWithBars).toBeGreaterThan(10)
-
-        // Verify that all used letters in positions have corresponding styles
-        const usedLetters = new Set<string>()
-        for (const row of positions) {
-          for (const cell of row) {
-            if (cell) usedLetters.add(cell)
-          }
-        }
-
-        for (const letter of usedLetters) {
-          expect(styles[letter]).toBeDefined()
-        }
+        const flags = result.tiles.flat().flatMap((tile) => (tile.type === "blank" ? [] : tile.design || []))
+        expect(flags).toContain("bar-left")
+        expect(flags).toContain("bar-top")
+        // The real barred grid has many cells with bars
+        expect(result.tiles.flat().filter((tile) => tile.type !== "blank" && tile.design?.length).length).toBeGreaterThan(10)
       })
 
       it("generates a valid xd file from barred cells", () => {
         const xdOutput = amuseToXD(amuseJSON)
 
-        // Check that XD output contains design section
-        expect("## Design" + xdOutput.split("## Design")[1].split("##")[0]).toMatchInlineSnapshot(`
-          "## Design
-
-          <style>
-          A { bar-top: true }
-          B { bar-left: true; bar-top: true }
-          C { bar-left: true }
-          </style>
-
-          ........
-          ..A.B.A.
-          ..A...A.
-          .CBCCCBC
-          ........
-          A......A
-          .CCCCCCC
-          .A...A..
-          .A..CA..
-          .A.A.A..
-
-
-          "
-        `)
+        // '|' is a bar on the cell's left edge, '-' on its top edge and '+' on both
+        expect(xdOutput.split("## Bars\n\n")[1].split("\n\n")[0]).toEqual(
+          ["........", "..-.+.-.", "..-...-.", ".|+|||+|", "........", "-......-", ".|||||||", ".-...-..", ".-..|-..", ".-.-.-.."].join("\n"),
+        )
       })
 
       it("generates correct XD output with circled cells", () => {
@@ -607,9 +541,7 @@ describeConditional("amuseJSONToXD", () => {
 
         // Check that XD output contains design section
         expect(xdOutput).toContain("## Design")
-        expect(xdOutput).toContain("<style>")
-        expect(xdOutput).toContain("O { background: circle }")
-        expect(xdOutput).toContain("</style>")
+        expect(xdOutput).toContain("O { decoration: circle }")
 
         // The design grid should have O characters for circled cells
         const designSection = xdOutput.split("## Design")[1]
@@ -670,10 +602,10 @@ describe("cell colors", () => {
 
     expect(result.design).toBeDefined()
     expect(result.design?.styles).toEqual({
-      A: { "background-light": "#FFEB3B", "background-dark": "#FFEB3B" },
-      B: { background: "circle", "background-light": "#FFEB3B", "background-dark": "#FFEB3B" },
-      C: { "background-light": "#B3E5FC", "background-dark": "#B3E5FC" },
-      O: { background: "circle" },
+      A: { background: "#FFEB3B" },
+      B: { decoration: "circle", background: "#FFEB3B" },
+      C: { background: "#B3E5FC" },
+      O: { decoration: "circle" },
     })
 
     // 1 wide, 5 tall - the last cell has no design
@@ -686,18 +618,16 @@ describe("cell colors", () => {
     const positions = result.design!.positions
     // (0,0) is color-only and (1,0) is circled+colored, so they get different letters,
     // but both reference the same #FFEB3B background
-    expect(result.design!.styles[positions[0][0]]["background-light"]).toBe("#FFEB3B")
-    expect(result.design!.styles[positions[1][0]]["background-light"]).toBe("#FFEB3B")
+    expect(result.design!.styles[positions[0][0]].background).toBe("#FFEB3B")
+    expect(result.design!.styles[positions[1][0]].background).toBe("#FFEB3B")
   })
 
   it("emits a design section which round-trips through the parser", () => {
     const xd = amuseToXD(colorAmuseExample)
 
     expect(xd).toContain("## Design")
-    expect(xd).toContain("A { background-light: #FFEB3B; background-dark: #FFEB3B }")
-    expect(xd).toContain("B { background: circle; background-light: #FFEB3B; background-dark: #FFEB3B }")
-    expect(xd).toContain("C { background-light: #B3E5FC; background-dark: #B3E5FC }")
-    expect(xd).toContain("O { background: circle }")
+    // The shared yellow is written once for both A and B
+    expect(xd).toContain("A, B { background: #FFEB3B }")
 
     const json = xdToJSON(xd)
     expect(json.report.success).toBe(true)
@@ -711,6 +641,42 @@ describe("cell colors", () => {
     // And a normalized document is fully stable through another round-trip
     const xd3 = JSONToXD(xdToJSON(xd2))
     expect(xd3).toEqual(xd2)
+  })
+})
+
+describe("images in clues", () => {
+  const withClue = (clue: string) => {
+    const json: AmuseTopLevel = JSON.parse(JSON.stringify(colorAmuseExample))
+    json.data.attributes.amuse_data.placedWords[0].clue.clue = clue
+    return json
+  }
+
+  it.each([
+    ["src first", `<img src="https://a.com/cat.png" alt="A cat"/>`, "https://a.com/cat.png", "A cat"],
+    ["alt first", `<img class="big" alt="A cat" src="https://a.com/cat.png">`, "https://a.com/cat.png", "A cat"],
+    ["no alt", `<img src="https://a.com/cat.png">`, "https://a.com/cat.png", ""],
+    ["an apostrophe in the alt", `<img src="https://a.com/cat.png" alt="A cat's toy">`, "https://a.com/cat.png", "A cat's toy"],
+    ["a data URI", `<img src="data:image/png;base64,iVBORw0KGgo=" alt="A cat">`, "data:image/png;base64,iVBORw0KGgo=", "A cat"],
+  ])("converts an image with %s", (_, html, src, alt) => {
+    const xd = amuseToXD(withClue(`Who is ${html}?`))
+    const json = xdToJSON(xd)
+    expect(json.report.errors).toEqual([])
+    expect(json.report.warnings).toEqual([])
+
+    const clue = [...json.clues.across, ...json.clues.down][0]
+    expect(clue.display).toEqual([
+      ["text", "Who is "],
+      ["img", src, alt, false],
+      ["text", "?"],
+    ])
+
+    // The clues survive xd -> AST -> xd
+    expect(JSONToXD(json).split("## Clues")[1]).toEqual(xd.split("## Clues")[1])
+  })
+
+  it("converts an image inside a link", () => {
+    const xd = amuseToXD(withClue(`<a href="https://a.com"><img src="https://a.com/cat.png" alt="A cat"></a>`))
+    expect(xd).toContain("{@{!A cat | src: https://a.com/cat.png!} | href: https://a.com@}")
   })
 })
 
@@ -738,15 +704,14 @@ describe("the minion puzzle", () => {
     // Six distinct colors, no circles or bars
     expect(Object.keys(json.design!.styles)).toEqual(["A", "B", "C", "D", "E", "F"])
     for (const style of Object.values(json.design!.styles)) {
-      expect(style["background-light"]).toMatch(/^#[0-9a-f]{6}$/)
-      expect(style["background-dark"]).toEqual(style["background-light"])
+      expect(style).toEqual({ background: expect.stringMatching(/^#[0-9a-f]{6}$/) })
     }
 
     // Blank squares carry colors too - 75 of the colored cells are black squares
     // (the goggle ring and the overall corners). Check one of the goggle cells:
     expect(json.tiles[7][4].type).toBe("blank")
     expect(json.design!.positions[7][4]).toBe("C")
-    expect(json.design!.styles["C"]["background-light"]).toBe("#b7b7b7")
+    expect(json.design!.styles["C"].background).toBe("#b7b7b7")
 
     // Every clue is a single line
     const allClues = [...json.clues.across, ...json.clues.down]
@@ -762,7 +727,7 @@ describe("publish date", () => {
   const dateFor = (mutate: (data: AmuseTopLevel["data"]["attributes"]["amuse_data"]) => void) => {
     const json = amuseJSON()
     mutate(json.data.attributes.amuse_data)
-    return amuseToXD(json).match(/^date: (.*)$/m)![1]
+    return amuseToXD(json).match(/^date: (.*)$/im)![1]
   }
 
   it("reads the date in the puzzle's publish timezone, not the local one", () => {

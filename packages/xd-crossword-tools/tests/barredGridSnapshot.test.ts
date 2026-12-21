@@ -18,12 +18,11 @@ describe("barred grid snapshot", () => {
     expect(parsed).toMatchInlineSnapshot(`
       "## Metadata
 
-      title: Beneath The Surface Printer&#039;s Devilry #4 (Midi)
+      title: Beneath The Surface Printer's Devilry #4 (Midi)
       author: Kyle Dolan
       editor: 
       date: 
       copyright: © 2023 Kyle Dolan
-      form: barred
 
       ## Grid
 
@@ -35,6 +34,17 @@ describe("barred grid snapshot", () => {
       RODENTLV
       SLEETIDE
       COUNTESS
+
+      ## Bars
+
+      ........
+      ...-.-.+
+      .||..-..
+      .....+||
+      .+||..-.
+      ..-...||
+      .|-.....
+      -.-.-...
 
       ## Clues
 
@@ -51,30 +61,12 @@ describe("barred grid snapshot", () => {
       D2. For puzzle lovers, a good crossword is like brandy (4) ~ INCA
       D3. Loon setting up your user name and password to verify your account... (3,2) ~ GINUP
       D4. ...if you need tech, super. Your email? (7) ~ PORTENT
-      D5. Our catcher isn&#039;t playing today--hermit there to be found (4) ~ SNOW
-      D7. The bouncer didn&#039;t bother. Toss ID--she knew right away it was fake (7) ~ CANTEEN
+      D5. Our catcher isn't playing today--hermit there to be found (4) ~ SNOW
+      D7. The bouncer didn't bother. Toss ID--she knew right away it was fake (7) ~ CANTEEN
       D8. Question: What items of clothing are typically worn by professional billiards players? Ants (7) ~ SWERVES
       D11. A lover offs Will, often use them as conversation starters at parties (5) ~ UNTIE
-      D12. I&#039;ll have a turkey sandwich with Swiss cheese, mats of bacon, and tomatoes (4) ~ YOLO
-      D14. A cake like daiginjo pairs well with sushi (4) ~ OLDS
-
-      ## Design
-
-      <style>
-      A { bar-top: true }
-      B { bar-left: true }
-      C { bar-left: true; bar-top: true }
-      </style>
-
-      ........
-      ...A.A.C
-      .BB..A..
-      .....CBB
-      .CBB..A.
-      ..A...BB
-      .BA.....
-      A.A.A...
-      "
+      D12. I'll have a turkey sandwich with Swiss cheese, mats of bacon, and tomatoes (4) ~ YOLO
+      D14. A cake like daiginjo pairs well with sushi (4) ~ OLDS"
     `)
 
     const xdJSON = xdToJSON(parsed)
@@ -168,7 +160,6 @@ it("looks at a different jpz file which has a mix of pipes and blocks", () => {
     editor: Will Eisenberg
     date: 2023-11-10
     copyright: (c) 2023
-    form: barred
 
     ## Grid
 
@@ -183,6 +174,20 @@ it("looks at a different jpz file which has a mix of pipes and blocks", () => {
     WARPCLEANER
     ALTERS.VETO
     ..SPUD.EWAN
+
+    ## Bars
+
+    ....#.....#
+    ....#......
+    .......|...
+    .....###...
+    ###...#....
+    #....|....#
+    ....#...###
+    ...###.....
+    ....|......
+    ......#....
+    ##....#....
 
     ## Clues
 
@@ -231,26 +236,7 @@ it("looks at a different jpz file which has a mix of pipes and blocks", () => {
     D31. 1982 cult classic in which Jeff Bridges says, "Greetings, programs" ~ TRON
     D33. Word preceding band or squad ~ PEP
     D34. French wine designation ~ CRU
-    D35. Psychedelic found during April Fool's Day? ~ LSD
-
-    ## Design
-
-    <style>
-    A { bar-left: true }
-    </style>
-
-    ....#.....#
-    ....#......
-    .......A...
-    .....###...
-    ###...#....
-    #....A....#
-    ....#...###
-    ...###.....
-    ....A......
-    ......#....
-    ##....#....
-    "
+    D35. Psychedelic found during April Fool's Day? ~ LSD"
   `)
 
   expect(xdJSON.report.success).toBe(true)

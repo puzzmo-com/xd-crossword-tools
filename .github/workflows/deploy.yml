@@ -36,7 +36,9 @@ jobs:
       - name: Build website
         run: |
           yarn workspace xd-crossword-tools-parser build
+          yarn workspace xd-crossword-migrator build
           yarn workspace xd-crossword-tools build
+          yarn workspace xd-crossword-language-service build
           yarn workspace site build-prod
 
       - name: Setup Pages

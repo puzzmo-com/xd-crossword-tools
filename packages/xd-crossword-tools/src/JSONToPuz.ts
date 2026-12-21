@@ -1,8 +1,19 @@
-import { xdToJSON, type CrosswordJSON } from "xd-crossword-tools-parser"
+import { designStylesFor, spellLetterTile, xdownToPlainText, xdToJSON, type CrosswordJSON } from "xd-crossword-tools-parser"
 import { encode, type PuzEncodeInput } from "./vendor/puzjs"
 
 /** The .puz section which holds the original .xd document, so importing the .puz can be lossless */
 export const xdPuzSectionCode = "XDOC"
+
+/**
+ * A metadata field as plain text, as .puz has no markup. Empty when the field isn't set, or is a
+ * placeholder: the parser's "Not set" default, or the "N/A" which `puzToXD` writes for an empty string.
+ */
+const metaText = (json: CrosswordJSON, key: string) => {
+  const value = json.meta[key]?.trim()
+  if (!value || value === "Not set" || value === "N/A") return ""
+  const display = json.metaDisplay?.[key]
+  return (display ? xdownToPlainText(display) : value).trim()
+}
 
 /**
  * Converts a parsed .xd crossword into the input for the .puz encoder. Clues use their plain-text
@@ -11,7 +22,8 @@ export const xdPuzSectionCode = "XDOC"
 export const JSONToPuzInput = (json: CrosswordJSON): PuzEncodeInput => {
   const grid = json.tiles.map((row) =>
     row.map((tile) => {
-      if (tile.type === "letter") return tile.letter
+      // .puz has no unknown letter, the embedded .xd keeps unfilled cells lossless
+      if (tile.type === "letter") return spellLetterTile(tile)
       if (tile.type === "rebus") return tile.word
       if (tile.type === "schrodinger") return tile.validOptions?.[0] ?? tile.validLetters[0] ?? "."
       return "."
@@ -24,19 +36,22 @@ export const JSONToPuzInput = (json: CrosswordJSON): PuzEncodeInput => {
   for (const clue of json.clues.across) across[clue.number] = clue.plain ?? clue.body
   for (const clue of json.clues.down) down[clue.number] = clue.plain ?? clue.body
 
+  // .puz can only circle a square, so when a puzzle has no circles its shaded or colored squares are circled instead.
+  // This uses the styles a solver starts with, so a square shaded once the puzzle is solved isn't given away.
   const circles: number[] = []
   if (json.design) {
-    const circleStyles = new Set<string>()
-    for (const [key, style] of Object.entries(json.design.styles || {})) {
-      if (style.background === "circle") circleStyles.add(key)
-    }
-
+    const styles = designStylesFor(json.design)
     const width = grid[0].length
-    json.design.positions.forEach((row, rowIdx) => {
-      row.forEach((styleKey, colIdx) => {
-        if (circleStyles.has(styleKey)) circles.push(rowIdx * width + colIdx)
-      })
-    })
+    const squaresStyled = (test: (style: Record<string, string>) => boolean) =>
+      json.design!.positions.flatMap((row, rowIdx) =>
+        row.flatMap((key, colIdx) => {
+          const isLetter = grid[rowIdx]?.[colIdx] !== undefined && grid[rowIdx][colIdx] !== "."
+          return isLetter && styles[key] && test(styles[key]) ? [rowIdx * width + colIdx] : []
+        }),
+      )
+
+    circles.push(...squaresStyled((style) => style.decoration?.trim().toLowerCase() === "circle"))
+    if (!circles.length) circles.push(...squaresStyled((style) => /^(shaded|#[0-9a-f]{6})$/i.test(style.background?.trim() ?? "")))
   }
 
   // Pre-filled squares from the Start section go into the player's grid, flagged as given
@@ -51,18 +66,21 @@ export const JSONToPuzInput = (json: CrosswordJSON): PuzEncodeInput => {
     })
   })
 
-  // Older .puz imports put the notes in a "description" metadata field
-  const description = json.meta.description && json.meta.description !== "N/A" ? json.meta.description : ""
+  // .puz has a single credit string: a Byline is the credit as published, otherwise the editor goes after the author
+  const author = metaText(json, "author")
+  const editor = metaText(json, "editor")
+  const credit = metaText(json, "byline") || [author, editor && `ed. ${editor}`].filter(Boolean).join(" / ")
 
   return {
     grid,
     progress,
     given,
     meta: {
-      title: json.meta.title || "",
-      author: json.meta.author || "",
-      copyright: json.meta.copyright || "",
-      notes: json.notes || description,
+      title: metaText(json, "title"),
+      author: credit,
+      copyright: metaText(json, "copyright"),
+      // A one-line Notes field is the community convention, older .puz imports used a "description" field
+      notes: json.notes || metaText(json, "notes") || metaText(json, "description"),
     },
     clues: { across, down },
     circles,

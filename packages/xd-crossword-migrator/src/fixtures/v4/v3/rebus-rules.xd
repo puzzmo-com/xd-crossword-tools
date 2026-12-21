@@ -1,0 +1,30 @@
+## Metadata
+
+title: Rebus Rules
+author: Orta
+date: Not set
+editor: Not set
+rebus: 1=PH 1=F 3=A 3=O 4=R 2=S 2=
+
+## Grid
+
+AL1A
+C34D
+EGO2
+
+## Clues
+
+A1. First in a series ~ ALPHA
+A5. Deck member, or a thin rope ~ CARD
+A5 ^alt: CORD
+
+A6. Selves, or a self ~ EGOS
+A6 ^alt: EGO
+
+D1. Top performer ~ ACE
+D2. Fall behind, or a ship's record ~ LAG
+D2 ^alt: LOG
+
+D3. To and ____ ~ FRO
+D4. Commercials, or one of them ~ ADS
+D4 ^alt: AD

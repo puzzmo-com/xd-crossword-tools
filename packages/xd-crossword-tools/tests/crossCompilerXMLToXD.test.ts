@@ -153,7 +153,7 @@ describe(crossCompilerXMLToXD.name, () => {
     expect(res).toContain("A1. Writer of the {/Divina Commedia/} ~ AB")
     expect(res).toContain("A2. H{~2~}O fact ~ CD")
     expect(res).toContain("D1. {*Bold*} intro ~ AC")
-    expect(res).toContain("D2. Visit {@our site|https://example.com@} ~ BD")
+    expect(res).toContain("D2. Visit {@our site | href: https://example.com@} ~ BD")
   })
 
   it("treats cells marked type=block as blanks", () => {
@@ -199,7 +199,7 @@ describe(crossCompilerXMLToXD.name, () => {
     expect(res).toContain("D2. Right col ~ BEG")
   })
 
-  it("emits a Design section with bar-left and bar-top styles", () => {
+  it("emits a Bars section for cells with a left or top bar", () => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <crossword-compiler>
   <rectangular-puzzle>
@@ -233,10 +233,13 @@ describe(crossCompilerXMLToXD.name, () => {
 </crossword-compiler>`
 
     const res = crossCompilerXMLToXD(xml)
-    expect(res).toContain("form: barred")
-    expect(res).toContain("A { bar-left: true }")
-    expect(res).toContain("B { bar-top: true }")
-    expect(res).toContain("C { bar-left: true; bar-top: true }")
+    expect(res).not.toContain("form:")
+    expect(res).not.toContain("## Design")
+    expect(res).toContain("## Bars\n\n.|\n-+\n")
+    expect(xdToJSON(res).tiles.map((row) => row.map((t) => (t.type === "letter" ? t.design : undefined)))).toEqual([
+      [undefined, ["bar-left"]],
+      [["bar-top"], ["bar-left", "bar-top"]],
+    ])
   })
 
   it("converts <instructions> into the Notes section", () => {
@@ -277,7 +280,7 @@ describe(crossCompilerXMLToXD.name, () => {
     expect(res).toContain("## Notes\n\nEach answer is a word that can precede or follow \"fire\".")
   })
 
-  it("emits a Design section combining bars and circles", () => {
+  it("puts circles in the Design section and bars in the Bars section", () => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <crossword-compiler>
   <rectangular-puzzle>
@@ -311,9 +314,8 @@ describe(crossCompilerXMLToXD.name, () => {
 </crossword-compiler>`
 
     const res = crossCompilerXMLToXD(xml)
-    expect(res).toContain("background: circle")
-    expect(res).toContain("bar-left: true")
-    expect(res).toContain("bar-top: true; background: circle")
+    expect(xdToJSON(res).design).toEqual({ styles: { O: { decoration: "circle" } }, positions: [["O"], [undefined, "O"]] })
+    expect(res).toContain("## Bars\n\n.|\n.-\n")
   })
 
   it("converts solve-state and hint cells into a Start section", () => {
@@ -443,9 +445,22 @@ describe(crossCompilerXMLToXD.name, () => {
 
     const res = crossCompilerXMLToXD(xml)
     expect(res).toContain("splitcharacter: |")
-    expect(res).toContain("A1. Started fresh ~ NEW|UP")
+    expect(res).toContain("A1. Started fresh ~ NEWUP // NEW|UP")
     // format="5" matches the cell count exactly with no separators ⇒ no split
     expect(res).toContain("A2. Plain word ~ ABCDE")
+  })
+
+  it("attaches a clue's format attribute as enumeration metadata when it differs from the answer length", () => {
+    const res = crossCompilerXMLToXD(globeXML)
+    expect(res).not.toContain("A1 ^enumeration")
+    expect(res).toContain("A4 ^enumeration: 4-4")
+    expect(res).toContain("A15 ^enumeration: 7,12")
+
+    const parsed = xdToJSON(res)
+    expect(parsed.clues.across.find((c) => c.number === 4)?.metadata?.enumeration).toBe("4-4")
+    expect(JSONToXD(parsed)).toBe(res)
+
+    expect(crossCompilerXMLToXD(globeAndMailXML)).not.toContain("^enumeration")
   })
 
   it("attaches clue metadata for citation, hint-url, tags, and is-theme", () => {
@@ -525,8 +540,8 @@ describe(crossCompilerXMLToXD.name, () => {
     // Words whose <word solution="..."> contains spaces/hyphens are split
     // with `|`, matching the splitcharacter declared in the metadata.
     expect(res).toContain("splitcharacter: |")
-    expect(res).toContain("A4. Kind of 14-Down in your car ~ REAR|VIEW")
-    expect(res).toContain("A15. Richard Avedon or Sarah Moon, e.g. ~ FASHION|PHOTOGRAPHER")
+    expect(res).toContain("A4. Kind of 14-Down in your car ~ REARVIEW // REAR|VIEW")
+    expect(res).toContain("A15. Richard Avedon or Sarah Moon, e.g. ~ FASHIONPHOTOGRAPHER // FASHION|PHOTOGRAPHER")
     expect(res).toContain("D1. Fortitude or spine ~ BACKBONE")
 
     // It should round-trip through the xd parser without errors.

@@ -1,5 +1,6 @@
 import { decode, Puz2JSONResult } from "./vendor/puzjs"
-import { CrosswordJSON, CursorDirection, Tile, xdToJSON } from "xd-crossword-tools-parser"
+import { CrosswordJSON, CursorDirection, Tile, serializeRebusRule, xdToJSON } from "xd-crossword-tools-parser"
+import { migrateXDToV4 } from "xd-crossword-migrator"
 import { JSONToPuzInput } from "./JSONToPuz"
 
 import { getWordTilesForCursor } from "xd-crossword-tools-parser"
@@ -11,7 +12,7 @@ export function puzToXD(buffer: ArrayBuffer) {
   const rebuses = new Map<string, string>()
 
   const file = decode(buffer)
-  if (file.xd && embeddedXDMatchesGrid(file.xd, file.grid)) return file.xd
+  if (file.xd && embeddedXDMatchesGrid(file.xd, file.grid)) return migrateEmbeddedXD(file.xd)
 
   // The notes string gets its own section, as it can be multi-line
   const meta = Object.keys(file.meta)
@@ -23,8 +24,7 @@ export function puzToXD(buffer: ArrayBuffer) {
   // We need to re-create the clues section, which isn't fully fleshed
   // out in a easy way inside the puz file
   const tileGrid = puzStringGridToTiles(file.grid)
-  // The latter two args are only for barred grid support, which .puz files do not support
-  const boardClues = getCluePositionsForBoard(tileGrid, undefined, undefined)
+  const boardClues = getCluePositionsForBoard(tileGrid)
   const getClues = (clues: Array<null | string>, direction: CursorDirection) =>
     clues
       .map((c, i) => {
@@ -48,7 +48,7 @@ export function puzToXD(buffer: ArrayBuffer) {
   const down = getClues(file.clues.down, "down")
   if (rebuses.size) {
     let entries = ""
-    rebuses.forEach((v, k) => (entries += ` ${k}=${v}`))
+    rebuses.forEach((v, k) => (entries += ` ${serializeRebusRule({ keys: [k], options: [[v]] })}`))
     meta.push("rebus:" + entries)
   }
 
@@ -74,6 +74,15 @@ ${board}
 ${across}
 
 ${down}${notes.length ? "\n\n## Notes\n\n" + notes.join("\n") : ""}`
+}
+
+/** An .xd embedded by an older version of JSONToPuz may be pre-v4 */
+const migrateEmbeddedXD = (xd: string) => {
+  try {
+    return migrateXDToV4(xd)
+  } catch {
+    return xd
+  }
 }
 
 /**
@@ -183,12 +192,12 @@ const generatePuzVisualsInfo = (file: Puz2JSONResult) => {
 
   let styleContent = ""
   if (file.circles.length) {
-    styleContent = "O { background: circle }"
+    styleContent = "O { decoration: circle }"
     if (file.shades.length) {
-      styleContent += " S { background: shade }"
+      styleContent += " S { background: shaded }"
     }
   } else if (file.shades.length) {
-    styleContent = "S { background: shade }"
+    styleContent = "S { background: shaded }"
   }
 
   if (styleContent.length) {
@@ -203,8 +212,6 @@ const generatePuzVisualsInfo = (file: Puz2JSONResult) => {
           return
         } else if (file.shades.includes(i)) {
           design += "S"
-        } else if (char === ".") {
-          design += "#"
         } else {
           design += "."
         }
@@ -212,7 +219,7 @@ const generatePuzVisualsInfo = (file: Puz2JSONResult) => {
       design += "\n"
     })
     notes.push("## Design\n")
-    notes.push(`<style>${styleContent}</style>\n`)
+    notes.push(`${styleContent}\n`)
     notes.push(design)
   }
 

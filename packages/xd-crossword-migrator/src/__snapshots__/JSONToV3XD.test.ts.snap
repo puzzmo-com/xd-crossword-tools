@@ -1,0 +1,233 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`JSONToV3XD > v4/barred.xd 2`] = `
+[
+  {
+    "clues": [
+      "D2",
+    ],
+    "kind": "splits",
+    "message": "14.x finds a barred grid's entries by their answers, and reads each part of an answer with split characters as its own entry, so splits aren't written",
+  },
+]
+`;
+
+exports[`JSONToV3XD > v4/clues.xd 2`] = `
+[
+  {
+    "clues": [
+      "A1",
+    ],
+    "kind": "answer",
+    "message": "A1's empty answer isn't written, pre-v4 xd doesn't have empty answers",
+  },
+  {
+    "clues": [
+      "A4",
+    ],
+    "kind": "answer",
+    "message": "A4 has no answer, so it's written with 'ARE', what its squares spell, as pre-v4 xd needs one",
+  },
+  {
+    "clues": [
+      "A5",
+    ],
+    "kind": "answer",
+    "message": "A5 only has an empty answer, so it's written with 'BET', what its squares spell, as pre-v4 xd needs one",
+  },
+  {
+    "kind": "other-clue",
+    "message": "The uniclue '1. Feline taxi' isn't written, pre-v4 xd only has across and down clues",
+  },
+  {
+    "kind": "other-clue",
+    "message": "The clue '1-2. Two in one' isn't written, pre-v4 xd only has across and down clues",
+  },
+  {
+    "kind": "other-clue",
+    "message": "The clue 'Bonus. Spot the theme' isn't written, pre-v4 xd only has across and down clues",
+  },
+]
+`;
+
+exports[`JSONToV3XD > v4/design-variants.xd 2`] = `
+[
+  {
+    "kind": "design",
+    "message": "The '## Design: dark' section's 'W { color: none }' isn't written, 14.x only has a background color for a dark theme",
+    "style": "W",
+  },
+  {
+    "kind": "design",
+    "message": "The '## Design: solved' section's 'C { decoration: circle }' isn't written, 14.x has no 'solved' design",
+    "style": "C",
+  },
+  {
+    "kind": "design",
+    "message": "The '## Design: dark solved' section's 'C { background: #444444 }' isn't written, 14.x has no 'dark solved' design",
+    "style": "C",
+  },
+]
+`;
+
+exports[`JSONToV3XD > v4/media.xd 2`] = `
+[
+  {
+    "clues": [
+      "A4",
+    ],
+    "kind": "xdown",
+    "message": "A4's clue: sounds and videos ('{%clip%}') are written as their text, pre-v4 markup doesn't have them",
+  },
+  {
+    "clues": [
+      "A5",
+    ],
+    "kind": "xdown",
+    "message": "A5's clue: sounds and videos ('{%clip%}') are written as their text, pre-v4 markup doesn't have them",
+  },
+]
+`;
+
+exports[`JSONToV3XD > v4/rebus-rules.xd 2`] = `
+[
+  {
+    "kind": "linked-rebus",
+    "message": "The squares of the linked rebus rule '34' each keep their options in the same order, but 14.x doesn't know that they are linked",
+    "positions": [
+      {
+        "col": 1,
+        "index": 1,
+      },
+      {
+        "col": 2,
+        "index": 1,
+      },
+    ],
+  },
+]
+`;
+
+exports[`JSONToV3XD > v4/round-trip.xd 2`] = `
+[
+  {
+    "kind": "unfilled-cell",
+    "message": "Unfilled cells are written as '?', which 14.x reads as the letter '?'",
+    "positions": [
+      {
+        "col": 3,
+        "index": 0,
+      },
+    ],
+  },
+  {
+    "kind": "spacer",
+    "message": "Spacers ('_') are written as black squares",
+    "positions": [
+      {
+        "col": 0,
+        "index": 0,
+      },
+      {
+        "col": 0,
+        "index": 1,
+      },
+      {
+        "col": 0,
+        "index": 2,
+      },
+      {
+        "col": 0,
+        "index": 3,
+      },
+    ],
+  },
+  {
+    "clues": [
+      "A7",
+    ],
+    "kind": "xdown",
+    "message": "A7's clue: line breaks ('{\\\\}') are written as spaces, pre-v4 markup doesn't have them",
+  },
+  {
+    "clues": [
+      "D2",
+    ],
+    "kind": "splits",
+    "message": "The splits of D2's other answers aren't written, 14.x would read their split characters as values for its Schrödinger squares",
+  },
+  {
+    "kind": "design",
+    "message": "The 'P' style's 'background-image: url('data:image/png;base64,iVBORw0KGgo=')' isn't written, 14.x's style parser can't read it",
+    "style": "P",
+  },
+]
+`;
+
+exports[`JSONToV3XD > v4/splits-in-squares.xd 2`] = `
+[
+  {
+    "clues": [
+      "A3",
+    ],
+    "kind": "splits",
+    "message": "14.x would put the splits of A3's answer 'OKAY' in different places, so they aren't written",
+  },
+  {
+    "clues": [
+      "A3",
+    ],
+    "kind": "extra-answer",
+    "message": "A3's other answers (OKEY) aren't written, 14.x would read '^alt' answers through its Schrödinger squares as more values for them",
+  },
+]
+`;
+
+exports[`JSONToV3XD > v4/v4-only.xd 2`] = `
+[
+  {
+    "clues": [
+      "A1",
+    ],
+    "kind": "extra-clue",
+    "message": "A1 has another clue, 'Had dinner', and pre-v4 xd reads a second clue for a slot as the first one's hint",
+  },
+  {
+    "clues": [
+      "A4",
+    ],
+    "kind": "xdown",
+    "message": "A4's clue: 14.x can't read the markup in 'Pie {@slice | wedge|https://example.com@} in the middle', so it's written without markup: 'Pie slice | wedge in the middle'",
+  },
+  {
+    "clues": [
+      "D1",
+    ],
+    "kind": "extra-answer",
+    "message": "D1's other answers (EA8) aren't written, 14.x would read '^alt' answers through its Schrödinger squares as more values for them",
+  },
+  {
+    "clues": [
+      "D3",
+    ],
+    "kind": "xdown",
+    "message": "D3's hint: line breaks ('{\\\\}') are written as spaces, pre-v4 markup doesn't have them",
+  },
+  {
+    "clues": [
+      "D3",
+    ],
+    "kind": "xdown",
+    "message": "D3's clue: '{$start | from: later spec$}' is a span type xd doesn't define yet, so it's written as what it shows",
+  },
+  {
+    "kind": "xdown",
+    "message": "The 'copyright' field: line breaks ('{\\\\}') are written as spaces, pre-v4 markup doesn't have them",
+    "metadata": "copyright",
+  },
+  {
+    "kind": "section",
+    "message": "Lines in the notes which start with '<!--' aren't written, 14.x skips them as comments",
+  },
+]
+`;
