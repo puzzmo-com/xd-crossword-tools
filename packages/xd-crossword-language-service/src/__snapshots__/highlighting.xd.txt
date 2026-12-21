@@ -1,0 +1,52 @@
+«keyword:## Metadata»
+
+«key:title:» Halloween ~ in Disguise
+«key:splitcharacter:» |
+«key:rebus:» 1=EIGHT|8
+
+«keyword:## Grid»
+
+###REA##FADED###
+#ARIAS#ABUTS##1_
+A##B?...........
+
+«keyword:## Clues»
+
+«across-clue:A21.» Late ___ (senior moments?)«answer: ~ INLIFE»
+«across-clue:A22.» Michigan «xdown:{/»city«xdown:/}»«answer: ~ PONTIAC ~ PONTI»«splits: // PONTI|AC»
+«key:A22 ^hint:» One ~ two «xdown:{@»three «xdown-attr:| href:» https://example.com«xdown:@}»
+«across-clue:A23.» No answer yet«answer: ~»
+«down-clue:  D1.» What «xdown-literal:{\~\}» means«answer: ~ ROUGHLY»
+«todo:D1 ^hint: [ WIP ]»
+
+«other-clue:1.» Reposition«answer: ~ DRAGANDDROP»«splits: // DRAG|AND|DROP»
+«key:1-2 ^cite:» https://example.com
+«across-clue:A24.» A shape, like a { or a //«answer: ~ BRACE»
+
+«keyword:## Notes»
+
+A1. isn't a clue here ~ and this isn't an answer
+#hashtag «xdown:{*»bold«xdown:*}»
+
+«keyword:## Design»
+
+«design-rule:O { decoration: circle }»
+«design-rule:A, B {»
+«design-rule:  background-image: url('https://example.com/}it\'s.png');»
+«design-rule:  color: #000000»
+«design-rule:}»
+
+O.AB
+.##.
+
+«keyword:## design: Dark»
+
+«design-rule:O { color: #FFFFFF»
+
+«keyword:## Bars»
+
+|-+.
+
+«keyword:## Media»
+
+«key:petal:» https://example.com/a ~ b.png

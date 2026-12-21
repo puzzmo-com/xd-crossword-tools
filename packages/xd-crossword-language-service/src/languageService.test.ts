@@ -216,6 +216,14 @@ describe("quick fixes", () => {
     expect(fixed).toContain("## Grid")
     expect(codes(fixed)).not.toContain("implicit-sections")
   })
+
+  it("doesn't offer headings until there's a section for each", () => {
+    const all = { start: { line: 0, character: 0 }, end: { line: 99, character: 0 } }
+    for (const text of ["\n\n", "title: Tiny\n", "title: Tiny\n\n\nAB\nCD\n"]) {
+      expect(codes(text)).toContain("implicit-sections")
+      expect(service.getCodeActions(text, all)).toEqual([])
+    }
+  })
 })
 
 describe("hovers", () => {

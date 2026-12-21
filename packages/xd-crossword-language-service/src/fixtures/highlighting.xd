@@ -1,0 +1,52 @@
+## Metadata
+
+title: Halloween ~ in Disguise
+splitcharacter: |
+rebus: 1=EIGHT|8
+
+## Grid
+
+###REA##FADED###
+#ARIAS#ABUTS##1_
+A##B?...........
+
+## Clues
+
+A21. Late ___ (senior moments?) ~ INLIFE
+A22. Michigan {/city/} ~ PONTIAC ~ PONTI // PONTI|AC
+A22 ^hint: One ~ two {@three | href: https://example.com@}
+A23. No answer yet ~
+  D1. What {\~\} means ~ ROUGHLY
+D1 ^hint: [ WIP ]
+
+1. Reposition ~ DRAGANDDROP // DRAG|AND|DROP
+1-2 ^cite: https://example.com
+A24. A shape, like a { or a // ~ BRACE
+
+## Notes
+
+A1. isn't a clue here ~ and this isn't an answer
+#hashtag {*bold*}
+
+## Design
+
+O { decoration: circle }
+A, B {
+  background-image: url('https://example.com/}it\'s.png');
+  color: #000000
+}
+
+O.AB
+.##.
+
+## design: Dark
+
+O { color: #FFFFFF
+
+## Bars
+
+|-+.
+
+## Media
+
+petal: https://example.com/a ~ b.png

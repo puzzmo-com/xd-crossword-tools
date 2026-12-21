@@ -19,36 +19,82 @@ export interface RegisterXDLanguageOptions extends LanguageServiceOptions {
 }
 
 /**
- * Tokens for xd, which a Monaco theme can color: `keyword` for section headings, `across-clue` and `down-clue` for
- * references, `answer`, `key` for clue metadata, `xdown`, `xdown-attr`, `xdown-literal`, `design-rule` and `deprecated`
+ * Tokens for xd, which a Monaco theme can color: `keyword` for section headings, `across-clue`, `down-clue` and
+ * `other-clue` for references, `answer`, `splits` for a ` // STAN|LEE` after the answers, `key` for metadata fields, clue
+ * metadata and media keys, `todo` for a `[ WIP ]` hint, `xdown`, `xdown-attr`, `xdown-literal`, `design-rule` and `deprecated`
+ *
+ * What a line means depends on the section it's in (a grid row can be `###REA##`, and notes can have a ` ~ `), so each
+ * kind of section is a state, which its heading switches to. Headings are what the parser reads as one: they start
+ * with `## `, at the start of the line, in any case.
  */
 export const xdMonarchLanguage: MonacoAPI.languages.IMonarchLanguage = {
+  ignoreCase: true,
+  defaultToken: "",
   tokenizer: {
-    root: [
-      [/^(\s{0,3})(#+)((?:[^\\#])+)((?:#+)?)/, ["white", "keyword", "keyword", "keyword"]],
+    // Before any heading, which is all of a file without them
+    root: [{ include: "@clues" }],
 
-      // xd v4 design rules, e.g. "O { decoration: circle }" or "A, B { border-top: true }" - no <style> wrapper
-      [/^\s*\S(\s*,\s*\S)*\s*\{[^}]*\}?\s*$/, "design-rule"],
+    headings: [
+      [/^## (grid|start|bars).*/, { token: "keyword", switchTo: "@cells" }],
+      [/^## clues.*/, { token: "keyword", switchTo: "@clues" }],
+      [/^## metadata.*/, { token: "keyword", switchTo: "@metadata" }],
+      [/^## +design\s*(:.*)?$/, { token: "keyword", switchTo: "@design" }],
+      [/^## +media\s*$/, { token: "keyword", switchTo: "@media" }],
+      [/^## .*/, { token: "keyword", switchTo: "@text" }],
+    ],
+
+    cells: [{ include: "@headings" }, [/.+/, ""]],
+
+    // The notes, and any section xd doesn't know
+    text: [{ include: "@headings" }, { include: "@xdown" }],
+
+    metadata: [{ include: "@headings" }, [/^[^:]+:/, "key"], { include: "@xdown" }],
+
+    media: [{ include: "@headings" }, [/^[^:]+:/, "key"], [/.+/, ""]],
+
+    clues: [
+      { include: "@headings" },
+      [/^\s*[AD]\d+ *\^hint: *\[ WIP \]/, "todo"],
+      // 'A1 ^Hint: ...', whose value can have a ' ~ ' which isn't an answer
+      [/^[^.^]+\^[^:]*:/, { token: "key", switchTo: "@clueMetadata" }],
+      [/^\s*A\d+\./, "across-clue"],
+      [/^\s*D\d+\./, "down-clue"],
+      // A uniclue ('1.'), or any other reference
+      [/^[^.~]+\./, "other-clue"],
+      // The answers, then the ' // STAN|LEE' which says where their words end
+      [/( ~ .*?)( \/\/ .*)$/, ["answer", "splits"]],
+      [/ ~( .*)?$/, "answer"],
+      { include: "@xdown" },
+    ],
+
+    // The rest of a clue metadata line, the next line is back in the clues
+    clueMetadata: [[/^/, { token: "", switchTo: "@clues" }], { include: "@xdown" }],
+
+    // Rules like "O { decoration: circle }" or "A, B { border-top: true }", then the grid of their characters
+    design: [
+      { include: "@headings" },
       [/^\s*<\/?style>\s*$/, "deprecated"],
+      [/\S(\s*,\s*\S)*\s*\{/, { token: "design-rule", switchTo: "@designRule" }],
+      [/./, ""],
+    ],
 
-      [/^A\d*\./, "across-clue"],
-      [/^A\d*\. \^.*/, "across-meta"],
+    // Inside a rule's braces, which can be over many lines, and have a '}' in a quoted value
+    designRule: [
+      { include: "@headings" },
+      [/'(\\.|[^'\\])*'|"(\\.|[^"\\])*"/, "design-rule"],
+      [/\}/, { token: "design-rule", switchTo: "@design" }],
+      [/[^}'"]+|['"]/, "design-rule"],
+    ],
 
-      [/^D\d*\./, "down-clue"],
-      [/^D\d*\. \^.*/, "down-meta"],
-
-      // xdown: {\literal\} passes through untouched, '{\\}' is a line break
+    xdown: [
+      // {\literal\} passes through untouched, '{\\}' is a line break
       [/\{\\.*?\\\}/, "xdown-literal"],
-      // xdown attributes, e.g. "{@text | href: https://x.com@}" or "{!alt | src: https://x.png; display: block!}"
-      [/\|\s*(href|src|ref|type|width|height|display|light|dark)\s*:/, "xdown-attr"],
-      [/;\s*(href|src|ref|type|width|height|display|light|dark)\s*:/, "xdown-attr"],
-      // xdown span delimiters, any ASCII punctuation is a type character
+      // Attributes, e.g. "{@text | href: https://x.com@}" or "{!alt | src: https://x.png; display: block!}"
+      [/[|;]\s*(href|src|ref|type|width|height|display|light|dark)\s*:/, "xdown-attr"],
+      // Span delimiters, any ASCII punctuation is a type character
       [/\{[!-\/:-@[-`{-~]/, "xdown"],
       [/[!-\/:-@[-`{-~]\}/, "xdown"],
-
-      [/ ~ .*/, "answer"],
-      [/^(A|D)(\d*) \^\w*:/, "key"],
-      [/^(A|D) \^hint: \[ WIP \]/, "todo"],
+      [/[a-z0-9]+/, ""],
     ],
   },
 }
@@ -59,6 +105,8 @@ export const xdLanguageConfiguration: MonacoAPI.languages.LanguageConfiguration 
     ["[", "]"],
     ["(", ")"],
   ],
+  // The brackets in a clue are punctuation, Monaco would color each pair like code
+  colorizedBracketPairs: [],
   autoClosingPairs: [
     { open: "{", close: "}" },
     { open: "[", close: "]" },

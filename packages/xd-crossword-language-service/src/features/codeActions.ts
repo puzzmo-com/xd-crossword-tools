@@ -52,8 +52,14 @@ function fixesFor(doc: XDDocument, diagnostic: Diagnostic): Fix[] {
   const at = { line, start: diagnostic.range.start.character, end: diagnostic.range.end.character }
 
   switch (diagnostic.code) {
-    case "implicit-sections":
-      return [quickfix("Add '## ' headings for each section", [replaceDocument(doc, addHeadersToImplicitSections(doc.text))], true)]
+    case "implicit-sections": {
+      // It throws until there are enough sections to know which is which, as when a file is being typed
+      try {
+        return [quickfix("Add '## ' headings for each section", [replaceDocument(doc, addHeadersToImplicitSections(doc.text))], true)]
+      } catch {
+        return []
+      }
+    }
 
     case "deprecated-syntax": {
       const migrated = migrateXDToV4(doc.text)

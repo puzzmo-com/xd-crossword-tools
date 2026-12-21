@@ -20,6 +20,8 @@ monaco.editor.create(element, { value: xd, language: "xd" })
 
 That's all of it, syntax highlighting included. Languages are global in Monaco, so only call it once.
 
+Some of the highlighting needs colours from your theme, as the tokens are named after bits of a crossword: `across-clue`, `answer`, `splits` and so on. They're listed above `xdMonarchLanguage` in [monaco.ts](https://github.com/puzzmo-com/xd-crossword-tools/blob/main/packages/xd-crossword-language-service/src/monaco.ts), and there's [a theme for them](https://github.com/puzzmo-com/xd-crossword-tools/blob/main/website/src/components/XDEditor.tsx) in our playground.
+
 ## Other editors
 
 `createLanguageService` doesn't know about any particular editor. You hand it the text of the whole file each time, and it won't re-parse if nothing has changed:
