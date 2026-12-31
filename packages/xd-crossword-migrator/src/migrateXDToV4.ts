@@ -90,7 +90,8 @@ function formatKey(key: string, keyCase: "lowercase" | "titlecase") {
  * - `## Design` sections lose their `<style>` wrapper, and use '.' for an unstyled cell and '#' for a black square
  * - Barred grids: the design's `bar-left` and `bar-top` move to a `## Bars` section, and `form: barred` goes
  * - The `Rebus` field: repeated keys (`1=O 1=A`) become '|' options (`1=O|A`), rules joined with ',' are split
- *   up, values v4 can't read are escaped, and a `?` key moves to an unused character
+ *   up, values v4 can't read are escaped, and a key which the v4 grid reads as something else (`?`, an uppercase
+ *   letter, `#`, `.` or `_`) moves to an unused character
  * - Pre-v4 Puzzmo `*` squares get a rebus key whose options come from the answers through them, and `^alt:`
  *   answers move onto the clue line: `C*NE` with `A6 ^alt: CANE` becomes `C❶NE`, `❶=O|A` and `~ CONE ~ CANE`.
  *   With `{ linkSchrodingerSquares: true }` the squares of a word share a linked rule: `❶❷❸=CAT|DOG`
@@ -120,8 +121,10 @@ export function migrateXDToV4(xd: string, options: MigrateOptions = {}): string 
 
   const special = migrateSpecialCells(puzzle, sections)
   const keys = new KeyPicker(puzzle)
-  // '?' is reserved for unfilled cells in v4, so a file which used it as a rebus key moves that key
-  const rebusRename = puzzle.rebus.rules.some((r) => r.keys.includes(UNFILLED_CELL)) ? keys.next() : undefined
+  // The v4 grid gives A-Z, '#', '.', '_' and '?' meanings of their own, so a file which used one as a rebus key moves it
+  const rebusRenames = new Map(
+    [...new Set(puzzle.rebus.rules.flatMap((r) => r.keys))].filter(isV4GridChar).map((key) => [key, keys.next()]),
+  )
 
   // Clues are read up-front, '*' squares get their values from every answer which goes through them
   const clueSection = section("clues")
@@ -149,7 +152,7 @@ export function migrateXDToV4(xd: string, options: MigrateOptions = {}): string 
 
       if (key === "rebus") {
         hasRebusLine = true
-        return [write(migrateRebusField(value, { rename: rebusRename, extraOptions: stars.extraOptions, newRules: stars.rules }))]
+        return [write(migrateRebusField(value, { renames: rebusRenames, extraOptions: stars.extraOptions, newRules: stars.rules }))]
       }
       return [write(migrateXDown(value))]
     })
@@ -167,7 +170,7 @@ export function migrateXDToV4(xd: string, options: MigrateOptions = {}): string 
       const row = y++
       const cells = [...trimmed].map((c, x) => {
         if (special && /^[a-z]$/.test(c)) return c.toUpperCase()
-        if (c === UNFILLED_CELL && rebusRename) return rebusRename
+        if (rebusRenames.has(c)) return rebusRenames.get(c)!
         return stars.cells.get(`${row},${x}`) ?? c
       })
       const migrated = cells.join("")
@@ -199,7 +202,8 @@ export function migrateXDToV4(xd: string, options: MigrateOptions = {}): string 
       // have a clue per fill, so a second clue with answers of its own stays a clue
       const answersOf = (answers: string[]) => answers.map((a) => removeSplits(firstWord(a), splitChar))
       const first = firstAnswers.get(entry.ref)
-      if (first && answersOf(entry.answers).every((a) => first.includes(a))) return [`${entry.indent}${entry.ref} ^${formatKey("hint", keyCase)}: ${body}`]
+      if (first && answersOf(entry.answers).every((a) => first.includes(a)))
+        return [`${entry.indent}${entry.ref} ^${formatKey("hint", keyCase)}: ${body}`]
       if (!first) firstAnswers.set(entry.ref, answersOf([...entry.answers, ...(stars.altsForRef.get(entry.ref) || [])]))
 
       const tiles = slotTiles(puzzle, entry.ref)
@@ -286,7 +290,14 @@ function readClueSection(lines: string[], puzzle: LegacyPuzzle, splitChar?: stri
 
     const meta = trimmed.match(/^([AD]\d+)\s+\^([^:]*):(.*)$/i)
     if (meta) {
-      entries.set(i, { kind: "meta", indent, ref: meta[1].toUpperCase(), key: meta[2].trim().toLowerCase(), rawKey: meta[2], value: meta[3].trimStart() })
+      entries.set(i, {
+        kind: "meta",
+        indent,
+        ref: meta[1].toUpperCase(),
+        key: meta[2].trim().toLowerCase(),
+        rawKey: meta[2],
+        value: meta[3].trimStart(),
+      })
       return
     }
 
@@ -345,7 +356,14 @@ function splitOffAnnotation(segments: string[]) {
   const text = segments.join(" ~ ")
   const start = text.indexOf(" // ")
   if (start === -1) return { segments, annotation: [] as string[] }
-  return { segments: text.slice(0, start).split(" ~ "), annotation: text.slice(start + 4).trim().split(/\s+/).filter(Boolean) }
+  return {
+    segments: text.slice(0, start).split(" ~ "),
+    annotation: text
+      .slice(start + 4)
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean),
+  }
 }
 
 /**
@@ -380,11 +398,18 @@ function replaceFirstWord(segment: string, fn: (word: string) => string) {
 
 // Rebus keys
 
+/** Characters which v4 grids read as something else: a letter, a block, a spacer or an unfilled cell */
+const isV4GridChar = (char: string) => /^[A-Z]$/.test(char) || char === "#" || char === "." || char === "_" || char === UNFILLED_CELL
+
 /** Hands out rebus keys which the file doesn't use yet */
 class KeyPicker {
   private used: Set<string>
   constructor(puzzle: LegacyPuzzle) {
-    this.used = new Set([...puzzle.grid.flat(), ...puzzle.rebus.rules.flatMap((r) => r.keys), ...puzzle.rebus.unreadable.map((r) => r.split("=")[0]).flatMap((k) => [...k])])
+    this.used = new Set([
+      ...puzzle.grid.flat(),
+      ...puzzle.rebus.rules.flatMap((r) => r.keys),
+      ...puzzle.rebus.unreadable.map((r) => r.split("=")[0]).flatMap((k) => [...k]),
+    ])
   }
   next() {
     const key = REBUS_KEY_CANDIDATES.find((c) => !this.used.has(c))
@@ -397,15 +422,18 @@ class KeyPicker {
 /**
  * Re-writes the 'Rebus' field in xd v4 syntax when it has pre-v4 parts: repeated keys ('1=O 1=A') become one
  * rule's options ('1=O|A'), rules joined with ',' are split up, and a value which v4 can't read (like '1=|') is
- * escaped, as pre-v4 values were literal strings. A '?' key moves to `rename`, options from '^alt' answers are
- * added, and the rules for '*' squares go on the end. Anything else is left as written.
+ * escaped, as pre-v4 values were literal strings. A key which the v4 grid reads as something else moves to its
+ * character in `renames`, options from '^alt' answers are added, and the rules for '*' squares go on the end. Anything else is left as written.
  *
  * '/' (as in '1=C/P') has no meaning in v4. The v3 corpus used it for several different things, so working out
  * what each '/' meant takes knowing the puzzle, and those values are left as they are.
  */
-function migrateRebusField(field: string, changes: { rename?: string; extraOptions: Map<string, string[]>; newRules: RebusRule[] }) {
+function migrateRebusField(
+  field: string,
+  changes: { renames: Map<string, string>; extraOptions: Map<string, string[]>; newRules: RebusRule[] },
+) {
   const { rules, errors, deprecations, unreadable } = parseRebusField(field)
-  const renames = !!changes.rename && rules.some((r) => r.keys.includes(UNFILLED_CELL))
+  const renames = rules.some((r) => r.keys.some((k) => changes.renames.has(k)))
   const changed = errors.length || deprecations.length || renames || changes.extraOptions.size || changes.newRules.length
   if (!changed) return field
 
@@ -413,7 +441,7 @@ function migrateRebusField(field: string, changes: { rename?: string; extraOptio
   if (unreadable.length) return changes.newRules.length ? `${field.trim()} ${serializeRebusField(changes.newRules)}` : field
 
   const migrated = rules.map((rule) => ({
-    keys: rule.keys.map((k) => (k === UNFILLED_CELL && changes.rename ? changes.rename : k)),
+    keys: rule.keys.map((k) => changes.renames.get(k) ?? k),
     options: rule.keys.length === 1 ? [...rule.options, ...(changes.extraOptions.get(rule.keys[0]) || []).map((o) => [o])] : rule.options,
   }))
   return serializeRebusField([...migrated, ...changes.newRules])
@@ -482,7 +510,13 @@ function spellOutRebusKeys(word: string, tiles: LegacyTile[] | undefined, puzzle
  *
  * '^alt' answers through a square from the Rebus field add their values to its options too.
  */
-function migrateStarSquares(puzzle: LegacyPuzzle, clueLines: Map<number, ClueLine>, keys: KeyPicker, splitChar: string | undefined, link: boolean) {
+function migrateStarSquares(
+  puzzle: LegacyPuzzle,
+  clueLines: Map<number, ClueLine>,
+  keys: KeyPicker,
+  splitChar: string | undefined,
+  link: boolean,
+) {
   const values = new Map<string, string[]>()
   const fallback = new Map<string, string>()
   const extraOptions = new Map<string, string[]>()
@@ -526,14 +560,18 @@ function migrateStarSquares(puzzle: LegacyPuzzle, clueLines: Map<number, ClueLin
           const value = inSlot[t]
           if (value === undefined) return
           if (tile.type === "star") add(values, cellKey(cells[t]), value)
-          else if (!starsOnly && tile.type === "rebus" && isOneKeyRule(puzzle, tile.key) && !tile.options.includes(value)) add(extraOptions, tile.key, value)
+          else if (!starsOnly && tile.type === "rebus" && isOneKeyRule(puzzle, tile.key) && !tile.options.includes(value))
+            add(extraOptions, tile.key, value)
         })
       }
     }
 
     // A '*' square which no clue gives alternatives for still gets the value from its first answer
     const first = valuesInSlot(answers[0], tiles, puzzle)
-    tiles.forEach((tile, t) => tile.type === "star" && first[t] !== undefined && !fallback.has(cellKey(cells[t])) && fallback.set(cellKey(cells[t]), first[t]!))
+    tiles.forEach(
+      (tile, t) =>
+        tile.type === "star" && first[t] !== undefined && !fallback.has(cellKey(cells[t])) && fallback.set(cellKey(cells[t]), first[t]!),
+    )
   }
 
   const optionsOf = (cell: string) => values.get(cell) || (fallback.has(cell) ? [fallback.get(cell)!] : [])
@@ -713,7 +751,9 @@ function migrateDesignSection(design: Section, puzzle: LegacyPuzzle) {
     // its '#' (a style character without a rule is legal v4) so the design echoes the grid's shape.
     const tiles = puzzle.tiles[gridRow++] || []
     const indent = line.match(/^\s*/)![0]
-    const row = [...line.trim()].map((c, x) => (!rules[c] && (c === "#" || c === " " || c === ".") ? unstyledDesignCell(tiles[x]) : c)).join("")
+    const row = [...line.trim()]
+      .map((c, x) => (!rules[c] && (c === "#" || c === " " || c === ".") ? unstyledDesignCell(tiles[x]) : c))
+      .join("")
     return [indent + row]
   })
 
@@ -796,7 +836,10 @@ function migrateDesignProperties(design: Section, sections: Section[]) {
   const { styles } = parseDesignRules(design.lines.slice(0, gridStart).join("\n"))
   const background = (value: string | undefined) => value?.trim().toLowerCase()
   const isPreV4 = (rule: Record<string, string>) =>
-    background(rule.background) === "circle" || background(rule.background) === "shade" || "background-light" in rule || "background-dark" in rule
+    background(rule.background) === "circle" ||
+    background(rule.background) === "shade" ||
+    "background-light" in rule ||
+    "background-dark" in rule
   if (!Object.values(styles).some(isPreV4)) return
 
   const migrated: DesignStyles = {}
@@ -850,9 +893,7 @@ function migrateSpecialCells(puzzle: LegacyPuzzle, sections: Section[]): Special
   if (!grid) return undefined
 
   const cells: Cell[] = []
-  grid.lines
-    .filter((l) => l.trim())
-    .forEach((line, y) => [...line.trim()].forEach((c, x) => /^[a-z]$/.test(c) && cells.push([y, x])))
+  grid.lines.filter((l) => l.trim()).forEach((line, y) => [...line.trim()].forEach((c, x) => /^[a-z]$/.test(c) && cells.push([y, x])))
 
   return cells.length ? { kind, cells } : undefined
 }
@@ -863,7 +904,9 @@ function addSpecialCellsToDesign(design: Section, special: SpecialCells, puzzle:
   const char = puzzle.design?.positions[y0]?.[x0] || (special.kind === "circle" ? "O" : "S")
 
   const contentIndexes = design.lines.map((l, i) => (l.trim() ? i : -1)).filter((i) => i !== -1)
-  const gridStart = contentIndexes.find((i) => !design.lines[i].includes("{") && !design.lines[i].includes("}") && !design.lines[i].includes(":"))
+  const gridStart = contentIndexes.find(
+    (i) => !design.lines[i].includes("{") && !design.lines[i].includes("}") && !design.lines[i].includes(":"),
+  )
 
   const existingRules = parseDesignRules(design.lines.slice(0, gridStart ?? design.lines.length).join("\n")).styles
   const rule = special.kind === "circle" ? `${char} { decoration: circle }` : `${char} { background: shaded }`

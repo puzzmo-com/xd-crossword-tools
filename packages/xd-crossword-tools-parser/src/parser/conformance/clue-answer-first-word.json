@@ -1,0 +1,15 @@
+{
+  "description": "The reference runs to the first '.', the body to the first ' ~ ', and the answer is the first word after it. A bare '~' and a later '.' are part of the body.",
+  "spec": "Clues: Clue Bodies",
+  "grid": ["INDEX#1T1#CIRCA"],
+  "entries": [
+    {"ref": "A1", "row": 0, "col": 0, "length": 5},
+    {"ref": "A2", "row": 0, "col": 6, "length": 3},
+    {"ref": "A3", "row": 0, "col": 10, "length": 5}
+  ],
+  "clues": [
+    {"ref": "A1", "body": "Book look-up", "answers": ["INDEX"]},
+    {"ref": "A2", "body": "Summer, in Paris", "answers": ["ÉTÉ"]},
+    {"ref": "A3", "body": "About (~), approx.", "answers": ["CIRCA"]}
+  ]
+}

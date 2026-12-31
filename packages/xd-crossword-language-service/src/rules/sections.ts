@@ -3,7 +3,8 @@ import { allMediaRefs } from "../mentions"
 import type { LintRule, ReadDocument, RuleDiagnostic } from "./rule"
 
 /** Whether a rebus key is in a cell of the grid */
-export const isKeyInGrid = (doc: ReadDocument, key: string) => doc.json.tiles.some((row) => row.some((t) => (t.type === "rebus" || t.type === "schrodinger") && t.symbol === key))
+export const isKeyInGrid = (doc: ReadDocument, key: string) =>
+  doc.json.tiles.some((row) => row.some((t) => (t.type === "rebus" || t.type === "schrodinger") && t.symbol === key))
 
 export const unusedRebusKey: LintRule = {
   id: "unused-rebus-key",
@@ -24,7 +25,11 @@ export const unusedMedia: LintRule = {
     const used = new Set(allMediaRefs(doc).map((r) => r.key))
     return doc.info.media
       .filter(({ key }) => !used.has(key))
-      .map(({ key, range }) => ({ range: toRange(range), message: `Nothing uses '${textOf(doc, range)}', with 'ref: ${key}' or 'ref(${key})'`, tags: ["unnecessary"] }))
+      .map(({ key, range }) => ({
+        range: toRange(range),
+        message: `Nothing uses '${textOf(doc, range)}', with 'ref: ${key}' or 'ref(${key})'`,
+        tags: ["unnecessary"],
+      }))
   },
 }
 
@@ -77,7 +82,10 @@ export const undefinedDesignStyle: LintRule = {
         if (isUnstyled(char) || char in styles || seen.has(char)) continue
         seen.add(char)
         const count = cellsWithChar(doc, "design", char).length
-        diagnostics.push({ range: toRange(cell), message: `'${char}' has no style rule${count > 1 ? ` (it's in ${count} cells)` : ""}, so its cells aren't styled` })
+        diagnostics.push({
+          range: toRange(cell),
+          message: `'${char}' has no style rule${count > 1 ? ` (it's in ${count} cells)` : ""}, so its cells aren't styled`,
+        })
       }
     }
     return diagnostics
@@ -93,8 +101,13 @@ export const unusedDesignStyle: LintRule = {
     const used = new Set(doc.info.cells.design.flatMap((row) => row.cells.map((c) => textOf(doc, c))))
     return doc.info.designRules.flatMap((rule) =>
       rule.selectors
-        .filter((s) => !used.has(s.char))
-        .map((s) => ({ range: toRange(s.range), message: `'${s.char}' isn't in the Design section's grid, so this style isn't used`, tags: ["unnecessary" as const] })),
+        // Grid marks no cells, and the parser points out a selector xd doesn't define
+        .filter((s) => [...s.char].length === 1 && !used.has(s.char))
+        .map((s) => ({
+          range: toRange(s.range),
+          message: `'${s.char}' isn't in the Design section's grid, so this style isn't used`,
+          tags: ["unnecessary" as const],
+        })),
     )
   },
 }
@@ -119,9 +132,11 @@ export const metadataDate: LintRule = {
   description: "A Date which isn't written YYYY-MM-DD",
   severity: "info",
   check(doc) {
-    return doc.info.metadata
-      // 'Not set' is what xd-crossword-tools writes for a puzzle without a date
-      .filter((m) => m.key === "date" && !/^(\d{4}-\d{2}-\d{2}|not set|)$/i.test(textOf(doc, m.value).trim()))
-      .map((m) => ({ range: toRange(m.value), message: `Dates are written YYYY-MM-DD, like 1955-01-01` }))
+    return (
+      doc.info.metadata
+        // 'Not set' is what xd-crossword-tools writes for a puzzle without a date
+        .filter((m) => m.key === "date" && !/^(\d{4}-\d{2}-\d{2}|not set|)$/i.test(textOf(doc, m.value).trim()))
+        .map((m) => ({ range: toRange(m.value), message: `Dates are written YYYY-MM-DD, like 1955-01-01` }))
+    )
   },
 }

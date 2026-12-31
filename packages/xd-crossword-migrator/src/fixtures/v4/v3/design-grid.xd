@@ -1,0 +1,31 @@
+## Metadata
+
+title: Design grid
+author: Orta
+date: 2026-12-31
+editor: Not set
+
+## Grid
+
+CAT
+A.A
+BET
+
+## Clues
+
+A1. Feline ~ CAT
+A3. Wager ~ BET
+
+D1. Taxi ~ CAB
+D2. Tit for ___ ~ TAT
+
+## Design
+
+<style>
+O { background: circle }
+B { background-light: #FFD75F; background-dark: #FFD75F }
+</style>
+
+O.O
+.B.
+O.O

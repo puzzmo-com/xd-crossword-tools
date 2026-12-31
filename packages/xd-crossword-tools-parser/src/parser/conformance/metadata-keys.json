@@ -1,0 +1,5 @@
+{
+  "description": "Field keys are case-insensitive, a value runs to the end of the line, and an unknown field is not an error.",
+  "spec": "Metadata",
+  "metadata": {"title": "Crossword: The Sequel", "author": "e. e. cummings", "date": "2026-01-01"}
+}

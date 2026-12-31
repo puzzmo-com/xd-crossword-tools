@@ -14,7 +14,7 @@ import {
   type XDDocument,
 } from "../document"
 import { allMediaRefs } from "../mentions"
-import { CLUE_METADATA_KEYS, DESIGN_PROPERTIES, METADATA_FIELDS, findSpec, sectionSpec } from "../spec"
+import { CLUE_METADATA_KEYS, DESIGN_PROPERTIES, GRID_DEFINITION, METADATA_FIELDS, findSpec, sectionSpec } from "../spec"
 import { targetAt } from "../targets"
 import type { Hover, Position } from "../types"
 
@@ -35,7 +35,13 @@ function describeTile(doc: XDDocument, tile: Tile | undefined) {
   if (tile.type === "letter") return tile.unfilled ? "An unfilled square, its letter isn't known yet" : `The letter ${code(tile.letter)}`
   if (tile.type === "rebus") return `The rebus ${code(tile.symbol)}, which holds ${code(tile.word || "()")}`
   const options = tileOptions(tile).map((o) => code(o || "()"))
-  const linked = tile.linked ? `, linked with ${tile.linked.split("").filter((k) => k !== tile.symbol).map(code).join(", ")}` : ""
+  const linked = tile.linked
+    ? `, linked with ${tile.linked
+        .split("")
+        .filter((k) => k !== tile.symbol)
+        .map(code)
+        .join(", ")}`
+    : ""
   return `The Schrödinger square ${code(tile.symbol ?? "?")}, which holds ${options.join(" or ")}${linked}`
 }
 
@@ -53,7 +59,9 @@ function mediaHover(doc: XDDocument, key: string) {
   const uses = allMediaRefs(doc).filter((r) => r.key === key.toLowerCase()).length
   const shown = uri.length > 80 ? uri.slice(0, 77) + "..." : uri
   const isImage = /^data:image\//.test(uri) || /^https?:\/\/.*\.(png|jpe?g|gif|svg|webp)(\?.*)?$/i.test(uri)
-  return [`**${key}** ${code(shown)}`, isImage ? `![${key}](${uri})` : "", `Used ${uses === 1 ? "once" : `${uses} times`}`].filter(Boolean).join("\n\n")
+  return [`**${key}** ${code(shown)}`, isImage ? `![${key}](${uri})` : "", `Used ${uses === 1 ? "once" : `${uses} times`}`]
+    .filter(Boolean)
+    .join("\n\n")
 }
 
 export function getHover(doc: XDDocument, pos: Position): Hover | undefined {
@@ -66,7 +74,10 @@ export function getHover(doc: XDDocument, pos: Position): Hover | undefined {
   switch (target.kind) {
     case "section": {
       const spec = sectionSpec(target.section.title)
-      const size = target.section.type === "grid" && json.tiles.length ? `\n\n${json.tiles[0].length}×${json.tiles.length}, ${plural(doc.entries.length, "entry")}` : ""
+      const size =
+        target.section.type === "grid" && json.tiles.length
+          ? `\n\n${json.tiles[0].length}×${json.tiles.length}, ${plural(doc.entries.length, "entry")}`
+          : ""
       return spec ? hover(`**${spec.name}**\n\n${spec.doc}${size}`) : undefined
     }
 
@@ -77,17 +88,26 @@ export function getHover(doc: XDDocument, pos: Position): Hover | undefined {
       if (grid === "grid") {
         const { across, down } = entriesThrough(doc, { x, y })
         const style = json.design?.positions[y]?.[x]
-        const lines = [`${describeTile(doc, tile)} · ${where}`, ...[across, down].filter((e): e is Entry => !!e).map((e) => entryLine(doc, e))]
+        const lines = [
+          `${describeTile(doc, tile)} · ${where}`,
+          ...[across, down].filter((e): e is Entry => !!e).map((e) => entryLine(doc, e)),
+        ]
         if (style && styleOf(doc, style)) lines.push(`Style ${code(style)}: ${code(styleOf(doc, style)!)}`)
         return hover(lines.join("\n\n"))
       }
       if (grid === "start") return hover(`Start ${code(char)} · ${where}\n\nThe Grid has: ${describeTile(doc, tile).toLowerCase()}`)
       if (grid === "bars") {
-        const bars: Record<string, string> = { "|": "A bar on the left edge", "-": "A bar on the top edge", "+": "Bars on the left and top edges" }
+        const bars: Record<string, string> = {
+          "|": "A bar on the left edge",
+          "-": "A bar on the top edge",
+          "+": "Bars on the left and top edges",
+        }
         return hover(`${bars[char] ?? "No bars"} · ${where}`)
       }
       const style = styleOf(doc, char)
-      return hover(style !== undefined ? `Style ${code(char)}: ${code(style || "no properties")} · ${where}` : `${code(char)} isn't styled · ${where}`)
+      return hover(
+        style !== undefined ? `Style ${code(char)}: ${code(style || "no properties")} · ${where}` : `${code(char)} isn't styled · ${where}`,
+      )
     }
 
     case "clue": {
@@ -113,7 +133,11 @@ export function getHover(doc: XDDocument, pos: Position): Hover | undefined {
 
     case "mention": {
       const entry = entryFor(doc, target.mention.direction, target.mention.number)
-      return hover(entry ? entryLine(doc, entry) : `There's no ${target.mention.number}-${target.mention.direction === "across" ? "Across" : "Down"} in the grid`)
+      return hover(
+        entry
+          ? entryLine(doc, entry)
+          : `There's no ${target.mention.number}-${target.mention.direction === "across" ? "Across" : "Down"} in the grid`,
+      )
     }
 
     case "metadata-key": {
@@ -135,6 +159,7 @@ export function getHover(doc: XDDocument, pos: Position): Hover | undefined {
       return hover(mediaHover(doc, target.ref.key))
 
     case "design-selector": {
+      if (target.char === GRID_DEFINITION.name) return hover(`**Grid**\n\n${GRID_DEFINITION.doc}`)
       const cells = cellsWithChar(doc, "design", target.char).length
       const style = styleOf(doc, target.char)
       return hover(`Style ${code(target.char)}${style ? `: ${code(style)}` : ""}\n\nIn ${plural(cells, "cell")} of the Design grid`)
@@ -142,7 +167,8 @@ export function getHover(doc: XDDocument, pos: Position): Hover | undefined {
 
     case "design-property": {
       const spec = findSpec(DESIGN_PROPERTIES, target.property)
-      if (target.part === "value" && /^ref\(/i.test(target.value)) return hover(mediaHover(doc, target.value.replace(/^ref\(\s*|\s*\)$/gi, "")))
+      if (target.part === "value" && /^ref\(/i.test(target.value))
+        return hover(mediaHover(doc, target.value.replace(/^ref\(\s*|\s*\)$/gi, "")))
       return spec ? hover(`**${spec.name}**\n\n${spec.doc}`) : undefined
     }
   }

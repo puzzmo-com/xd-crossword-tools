@@ -1,0 +1,13 @@
+{
+  "description": "A ' ~' that ends the line is an empty answer, listed last even when it is the solution.",
+  "spec": "Clues: Clue Bodies",
+  "grid": ["44#123"],
+  "entries": [
+    {"ref": "A1", "row": 0, "col": 0, "length": 2},
+    {"ref": "A2", "row": 0, "col": 3, "length": 3}
+  ],
+  "clues": [
+    {"ref": "A1", "body": "What's uttered by a mime", "answers": [""]},
+    {"ref": "A2", "body": "Number that pulled a disappearing act", "answers": ["TEN", ""]}
+  ]
+}

@@ -1,8 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"
-import type { CrosswordJSON, Tile } from "xd-crossword-tools"
+import { GRID_SELECTOR, type CrosswordJSON, type Tile } from "xd-crossword-tools"
 
 import { Bars } from "../../components/Bars"
-import { DesignOverLetters, DesignUnderLetters, gridThemes, styledSquares } from "../../components/DesignLayers"
+import {
+  DesignBackgrounds,
+  DesignMarks,
+  DesignOverLetters,
+  GridLines,
+  gridColorsFor,
+  gridThemes,
+  squaresPath,
+  squaresWhere,
+  styledSquares,
+} from "../../components/DesignLayers"
 import type { Square } from "../../utils/editDesign"
 import { describeStyle } from "./StyleInspector"
 
@@ -24,6 +34,7 @@ export const DesignGrid = ({ crosswordJSON, styles, isDark, selection, onSelect 
   const [rows, cols] = [tiles.length, tiles[0].length]
   const theme = gridThemes[isDark ? "dark" : "light"]
   const squares = styledSquares(crosswordJSON, styles)
+  const gridColors = gridColorsFor(styles[GRID_SELECTOR], theme)
   // A mini gets bigger squares, so that it isn't lost on the page
   const squareSize = Math.min(80, Math.max(46, 400 / cols))
 
@@ -103,25 +114,13 @@ export const DesignGrid = ({ crosswordJSON, styles, isDark, selection, onSelect 
 
   return (
     <div className={isDark ? "design-grid dark" : "design-grid"} style={{ maxWidth: cols * squareSize, aspectRatio: `${cols} / ${rows}` }}>
-      <svg viewBox={`-0.1 -0.1 ${cols * 10 + 0.2} ${rows * 10 + 0.2}`} aria-hidden>
-        {tiles.flatMap((row, y) =>
-          row.map((tile, x) =>
-            tile.type === "blank" && tile.spacer ? null : (
-              <rect
-                key={`${x}-${y}`}
-                x={x * 10}
-                y={y * 10}
-                width={10}
-                height={10}
-                fill={tile.type === "blank" ? theme.block : theme.square}
-                stroke={theme.block}
-                strokeWidth={0.2}
-              />
-            ),
-          ),
-        )}
-        <DesignUnderLetters squares={squares} media={media} colors={theme} />
-        <Bars tiles={tiles} color={theme.ink} />
+      <svg viewBox={`0 0 ${cols * 10} ${rows * 10}`} aria-hidden>
+        <path d={squaresPath(squaresWhere(tiles, (tile) => tile.type !== "blank"))} fill={theme.square} />
+        <path d={squaresPath(squaresWhere(tiles, (tile) => tile.type === "blank" && !tile.spacer))} fill={gridColors.block} />
+        <DesignBackgrounds squares={squares} media={media} colors={theme} />
+        <GridLines tiles={tiles} lines={gridColors.lines} outline={gridColors.outline} width={0.2} />
+        <DesignMarks squares={squares} colors={theme} />
+        <Bars tiles={tiles} squares={squares} color={theme.ink} />
         {tiles.flatMap((row, y) =>
           row.map((tile, x) => {
             const letters = lettersOf(tile)

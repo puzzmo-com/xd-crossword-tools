@@ -1,0 +1,19 @@
+{
+  "errors": [],
+  "reread": [],
+  "keyed": [],
+  "puzzle": {
+    "tiles": [
+      "A T [TEN]",
+      "N {E|O} R"
+    ],
+    "clues": [
+      {"direction":"across","number":1,"answers":[["ATTEN",null]],"display":[["text","Pay heed, once"]]},
+      {"direction":"across","number":4,"answers":[["NOR",null]],"display":[["text","Neither's partner"]]},
+      {"direction":"down","number":1,"answers":[["AN",null]],"display":[["text","Article"]]},
+      {"direction":"down","number":2,"answers":[["TO",null]],"display":[["text","Direction"]]},
+      {"direction":"down","number":3,"answers":[["TENR",null]],"display":[["text","Ten, to a Roman"]]}
+    ],
+    "notes": ""
+  }
+}

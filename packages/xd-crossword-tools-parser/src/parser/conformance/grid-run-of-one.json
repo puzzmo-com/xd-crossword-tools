@@ -1,0 +1,11 @@
+{
+  "description": "A run of one cell is not an entry and gets no number.",
+  "spec": "Grid",
+  "grid": ["AB#", "CD#", "##E"],
+  "entries": [
+    {"ref": "A1", "row": 0, "col": 0, "length": 2},
+    {"ref": "A3", "row": 1, "col": 0, "length": 2},
+    {"ref": "D1", "row": 0, "col": 0, "length": 2},
+    {"ref": "D2", "row": 0, "col": 1, "length": 2}
+  ]
+}

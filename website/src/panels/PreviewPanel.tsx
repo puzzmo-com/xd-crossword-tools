@@ -1,19 +1,32 @@
 import React, { use, useEffect, useMemo, useRef } from "react"
 import { CrosswordContext, CrosswordGrid, CrosswordProvider, type CrosswordProviderImperative } from "@jaredreisinger/react-crossword"
-import { designStylesFor, type CrosswordJSON } from "xd-crossword-tools"
+import { designStylesFor, GRID_SELECTOR, type CrosswordJSON } from "xd-crossword-tools"
 
 import { Bars } from "../components/Bars"
-import { DesignOverLetters, DesignUnderLetters, lightDesign, styledSquares } from "../components/DesignLayers"
+import {
+  DesignBackgrounds,
+  DesignMarks,
+  DesignOverLetters,
+  GridLines,
+  gridColorsFor,
+  lightDesign,
+  squaresPath,
+  squaresWhere,
+  styledSquares,
+} from "../components/DesignLayers"
 import { XDown } from "../components/XDown"
 import { convertToCrosswordFormat } from "../utils/convertToCrosswordFormat"
 
+const ink = "#16191a"
+
+// The grid's lines are drawn over the engine's, from its design
 const theme = {
   allowNonSquare: true,
-  gridBackground: "#16191a",
+  gridBackground: ink,
   cellBackground: "#fff",
-  cellBorder: "#16191a",
-  textColor: "#16191a",
-  numberColor: "#16191a",
+  cellBorder: "#fff",
+  textColor: ink,
+  numberColor: ink,
   focusBackground: "#ffd84d",
   highlightBackground: "#dcebe0",
 }
@@ -40,7 +53,6 @@ export const PreviewPanel = React.memo(({ crosswordJSON }: { crosswordJSON: Cros
   const [title, author, editor] = ["title", "author", "editor"].map((key) => setMeta(crosswordJSON, key))
   const hasRebus = tiles.some((row) => row.some((t) => t.type === "rebus"))
   // A grid with missing squares isn't a rectangle, so doesn't get a frame
-  const hasSpacer = tiles.some((row) => row.some((t) => t.type === "blank" && t.spacer))
 
   return (
     <div className="preview">
@@ -73,7 +85,7 @@ export const PreviewPanel = React.memo(({ crosswordJSON }: { crosswordJSON: Cros
       <CrosswordProvider key={storageKey} ref={crossword} data={data} theme={theme} useStorage storageKey={storageKey}>
         <div className="preview-body">
           <div className="preview-grid" style={{ maxWidth: tiles[0].length * 46 }}>
-            <div className={hasSpacer ? undefined : "framed"}>
+            <div>
               <CrosswordGrid />
               <GridDesign crosswordJSON={crosswordJSON} />
             </div>
@@ -119,19 +131,24 @@ const ClueList = ({ direction, crosswordJSON }: { direction: "across" | "down"; 
   )
 }
 
-/** The engine only knows about letters and blocks, so the design, bars and spacers are drawn over its grid */
+/** The engine only knows about letters and blocks, so the design, the grid's lines, bars and spacers are drawn over its grid */
 const GridDesign = ({ crosswordJSON }: { crosswordJSON: CrosswordJSON }) => {
   const { rows, cols, crosswordCorrect } = use(CrosswordContext)
   const { tiles, design, media } = crosswordJSON
-  const squares = design ? styledSquares(crosswordJSON, designStylesFor(design, { solved: crosswordCorrect })) : []
+  const styles = design ? designStylesFor(design, { solved: crosswordCorrect }) : {}
+  const squares = styledSquares(crosswordJSON, styles)
+  const gridColors = gridColorsFor(styles[GRID_SELECTOR], { line: ink, block: ink })
 
   return (
     <svg className="grid-design" viewBox={`0 0 ${cols * 10} ${rows * 10}`} aria-hidden>
-      {tiles.flatMap((row, y) =>
-        row.map((tile, x) => tile.type === "blank" && tile.spacer && <rect key={`${x}-${y}`} x={x * 10} y={y * 10} width={10} height={10} fill="#fff" />)
-      )}
-      <DesignUnderLetters squares={squares} media={media} colors={lightDesign} isOverlay />
-      <Bars tiles={tiles} />
+      <path d={squaresPath(squaresWhere(tiles, (tile) => tile.type === "blank" && !!tile.spacer))} fill="#fff" />
+      {/* The engine leaves a hairline between its squares, which only shows when there aren't lines over it */}
+      {!gridColors.lines && <GridLines tiles={tiles} lines="#fff" outline="#fff" width={0.6} />}
+      <path d={squaresPath(squaresWhere(tiles, (tile) => tile.type === "blank" && !tile.spacer))} fill={gridColors.block} />
+      <DesignBackgrounds squares={squares} media={media} colors={lightDesign} isOverlay />
+      <GridLines tiles={tiles} lines={gridColors.lines} outline={gridColors.outline} width={0.45} />
+      <DesignMarks squares={squares} colors={lightDesign} />
+      <Bars tiles={tiles} squares={squares} />
       <DesignOverLetters squares={squares} media={media} />
     </svg>
   )

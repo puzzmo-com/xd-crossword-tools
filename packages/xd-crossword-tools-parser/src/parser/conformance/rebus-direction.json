@@ -1,0 +1,24 @@
+{
+  "description": "A cell read PH across and F down lists both; the answers carry the direction. Parse only: how an app checks such a cell is an open question (xdformat issue 50).",
+  "spec": "Rebus: Readings that differ by direction",
+  "grid": ["AL1A", "CARD", "EGOS"],
+  "entries": [
+    {"ref": "A1", "row": 0, "col": 0, "length": 4},
+    {"ref": "A5", "row": 1, "col": 0, "length": 4},
+    {"ref": "A6", "row": 2, "col": 0, "length": 4},
+    {"ref": "D1", "row": 0, "col": 0, "length": 3},
+    {"ref": "D2", "row": 0, "col": 1, "length": 3},
+    {"ref": "D3", "row": 0, "col": 2, "length": 3},
+    {"ref": "D4", "row": 0, "col": 3, "length": 3}
+  ],
+  "rebus": [{"keys": ["1"], "options": [["PH"], ["F"]]}],
+  "clues": [
+    {"ref": "A1", "body": "First in a series", "answers": ["ALPHA"]},
+    {"ref": "A5", "body": "Greeting ____", "answers": ["CARD"]},
+    {"ref": "A6", "body": "Big heads", "answers": ["EGOS"]},
+    {"ref": "D1", "body": "Top card", "answers": ["ACE"]},
+    {"ref": "D2", "body": "Trail behind", "answers": ["LAG"]},
+    {"ref": "D3", "body": "To and ____", "answers": ["FRO"]},
+    {"ref": "D4", "body": "Commercials", "answers": ["ADS"]}
+  ]
+}

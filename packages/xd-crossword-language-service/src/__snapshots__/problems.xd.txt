@@ -41,6 +41,7 @@ D4 ^hint: Orphan
 ^^^^^^^^^^^^^^^^ error orphan-clue-metadata: Could not find the clue which this hint refers to above in the file
 
 ## Design
+^^^^^^^^^ error design-grid-shape: The Design section's grid should be the same size as the puzzle's grid, with a character for every cell
 
 O { decoration: circle }
 P { background: red }

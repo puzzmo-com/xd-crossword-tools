@@ -1,0 +1,15 @@
+{
+  "description": "Apart from the five escapes, every character of a value is literal, including '/' and '='.",
+  "spec": "Rebus: Options",
+  "grid": ["1234567"],
+  "entries": [{"ref": "A1", "row": 0, "col": 0, "length": 7}],
+  "rebus": [
+    {"keys": ["1"], "options": [["/"]]},
+    {"keys": ["2"], "options": [["|"]]},
+    {"keys": ["3"], "options": [[","]]},
+    {"keys": ["4"], "options": [["("]]},
+    {"keys": ["5"], "options": [["\\"]]},
+    {"keys": ["6"], "options": [["A=B"]]},
+    {"keys": ["7"], "options": [[")"]]}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "description": "A reference may be anything up to the first '.': a number alone is a uniclue, and anything else is kept but not placed in the grid.",
+  "spec": "Clues",
+  "grid": ["AB", "CD"],
+  "entries": [
+    {"ref": "A1", "row": 0, "col": 0, "length": 2},
+    {"ref": "A3", "row": 1, "col": 0, "length": 2},
+    {"ref": "D1", "row": 0, "col": 0, "length": 2},
+    {"ref": "D2", "row": 0, "col": 1, "length": 2}
+  ],
+  "clues": [
+    {"ref": "1", "body": "One clue for both entries at square 1", "answers": ["AB"]},
+    {"ref": "1-2", "body": "A barber's implement", "answers": ["RAZOR"]},
+    {"ref": "Bonus", "body": "Not placed in the grid", "answers": ["EXTRA"]},
+    {"ref": "A3", "body": "Second row", "answers": ["CD"]}
+  ]
+}

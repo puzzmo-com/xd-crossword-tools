@@ -30,6 +30,7 @@ A1. isn't a clue here ~ and this isn't an answer
 
 ## Design
 
+Grid { line-color: #F5E6A3 }
 O { decoration: circle }
 A, B {
   background-image: url('https://example.com/}it\'s.png');

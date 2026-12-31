@@ -1,0 +1,43 @@
+## Metadata
+
+Title: Variants
+
+## Grid
+
+ABC
+DEF
+GHI
+
+## Clues
+
+A1. First row ~ ABC
+A4. Second row ~ DEF
+A5. Third row ~ GHI
+
+D1. First column ~ ADG
+D2. Second column ~ BEH
+D3. Third column ~ CFI
+
+## Design
+
+R { background: #FF69B4 }
+
+...
+RRR
+.C.
+
+## Design: dark
+
+R { background: #C71585 }
+
+## Design: solved
+
+C { decoration: circle }
+
+## Design: SOLVED Dark
+
+R { background: none }
+
+## Design: mode-from-the-future
+
+R { background: #FFFFFF }

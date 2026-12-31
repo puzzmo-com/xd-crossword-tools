@@ -1,0 +1,5 @@
+{
+  "description": "A clue line holds a ' ~ '-separated list of answers.",
+  "spec": "Clues: Clue Bodies",
+  "clues": [{"ref": "A1", "body": "Sugar ___", "answers": ["CONE", "CANE"]}]
+}

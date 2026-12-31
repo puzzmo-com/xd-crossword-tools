@@ -1,0 +1,5 @@
+{
+  "description": "A comma inside a rule body is rejected: it is never a separator there.",
+  "spec": "Design",
+  "error": true
+}

@@ -54,9 +54,17 @@ export function readMediaSection(lines: string[]) {
     const key = trimmed.slice(0, colon).trim()
     const uri = trimmed.slice(colon + 1).trim()
     if (colon === -1 || !uri) {
-      errors.push({ message: `A line in the Media section should be a key and a URI, like 'whale: https://example.com/whale.png'`, line, code: "media-line" })
+      errors.push({
+        message: `A line in the Media section should be a key and a URI, like 'whale: https://example.com/whale.png'`,
+        line,
+        code: "media-line",
+      })
     } else if (!mediaKey.test(key)) {
-      errors.push({ message: `'${key}' can't be a key in the Media section, keys are made of letters, digits, '-' and '_'`, line, code: "media-key" })
+      errors.push({
+        message: `'${key}' can't be a key in the Media section, keys are made of letters, digits, '-' and '_'`,
+        line,
+        code: "media-key",
+      })
     } else if (findMedia(media, key) !== undefined) {
       errors.push({ message: `'${key}' is already in the Media section, a key can only be used once`, line, code: "media-duplicate-key" })
     } else {
@@ -83,7 +91,11 @@ export function findMedia(media: Media | undefined, key: string): string | undef
 export const DESIGN_IMAGE_PROPERTIES = ["background-image", "foreground-image"] as const
 
 /** The key in a design image's `ref(petal)`, or undefined for anything else, like a `url('...')` */
-export const designImageRef = (value: string) => value.trim().match(/^ref\((.*)\)$/i)?.[1].trim()
+export const designImageRef = (value: string) =>
+  value
+    .trim()
+    .match(/^ref\((.*)\)$/i)?.[1]
+    .trim()
 
 /** The URI of a design's `background-image` or `foreground-image`, from either `url('...')` or, through the Media section, `ref(key)` */
 export function designImageURI(value: string, media?: Media): string | undefined {

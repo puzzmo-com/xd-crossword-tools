@@ -1,0 +1,5 @@
+{
+  "description": "The Bars section is a grid of the same dimensions as the puzzle grid.",
+  "spec": "Bars",
+  "error": true
+}

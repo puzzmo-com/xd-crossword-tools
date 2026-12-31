@@ -1,0 +1,5 @@
+{
+  "description": "A line with no ' ~ ' and no ' ~' at its end states no answer.",
+  "spec": "Clues: Clue Bodies",
+  "clues": [{"ref": "A1", "body": "A clue whose answer the source never gave", "answers": []}]
+}

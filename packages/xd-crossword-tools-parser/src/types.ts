@@ -39,7 +39,10 @@ export type CrosswordJSON = {
   rebuses: Record<string, string>
   /** Aesthetics */
   design?: {
-    /** CSS-like rules, keyed by their single character selector, e.g. `{ O: { decoration: "circle" } }` */
+    /**
+     * CSS-like rules, keyed by their single character selector, e.g. `{ O: { decoration: "circle" } }`. `Grid` has the
+     * properties of the whole grid: `{ Grid: { "line-color": "#F5E6A3" } }`
+     */
     styles: Record<string, Record<string, string>>
     /** A sparse array of strings for where the design elements should exist */
     positions: string[][]
@@ -120,6 +123,9 @@ export type ReportCode =
   | "design-rule"
   | "design-no-styles"
   | "design-value"
+  | "design-selector"
+  | "design-property"
+  | "design-grid-shape"
   | "design-ref-not-in-media"
   | "design-variant-without-design"
   | "design-variant-no-modes"

@@ -192,6 +192,12 @@ A6. Progenitor. ~ ADAM
       </div>
 
       <p>
+        A key is one grid character, and can't be one which the grid gives another meaning: <code>A</code>-<code>Z</code>,{" "}
+        <code>#</code>, <code>.</code>, <code>_</code> or <code>?</code>. A lowercase letter can be a key. Pre-v4 files could use
+        uppercase keys (<code>X=TEN</code>), which the parser warns about, and <code>migrateXDToV4</code> moves to another character.
+      </p>
+
+      <p>
         A key can have several options separated by <code>|</code>. The first is the cell's solution, which an app shows when the cell
         is revealed, and the others are also accepted. They might be different answers (a Schrödinger cell), a reading per direction, or
         ways of typing one answer:
@@ -254,7 +260,8 @@ DOHI
 
       <p>
         An entry ends at a bar as it does at a block, and cells are numbered with the bars in place, so the first row holds AH and IS.
-        A bar on the edge of the grid, or between a cell and a block, is ignored.
+        A bar on the edge of the grid, or between a cell and a block, is ignored. A reader always draws bars, so a barred puzzle needs no
+        borders for them, and a <code>border-top</code> or <code>border-left</code> color on the same edge colors the bar.
       </p>
 
       <h3>Clues</h3>
@@ -354,7 +361,8 @@ A1 ^Refs: A2 D4`}
 
       <p>
         Clue metadata keys are case-insensitive: <code>^Refs:</code>, <code>^refs:</code> and <code>^REFS:</code> are the same key. Writers
-        should emit them in titlecase (xd-crossword-tools writes them lowercase). The xd spec does not reserve any keys (Puzzmo uses <code>^Hint:</code> and <code>^Refs:</code>).
+        should emit them in titlecase (xd-crossword-tools writes them lowercase). The community conventions below list the keys which tools
+        agree on.
       </p>
 
       <h3>Design (optional section)</h3>
@@ -415,16 +423,17 @@ S { background: shaded }
           multi-cell image is only marked at its top-left cell
         </li>
         <li>
-          <code>border-top: true</code> - a line drawn on the top edge of the cell
+          <code>border-top: true | #RRGGBB</code> - a line drawn on the top edge of the cell
         </li>
         <li>
-          <code>border-left: true</code> - a line drawn on the left edge of the cell
+          <code>border-left: true | #RRGGBB</code> - a line drawn on the left edge of the cell
         </li>
       </ul>
 
       <p>
-        A color is a <code>#</code> and six hex digits, as published: where the source only says a cell is shaded, use{" "}
-        <code>background: shaded</code>. A cell may be circled and colored together, and a block may be styled like any other cell:
+        A color is a <code>#</code> and six or eight hex digits (red, green, blue and an optional alpha), as published: where the source
+        only says a cell is shaded, use <code>background: shaded</code>. A cell may be circled and colored together, and a block may be
+        styled like any other cell:
       </p>
 
       <div className="example-block">
@@ -433,8 +442,10 @@ W { background: #000000; color: #FFFFFF }`}</pre>
       </div>
 
       <p>
-        A cell is drawn in this order: its background (or the fill of a block), <code>background-image</code>, its circle, borders, number
-        and letter, then <code>foreground-image</code>. A reader ignores a property it doesn't know, and a value it doesn't understand.
+        The grid is drawn in layers, each over the one before: every cell's background (or the fill of a block),{" "}
+        <code>background-image</code>, the grid's lines and outline, circles, borders, numbers and letters, then{" "}
+        <code>foreground-image</code>. A reader ignores a property it doesn't know, a value it doesn't understand, and a definition whose
+        selector it doesn't know.
       </p>
 
       <p>
@@ -483,6 +494,44 @@ I....
 .B...`}
         </pre>
       </div>
+
+      <h4>Grid styling</h4>
+
+      <p>
+        Some properties belong to the whole grid rather than to a cell. They're set on <code>Grid</code>, a definition which marks no
+        cells:
+      </p>
+
+      <div className="example-block">
+        <pre>
+          {`## Design
+
+Grid { line-color: #F5E6A3; outline-color: #1F4E9C }
+O { decoration: circle }
+
+...O...
+..O.O..
+...O...`}
+        </pre>
+      </div>
+
+      <ul>
+        <li>
+          <code>line-color: #RRGGBB | none</code> - the lines between cells, and the outline unless <code>outline-color</code> is given
+        </li>
+        <li>
+          <code>outline-color: #RRGGBB</code> - the line around the outside of the grid
+        </li>
+        <li>
+          <code>block-color: #RRGGBB</code> - the fill of every block
+        </li>
+      </ul>
+
+      <p>
+        A cell's <code>border-top</code> or <code>border-left</code> is drawn over the grid line on that edge, and a block's own{" "}
+        <code>background</code> is drawn in place of <code>block-color</code>. A variant can change <code>Grid</code> like any other
+        definition, and in the JSON it's <code>design.styles.Grid</code>.
+      </p>
 
       <h4>Design variants</h4>
 
@@ -675,6 +724,10 @@ tune: data:audio/mpeg;base64,SUQzBAAAAAAA`}
           <code>^Hint:</code> - an easier clue for the same answer, which a solving app may show when the solver asks for help
         </li>
         <li>
+          <code>^Explanation:</code> - how the clue leads to its answer, which a solving app may show after the solve, or when the solver
+          asks. Unlike a hint, it may give the answer away (<code>D4 ^Explanation: If you reverse MINED, it is DENIM</code>)
+        </li>
+        <li>
           <code>^Cite:</code> - sources for the facts in the clue, as URLs separated by spaces
         </li>
       </ul>
@@ -775,6 +828,14 @@ D2 ^alt: IPAD`}
         <li>
           [BREAKING] <code>.</code> can now be used as a block
         </li>
+        <li>
+          [BREAKING] <code>?</code> is reserved in the grid for an unfilled cell. It, an uppercase letter, <code>#</code>,{" "}
+          <code>.</code> and <code>_</code> can't be rebus keys, so a v3 field such as <code>X=TEN</code> needs migrating
+        </li>
+        <li>
+          The rule for entries and their numbers is written down: an entry is a run of two or more white cells, and a cell is numbered
+          when an entry starts at it. The rule itself is unchanged
+        </li>
         <li>[BREAKING] The 'Cluegroup' field is dropped</li>
         <li>Section headings are recommended, and required to use a design section; the implicit section order is still valid</li>
         <li>A grid cell holds exactly one Unicode codepoint; larger graphemes are rebuses</li>
@@ -809,6 +870,9 @@ D2 ^alt: IPAD`}
           puzzle is solved
         </li>
         <li>
+          A <code>Grid</code> definition in the Design section colors the grid's lines, its outline and its blocks
+        </li>
+        <li>
           A clue line holds a <code> ~ </code>-separated list of answers; an answer is a single word and text following it is ignored
         </li>
         <li>
@@ -821,8 +885,8 @@ D2 ^alt: IPAD`}
         <li>A reader shows the content of a span whose type it does not know, so a later version can add span types</li>
         <li>
           A Community conventions part lists the metadata fields, clue metadata keys and sections that tools agree on: Byline, Meta,
-          Meta-Answer, Notes, <code>^Hint:</code>, <code>^Cite:</code>, <code>## Notes</code>, <code>## End Message</code> and{" "}
-          <code>## Start</code>
+          Meta-Answer, Notes, <code>^Hint:</code>, <code>^Explanation:</code>, <code>^Cite:</code>, <code>## Notes</code>,{" "}
+          <code>## End Message</code> and <code>## Start</code>
         </li>
         <li>
           Links and images take named attributes (<code>href</code>, <code>src</code>, <code>display</code>) rather than positional parts

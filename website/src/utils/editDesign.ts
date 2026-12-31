@@ -4,6 +4,7 @@ import {
   designStylesFor,
   designVariantModes,
   findMedia,
+  GRID_SELECTOR,
   hasImplicitSections,
   isMediaHeader,
   serializeDesignRules,
@@ -25,13 +26,14 @@ const nextStyleChar = (used: string[]) =>
   [..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"].find((char) => !used.includes(char))
 
 /** Every character with a style, or which marks a square. A variant can be the only one with a rule for it */
-export const styleChars = (design: Design) => [
-  ...new Set([
-    ...Object.keys(design.styles),
-    ...(design.variants ?? []).flatMap((v) => Object.keys(v.styles)),
-    ...design.positions.flat().filter(Boolean),
-  ]),
-]
+export const styleChars = (design: Design) =>
+  [
+    ...new Set([
+      ...Object.keys(design.styles),
+      ...(design.variants ?? []).flatMap((v) => Object.keys(v.styles)),
+      ...design.positions.flat().filter(Boolean),
+    ]),
+  ].filter((char) => char !== GRID_SELECTOR)
 
 /** The squares which a style is on */
 export const squaresWith = (design: Design, char: string) =>
@@ -204,6 +206,26 @@ export const setProperties = (xd: string, char: string, changes: Record<string, 
   })
 }
 
+/**
+ * Sets some of the whole grid's properties, which are in its `Grid` definition. That goes once it has none of its own, and so
+ * does the design when it was all there was
+ */
+export const setGridProperties = (xd: string, changes: Record<string, string | undefined>, modes: DesignMode[] = []) => {
+  if (!xdToJSON(xd).design) {
+    if (Object.values(changes).every((value) => value === undefined)) return xd
+    xd = addDesign(xd, GRID_SELECTOR, {})
+  }
+
+  xd = setProperties(xd, GRID_SELECTOR, changes, modes)
+  const design = xdToJSON(xd).design!
+  if (Object.keys(design.styles[GRID_SELECTOR] ?? {}).length) return xd
+  if (!design.variants?.some(({ styles }) => GRID_SELECTOR in styles)) return removeStyle(xd, GRID_SELECTOR)
+
+  // A variant's rule is enough, unless the design would have none of its own
+  if (Object.keys(design.styles).length === 1) return xd
+  return editSections(xd, (body, section) => (section.modes.length ? body : setRule(body, GRID_SELECTOR, undefined)))
+}
+
 /** Goes back to what some of a variant's properties are without it */
 export const resetProperties = (xd: string, char: string, properties: string[], modes: DesignMode[]) => {
   const { design } = xdToJSON(xd)
@@ -265,7 +287,9 @@ export const removeStyle = (xd: string, char: string) => {
 
   const left = xdToJSON(xd).design
   if (left && Object.keys(left.styles).length) return xd
-  const other = left && styleChars(left)[0]
+  // A variant's rule needs the design to be there
+  const inVariants = left?.variants?.some((v) => GRID_SELECTOR in v.styles)
+  const other = left && (styleChars(left)[0] ?? (inVariants ? GRID_SELECTOR : undefined))
   return editSections(xd, (body, section) => (section.modes.length ? body : other ? setRule(body, other, {}) : undefined))
 }
 

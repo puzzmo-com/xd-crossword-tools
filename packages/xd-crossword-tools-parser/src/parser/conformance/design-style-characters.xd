@@ -1,0 +1,30 @@
+## Metadata
+
+Title: Style characters
+
+## Grid
+
+ABC
+DEF
+GHI
+
+## Clues
+
+A1. First row ~ ABC
+A4. Second row ~ DEF
+A5. Third row ~ GHI
+
+D1. First column ~ ADG
+D2. Second column ~ BEH
+D3. Third column ~ CFI
+
+## Design
+
+★ { decoration: circle }
+1 { background: #00000080 }
+a { color: #FF0000 }
+A { color: #0000FF }
+
+★1.
+aA.
+...

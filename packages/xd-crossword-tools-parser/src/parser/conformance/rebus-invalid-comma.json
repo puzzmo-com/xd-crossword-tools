@@ -1,0 +1,5 @@
+{
+  "description": "',' is reserved: a v3 field such as `1=OIL,2=WATER` is an error.",
+  "spec": "Rebus",
+  "error": true
+}

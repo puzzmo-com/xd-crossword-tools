@@ -1,0 +1,7 @@
+{
+  "description": "An answer doesn't have to be something its slot can spell: a tool reports it as unverified, not as an error.",
+  "spec": "Clues: Clue Bodies",
+  "grid": ["1EENSY"],
+  "entries": [{"ref": "A1", "row": 0, "col": 0, "length": 6}],
+  "clues": [{"ref": "A1", "body": "Minuscule, in cutesy lingo", "answers": ["TEENSYWEENSY"]}]
+}

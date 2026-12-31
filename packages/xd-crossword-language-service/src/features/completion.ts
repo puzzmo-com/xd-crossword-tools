@@ -8,7 +8,8 @@ import type { CompletionItem, Position, Range } from "../types"
 /** Characters which an editor should ask for completions after */
 export const completionTriggerCharacters = ["#", " ", "~", "^", ":", "(", "."]
 
-const sortKey = (entry: { direction: string; number: number }) => `${entry.direction === "across" ? 0 : 1}${String(entry.number).padStart(5, "0")}`
+const sortKey = (entry: { direction: string; number: number }) =>
+  `${entry.direction === "across" ? 0 : 1}${String(entry.number).padStart(5, "0")}`
 
 export function getCompletions(doc: XDDocument, pos: Position): CompletionItem[] {
   const text = doc.lines[pos.line] ?? ""
@@ -46,7 +47,13 @@ export function getCompletions(doc: XDDocument, pos: Position): CompletionItem[]
 }
 
 function mediaKeys(doc: XDDocument, range: Range): CompletionItem[] {
-  return (doc.info?.media ?? []).map((m) => ({ label: m.key, kind: "reference", detail: doc.json?.media?.[m.key]?.slice(0, 60), insertText: m.key, range }))
+  return (doc.info?.media ?? []).map((m) => ({
+    label: m.key,
+    kind: "reference",
+    detail: doc.json?.media?.[m.key]?.slice(0, 60),
+    insertText: m.key,
+    range,
+  }))
 }
 
 function metadataCompletions(doc: XDDocument, pos: Position, before: string, from: (start: number) => Range): CompletionItem[] {
@@ -89,18 +96,29 @@ function clueCompletions(doc: ReadDocument, pos: Position, text: string, before:
   // A clue metadata key, after 'A1 ^'
   const metaKey = before.match(/^\s*\S+\s+\^([\w-]*)$/)
   if (metaKey) {
-    return CLUE_METADATA_KEYS.map((k) => ({ label: k.name, kind: "field", documentation: k.doc, insertText: `${k.name}: `, range: from(pos.character - metaKey[1].length) }))
+    return CLUE_METADATA_KEYS.map((k) => ({
+      label: k.name,
+      kind: "field",
+      documentation: k.doc,
+      insertText: `${k.name}: `,
+      range: from(pos.character - metaKey[1].length),
+    }))
   }
 
   // The clues a '^Refs:' line can list
   const refs = before.match(/^\s*\S+\s+\^refs\s*:(.*?)([AD]?\d*)$/i)
   if (refs) {
-    const listed = new Set(
-      refsMentions(doc, { line: pos.line, start: 0, end: text.length }).map((m) => `${m.direction}${m.number}`),
-    )
+    const listed = new Set(refsMentions(doc, { line: pos.line, start: 0, end: text.length }).map((m) => `${m.direction}${m.number}`))
     return doc.entries
       .filter((e) => !listed.has(`${e.direction}${e.number}`))
-      .map((e) => ({ label: e.reference, kind: "reference", detail: entryPattern(e.tiles), insertText: e.reference, range: from(pos.character - refs[2].length), sortText: sortKey(e) }))
+      .map((e) => ({
+        label: e.reference,
+        kind: "reference",
+        detail: entryPattern(e.tiles),
+        insertText: e.reference,
+        range: from(pos.character - refs[2].length),
+        sortText: sortKey(e),
+      }))
   }
 
   // An answer, after a ' ~ '
@@ -122,11 +140,19 @@ function clueCompletions(doc: ReadDocument, pos: Position, text: string, before:
   return []
 }
 
-function designCompletions(doc: XDDocument, section: Section, pos: Position, before: string, from: (start: number) => Range): CompletionItem[] {
+function designCompletions(
+  doc: XDDocument,
+  section: Section,
+  pos: Position,
+  before: string,
+  from: (start: number) => Range,
+): CompletionItem[] {
   // Only inside a rule's '{ ... }', where a quoted value can have a '}', or its own quote mark after a '\'
   let inside = false
   let quote: string | undefined
   let escaped = false
+  // What's before the '{', so that Grid's properties are only offered for Grid and a cell's for a cell
+  let selectors = ""
   for (const char of [...doc.lines.slice(section.headerLine + 1, pos.line), before].join("\n")) {
     if (quote) {
       if (escaped) escaped = false
@@ -134,10 +160,16 @@ function designCompletions(doc: XDDocument, section: Section, pos: Position, bef
       else if (char === quote) quote = undefined
     } else if (!inside) {
       if (char === "{") inside = true
+      else selectors += char
     } else if (char === "'" || char === '"') quote = char
-    else if (char === "}") inside = false
+    else if (char === "}") {
+      inside = false
+      selectors = ""
+    }
   }
   if (!inside) return []
+  const isGrid = selectors.split(",").some((s) => s.trim() === "Grid")
+  const properties = DESIGN_PROPERTIES.filter((p) => !!p.grid === isGrid)
 
   const value = before.match(/(?:^|[{;])\s*([\w-]+)\s*:\s*([^;]*)$/)
   if (value) {
@@ -147,5 +179,11 @@ function designCompletions(doc: XDDocument, section: Section, pos: Position, bef
 
   const property = before.match(/(?:^|[{;])\s*([\w-]*)$/)
   if (!property) return []
-  return DESIGN_PROPERTIES.map((p) => ({ label: p.name, kind: "property", documentation: p.doc, insertText: `${p.name}: `, range: from(pos.character - property[1].length) }))
+  return properties.map((p) => ({
+    label: p.name,
+    kind: "property",
+    documentation: p.doc,
+    insertText: `${p.name}: `,
+    range: from(pos.character - property[1].length),
+  }))
 }

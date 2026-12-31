@@ -1,0 +1,13 @@
+{
+  "description": "Variants hold definitions and no grid. Modes are case-insensitive and in any order; a variant with an unknown mode is skipped. A character may be in the grid with no definition in the Design section.",
+  "spec": "Design: Design variants",
+  "design": {
+    "styles": {"R": {"background": "#FF69B4"}},
+    "grid": ["...", "RRR", ".C."],
+    "variants": {
+      "dark": {"R": {"background": "#C71585"}},
+      "solved": {"C": {"decoration": "circle"}},
+      "dark solved": {"R": {"background": "none"}}
+    }
+  }
+}

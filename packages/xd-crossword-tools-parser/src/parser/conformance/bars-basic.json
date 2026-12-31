@@ -1,0 +1,23 @@
+{
+  "description": "An entry ends at a bar, and cells are numbered with the bars in place. The spec's example in full.",
+  "spec": "Bars",
+  "grid": ["AHIS", "MENO", "ATUP", "DOHI"],
+  "entries": [
+    {"ref": "A1", "row": 0, "col": 0, "length": 2},
+    {"ref": "A3", "row": 0, "col": 2, "length": 2},
+    {"ref": "A5", "row": 1, "col": 0, "length": 2},
+    {"ref": "A6", "row": 1, "col": 2, "length": 2},
+    {"ref": "A7", "row": 2, "col": 0, "length": 2},
+    {"ref": "A9", "row": 2, "col": 2, "length": 2},
+    {"ref": "A11", "row": 3, "col": 0, "length": 2},
+    {"ref": "A12", "row": 3, "col": 2, "length": 2},
+    {"ref": "D1", "row": 0, "col": 0, "length": 2},
+    {"ref": "D2", "row": 0, "col": 1, "length": 2},
+    {"ref": "D3", "row": 0, "col": 2, "length": 2},
+    {"ref": "D4", "row": 0, "col": 3, "length": 2},
+    {"ref": "D7", "row": 2, "col": 0, "length": 2},
+    {"ref": "D8", "row": 2, "col": 1, "length": 2},
+    {"ref": "D9", "row": 2, "col": 2, "length": 2},
+    {"ref": "D10", "row": 2, "col": 3, "length": 2}
+  ]
+}

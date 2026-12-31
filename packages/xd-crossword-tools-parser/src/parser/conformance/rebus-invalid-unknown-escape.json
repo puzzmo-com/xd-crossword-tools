@@ -1,0 +1,5 @@
+{
+  "description": "A backslash escapes only '|', ',', '(', ')' and '\\\\'.",
+  "spec": "Rebus",
+  "error": true
+}

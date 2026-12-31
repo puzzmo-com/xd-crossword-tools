@@ -1,0 +1,12 @@
+{
+  "description": "A block may be written '#' in the Bars section. A bar on the outer edge, or between a cell and a block, is ignored.",
+  "spec": "Bars",
+  "grid": ["AB#C", "DEFG"],
+  "entries": [
+    {"ref": "A1", "row": 0, "col": 0, "length": 2},
+    {"ref": "A4", "row": 1, "col": 0, "length": 3},
+    {"ref": "D1", "row": 0, "col": 0, "length": 2},
+    {"ref": "D2", "row": 0, "col": 1, "length": 2},
+    {"ref": "D3", "row": 0, "col": 3, "length": 2}
+  ]
+}

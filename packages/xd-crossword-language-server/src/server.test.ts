@@ -152,6 +152,7 @@ describe("the server", () => {
       [
         "22:1 1 invalid-clue",
         "24:1 1 orphan-clue-metadata",
+        "26:1 1 design-grid-shape",
         "12:1 1 undeclared-rebus-key",
         "23:1 1 clue-not-in-grid",
         "29:5 2 design-value",

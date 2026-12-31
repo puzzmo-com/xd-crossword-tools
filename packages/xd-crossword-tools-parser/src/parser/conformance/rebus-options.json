@@ -1,0 +1,15 @@
+{
+  "description": "The first option is the solution and the others are also accepted. Cells sharing a one-key rule choose on their own.",
+  "spec": "Rebus: Options",
+  "grid": ["H1ANDW1"],
+  "entries": [{"ref": "A1", "row": 0, "col": 0, "length": 7}],
+  "rebus": [{"keys": ["1"], "options": [["EIGHT"], ["8"]]}],
+  "solve": {
+    "accept": [
+      [["H", "EIGHT", "A", "N", "D", "W", "EIGHT"]],
+      [["H", "8", "A", "N", "D", "W", "EIGHT"]],
+      [["H", "8", "A", "N", "D", "W", "8"]]
+    ],
+    "reject": [[["H", "E", "A", "N", "D", "W", "EIGHT"]], [["H", "EIGHT", "A", "N", "D", "W", ""]]]
+  }
+}

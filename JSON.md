@@ -29,14 +29,14 @@ Keys are case-insensitive in xd and always lowercase in the JSON. `JSONToXD` wri
 
 A value can have [xdown](#xdown) in it, so every key gets a `:display` and a `:plain` to go with the original. The exceptions are `^Refs` and `^Cite`, which are only ever clue references and URLs.
 
-The names are up to you, but the spec has a list of [community conventions](https://github.com/century-arcade/xdformat/blob/master/doc/xd-format-v4.md#clue-metadata-keys) so that tools agree on them: `^Hint`, `^Refs` and `^Cite`. We also use `^Revealer`, which explains how you get to the answer, for showing after someone has solved it. You really want these in a cryptic:
+The names are up to you, but the spec has a list of [community conventions](https://github.com/century-arcade/xdformat/blob/master/doc/xd-format-v4.md#clue-metadata-keys) so that tools agree on them: `^Hint`, `^Refs`, `^Explanation` and `^Cite`. `^Explanation` is how you get to the answer, for showing after someone has solved it. You really want these in a cryptic:
 
 ```
 D3. Thrust back into commonplace spotlight above Gotham City (3-6) ~ BATSIGNAL
-D3 ^Revealer: BA(T-SIG)NAL ({/gist/} rev.)
+D3 ^Explanation: BA(T-SIG)NAL ({/gist/} rev.)
 ```
 
-There's [a proposal](https://github.com/century-arcade/xdformat/pull/63) to add that one to the spec as `^Explanation`, so for now the Amuse and ipuz importers write the same text as both.
+Puzzmo's crossword shows the same thing from `^Revealer`, so the Amuse and ipuz importers write the text as both.
 
 ## Answers
 
@@ -207,7 +207,9 @@ The properties are:
 - `color` for the letter
 - `background-image` goes under the letter and `foreground-image` over it. Either one is a `url('...')`, or a `ref(key)` for something in the [Media section](#media), and `designImageURI(value, json.media)` gives you the URI for both
 - `background-size` and `foreground-size` for how many cells an image covers, as in `2 2`. Only its top-left cell is marked
-- `border-top` and `border-left`, a colour or `true`. They're only drawn, the bars which end words are in the [Bars section](#bars)
+- `border-top` and `border-left`, a colour or `true`. They're only drawn, the bars which end words are in the [Bars section](#bars), but a border's colour is the colour of a bar on the same edge
+
+`Grid` isn't a character, it's for the whole grid: `Grid { line-color: #F5E6A3; outline-color: #1F4E9C; block-color: #1F4E9C }`. It's in `styles.Grid`, so a variant can change it and `designStylesFor` gives you it with the rest. `line-color: none` is a grid without lines. A block with its own `background` uses that rather than `block-color`, and the grid's lines go over every background and background image, but under circles, borders and letters.
 
 A colour is a `#` and six hex digits, or eight if it has an alpha channel. In a variant, `none` turns a property off. Strict mode warns about a value which xd doesn't read.
 

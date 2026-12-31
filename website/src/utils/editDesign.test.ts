@@ -10,6 +10,7 @@ import {
   removeStyle,
   renameStyle,
   resetProperties,
+  setGridProperties,
   setImage,
   setLook,
   setProperties,
@@ -170,6 +171,50 @@ describe("styles", () => {
       "+ é { background: #C71585 }",
     ])
     expect(renameStyle(xd, "é", "R")).toBe(variants)
+  })
+})
+
+describe("the whole grid", () => {
+  const grid = fixture("design-grid.xd")
+
+  it("starts a design for it in a file without one, and removes it again", () => {
+    for (const name of readdirSync(fixtures).filter((f) => !xdToJSON(fixture(f)).design)) {
+      const before = fixture(name)
+      const xd = setGridProperties(before, { "block-color": "#1F4E9C" })
+      expect(errors(xd), name).toEqual(errors(before))
+      expect(xdToJSON(xd).design?.styles, name).toEqual({ Grid: { "block-color": "#1F4E9C" } })
+      expect(xdToJSON(setGridProperties(xd, { "block-color": undefined })), name).toEqual(xdToJSON(before))
+    }
+  })
+
+  it("only changes its rule", () => {
+    expect(changes(grid, setGridProperties(grid, { "line-color": "none" }))).toEqual([
+      "- Grid { line-color: #F5E6A3; outline-color: #1F4E9C; block-color: #1F4E9C }",
+      "+ Grid { line-color: none; outline-color: #1F4E9C; block-color: #1F4E9C }",
+    ])
+    expect(changes(grid, setGridProperties(grid, { "line-color": "#F5E6A3" }, ["dark"]))).toEqual([
+      "- Grid { line-color: #5C5030; block-color: none }",
+      "+ Grid { block-color: none }",
+    ])
+  })
+
+  it("drops its rule when it has nothing left, but not a variant's", () => {
+    const off = { "line-color": undefined, "outline-color": undefined, "block-color": undefined }
+    const xd = setGridProperties(grid, off)
+    expect(xd).not.toMatch(/^Grid \{.*#1F4E9C/m)
+    expect(xdToJSON(xd).design?.variants?.[0].styles.Grid).toEqual({ "line-color": "#5C5030", "block-color": "none" })
+    expect(errors(xd)).toEqual([])
+    expect(xdToJSON(setGridProperties(xd, off, ["dark"])).design?.styles).toEqual({
+      O: { decoration: "circle" },
+      B: { background: "#FFD75F" },
+    })
+  })
+
+  it("isn't one of the styles, and stays when they've gone", () => {
+    expect(styleChars(xdToJSON(grid).design!)).toEqual(["O", "B"])
+    const xd = removeStyle(removeStyle(grid, "O"), "B")
+    expect(xdToJSON(xd).design?.styles).toEqual({ Grid: { "line-color": "#F5E6A3", "outline-color": "#1F4E9C", "block-color": "#1F4E9C" } })
+    expect(errors(xd)).toEqual([])
   })
 })
 

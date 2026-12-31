@@ -1,6 +1,6 @@
 import { readFileSync } from "fs"
 import { addSplits, JSONToXD, resolveFullClueAnswer } from "../src/JSONtoXD"
-import { xdToJSON } from "xd-crossword-tools-parser"
+import { designStylesFor, xdToJSON } from "xd-crossword-tools-parser"
 import type { Clue, SchrodingerTile } from "xd-crossword-tools-parser"
 
 /*
@@ -699,11 +699,7 @@ D3. A {#conscious | light: #0f0; dark: #0a0#} tree. ~ BOOK`
       "A [reasonable](https://example.com) statement.",
       "The [an office desk] centerpiece.",
     ])
-    expect(json.clues.down.map((c) => c.plain)).toEqual([
-      "To ly go.",
-      "Bigger than [image].",
-      "A conscious tree.",
-    ])
+    expect(json.clues.down.map((c) => c.plain)).toEqual(["To ly go.", "Bigger than [image].", "A conscious tree."])
     expect(json.clues.across[0].metadata!["hint:plain"]).toBe("Turned on with a flick.")
   })
 
@@ -749,6 +745,15 @@ describe("xd v4", () => {
     expect(JSONToXD(json)).toEqual(xd)
   })
 
+  it("round-trips a Grid definition, which a variant can change", () => {
+    const xd = readFileSync(__dirname + "/v4/design-grid.xd", "utf8")
+    const json = xdToJSON(xd, true)
+    expect(json.report.errors).toEqual([])
+    expect(json.report.warnings).toEqual([])
+    expect(designStylesFor(json.design!, { dark: true }).Grid).toEqual({ "line-color": "#5C5030", "outline-color": "#1F4E9C" })
+    expect(JSONToXD(json)).toEqual(xd)
+  })
+
   it("round-trips the rest of the design properties, and escaped quotes", () => {
     const xd = readFileSync(__dirname + "/v4/design-properties.xd", "utf8")
     const json = xdToJSON(xd, true)
@@ -767,7 +772,10 @@ describe("xd v4", () => {
     const cat = json.clues.across[0].metadata!
     const taxi = json.clues.down[0].metadata!
     expect(cat["hint:plain"]).toEqual("It purrs")
-    expect(cat["revealer:display"]).toEqual([["text", "C(A)T, "], ["bold", "literally", [["text", "literally"]]]])
+    expect(cat["revealer:display"]).toEqual([
+      ["text", "C(A)T, "],
+      ["bold", "literally", [["text", "literally"]]],
+    ])
     expect(taxi["credit:display"][1]).toEqual(["link", "Orta", "https://example.com/it's-orta", [["text", "Orta"]]])
     expect(taxi["credit:plain"]).toEqual("From [Orta](https://example.com/it's-orta), * and all")
     expect(taxi["year:plain"]).toEqual("1984")

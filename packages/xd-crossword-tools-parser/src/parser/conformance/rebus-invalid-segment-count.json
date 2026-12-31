@@ -1,0 +1,5 @@
+{
+  "description": "An option of a rule with several keys has one segment per key.",
+  "spec": "Rebus",
+  "error": true
+}

@@ -30,6 +30,7 @@ A1. isn't a clue here ~ and this isn't an answer
 
 «keyword:## Design»
 
+«design-rule:Grid { line-color: #F5E6A3 }»
 «design-rule:O { decoration: circle }»
 «design-rule:A, B {»
 «design-rule:  background-image: url('https://example.com/}it\'s.png');»

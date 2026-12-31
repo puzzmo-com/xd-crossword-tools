@@ -1,0 +1,19 @@
+## Metadata
+
+Title: Clue metadata
+
+## Grid
+
+AB
+CD
+
+## Clues
+
+A1. Gardener's concerns with A3 and D2. ~ AB
+A1 ^Refs: A3 D2
+A1 ^hint: An easier clue
+A3. Second row ~ CD
+
+D1. First column ~ AC
+D1 ^CITE: https://example.com/a https://example.com/b
+D2. Second column ~ BD
