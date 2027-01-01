@@ -1,0 +1,11 @@
+{
+  "description": "A slot that reads TEN or is left empty, all three cells together.",
+  "spec": "Rebus: Linked cells",
+  "grid": ["A123B"],
+  "entries": [{"ref": "A1", "row": 0, "col": 0, "length": 5}],
+  "rebus": [{"keys": ["1", "2", "3"], "options": [["", "", ""], ["T", "E", "N"]]}],
+  "solve": {
+    "accept": [[["A", "", "", "", "B"]], [["A", "T", "E", "N", "B"]]],
+    "reject": [[["A", "T", "", "", "B"]], [["A", "T", "E", "", "B"]]]
+  }
+}

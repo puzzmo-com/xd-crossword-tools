@@ -1,0 +1,5 @@
+{
+  "description": "An image or a clip has `src` or `ref`, not both.",
+  "spec": "xdown Formatting",
+  "error": true
+}

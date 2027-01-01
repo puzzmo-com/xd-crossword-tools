@@ -1,0 +1,39 @@
+{
+  "description": "Links, images and clips take attributes after the first '|' outside a nested span. A quoted value may hold ';', and a backslash escapes a quote mark in it.",
+  "spec": "xdown Formatting",
+  "clues": [
+    {
+      "ref": "A1",
+      "body": "See {@the notes|href: https://example.com@}",
+      "answers": ["AB"],
+      "plain": "See the notes",
+      "spans": [{"type": "@", "attrs": {"href": "https://example.com"}}]
+    },
+    {
+      "ref": "A3",
+      "body": "Pictured: {!A sperm whale|src: 'data:image/png;base64,iVBORw0KGgo='; display: block!}",
+      "answers": ["CD"],
+      "plain": "Pictured: A sperm whale",
+      "spans": [
+        {
+          "type": "!",
+          "attrs": {"src": "data:image/png;base64,iVBORw0KGgo=", "display": "block"}
+        }
+      ]
+    },
+    {
+      "ref": "D1",
+      "body": "Name this tune: {%Listen|src: https://example.com/tune.mp3; type: audio%}",
+      "answers": ["AC"],
+      "plain": "Name this tune: Listen",
+      "spans": [{"type": "%", "attrs": {"src": "https://example.com/tune.mp3", "type": "audio"}}]
+    },
+    {
+      "ref": "D2",
+      "body": "See {@{*the notes*}|href: \"https://example.com/a;b?q=\\\"x\\\"\"@}",
+      "answers": ["BD"],
+      "plain": "See the notes",
+      "spans": [{"type": "@", "attrs": {"href": "https://example.com/a;b?q=\"x\""}}]
+    }
+  ]
+}

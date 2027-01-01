@@ -1,0 +1,12 @@
+{
+  "description": "'_' is a cell that doesn't exist, and ends an entry as a block does.",
+  "spec": "Grid",
+  "grid": ["_AB_", "CDEF", "_GH_"],
+  "entries": [
+    {"ref": "A1", "row": 0, "col": 1, "length": 2},
+    {"ref": "A3", "row": 1, "col": 0, "length": 4},
+    {"ref": "A4", "row": 2, "col": 1, "length": 2},
+    {"ref": "D1", "row": 0, "col": 1, "length": 3},
+    {"ref": "D2", "row": 0, "col": 2, "length": 3}
+  ]
+}

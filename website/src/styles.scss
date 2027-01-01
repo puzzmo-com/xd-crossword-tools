@@ -586,10 +586,6 @@ input[type="checkbox"] {
     position: relative;
   }
 
-  .framed {
-    border: 1px solid $ink;
-  }
-
   > p {
     margin-top: 8px;
     color: $muted;
@@ -610,6 +606,8 @@ input[type="checkbox"] {
     position: absolute;
     inset: 0;
     pointer-events: none;
+    // The outline is on the edge of the grid, so half of it is outside
+    overflow: visible;
   }
 }
 
@@ -850,6 +848,8 @@ input[type="checkbox"] {
     height: 100%;
     font-family: $sans;
     user-select: none;
+    // The outline is on the edge of the grid, so half of it is outside
+    overflow: visible;
   }
 }
 
@@ -948,6 +948,15 @@ input[type="checkbox"] {
   color: $green;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+.inspector-grid {
+  padding-top: 12px;
+
+  h3 {
+    padding-bottom: 8px;
+    font-size: inherit;
+  }
 }
 
 .inspector-modes {

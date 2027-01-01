@@ -222,7 +222,9 @@ describe("serializeXDown", () => {
   it("serializes images", () => {
     expect(serializeXDown([["img", "https://img.png", "alt", false]])).toBe("{!alt | src: https://img.png!}")
     expect(serializeXDown([["img", "https://img.png", "alt", true]])).toBe("{!alt | src: https://img.png; display: block!}")
-    expect(serializeXDown([["img", "https://img.png", "alt", false, "100", "200"]])).toBe("{!alt | src: https://img.png; width: 100; height: 200!}")
+    expect(serializeXDown([["img", "https://img.png", "alt", false, "100", "200"]])).toBe(
+      "{!alt | src: https://img.png; width: 100; height: 200!}",
+    )
   })
 
   it("serializes colors", () => {
@@ -282,9 +284,7 @@ describe("xdownToPlainText", () => {
   })
 
   it("drops styling and keeps the inner text", () => {
-    expect(xdownToPlainText(parseXDown("{/Italic/}, {_underscore_}, or {-strike-thru-}"))).toBe(
-      "Italic, underscore, or strike-thru",
-    )
+    expect(xdownToPlainText(parseXDown("{/Italic/}, {_underscore_}, or {-strike-thru-}"))).toBe("Italic, underscore, or strike-thru")
     expect(xdownToPlainText(parseXDown("H{~2~}O is water"))).toBe("H2O is water")
     expect(xdownToPlainText(parseXDown("E=mc{^2^} is famous"))).toBe("E=mc2 is famous")
     expect(xdownToPlainText(parseXDown("The word {=hello=} in small caps"))).toBe("The word hello in small caps")
@@ -303,9 +303,9 @@ describe("xdownToPlainText", () => {
 
   it("represents images by their alt text", () => {
     expect(xdownToPlainText(parseXDown("{!a sleepy cat | src: https://example.com/cat.png!} nap spot"))).toBe("[a sleepy cat] nap spot")
-    expect(xdownToPlainText(parseXDown("{!a sleepy cat | src: https://example.com/cat.png; width: 300; height: 400; display: block!} nap spot"))).toBe(
-      "[a sleepy cat] nap spot",
-    )
+    expect(
+      xdownToPlainText(parseXDown("{!a sleepy cat | src: https://example.com/cat.png; width: 300; height: 400; display: block!} nap spot")),
+    ).toBe("[a sleepy cat] nap spot")
   })
 
   it("falls back to '[image]' when an image has no alt text", () => {
@@ -510,7 +510,10 @@ describe("metadata values", () => {
     const xd = readFileSync("./packages/xd-crossword-tools-parser/src/parser/outputs/explicit-alpha-bits.xd", "utf8")
     const json = xdToJSON(xd.replace("Title: Alpha-Bits", "Title: {/Alpha/}-Bits"))
     expect(json.meta.title).toBe("{/Alpha/}-Bits")
-    expect(json.metaDisplay.title).toEqual([["italics", "Alpha", t("Alpha")], ["text", "-Bits"]])
+    expect(json.metaDisplay.title).toEqual([
+      ["italics", "Alpha", t("Alpha")],
+      ["text", "-Bits"],
+    ])
     expect(json.metaDisplay.author).toEqual([["text", "Drew Hodson"]])
   })
 })

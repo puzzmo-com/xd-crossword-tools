@@ -3,6 +3,12 @@ import { indexOutsideQuotes, parseDeclarations, serializeDeclarations, splitOuts
 
 export type DesignStyles = Record<string, Record<string, string>>
 
+/** The definition for properties of the whole grid rather than of a cell, `Grid { line-color: #F5E6A3 }`. It marks no cells */
+export const GRID_SELECTOR = "Grid"
+
+/** The properties which go on `Grid`: the lines between cells, the line around the grid, and the fill of every block */
+export const GRID_PROPERTIES = ["line-color", "outline-color", "block-color"] as const
+
 /** The modes a design variant can have in xd v4, a reader skips a variant with any other mode */
 export const DESIGN_MODES = ["dark", "solved"] as const
 export type DesignMode = (typeof DESIGN_MODES)[number]
@@ -19,12 +25,15 @@ export function designVariantModes(heading: string): string[] | undefined {
 /**
  * The design's styles for a reader in some modes. It starts from the Design section and applies each variant whose
  * modes all hold, in the spec's order: `dark`, then `solved`, then `dark solved`. A variant overrides only the
- * properties it names, and a property set to `none` is turned off. A variant with a mode the spec doesn't define is
- * skipped.
+ * properties it names, and a property set to `none` is turned off, except `line-color`, where `none` means no lines. A
+ * variant with a mode the spec doesn't define is skipped.
  *
  *     designStylesFor(json.design, { dark: prefersDark, solved: isComplete })
  */
-export function designStylesFor(design: { styles: DesignStyles; variants?: DesignVariant[] }, state: Partial<Record<DesignMode, boolean>> = {}): DesignStyles {
+export function designStylesFor(
+  design: { styles: DesignStyles; variants?: DesignVariant[] },
+  state: Partial<Record<DesignMode, boolean>> = {},
+): DesignStyles {
   const styles: DesignStyles = Object.fromEntries(Object.entries(design.styles).map(([char, rule]) => [char, { ...rule }]))
   const modeSets = [["dark"], ["solved"], ["dark", "solved"]]
 
@@ -38,7 +47,9 @@ export function designStylesFor(design: { styles: DesignStyles; variants?: Desig
   }
 
   for (const rule of Object.values(styles)) {
-    for (const [key, value] of Object.entries(rule)) if (value.trim().toLowerCase() === "none") delete rule[key]
+    for (const [key, value] of Object.entries(rule)) {
+      if (key !== "line-color" && value.trim().toLowerCase() === "none") delete rule[key]
+    }
   }
   return styles
 }
@@ -52,12 +63,14 @@ export function designStylesFor(design: { styles: DesignStyles; variants?: Desig
  *       background-size: 2 2
  *     }
  *
- * Selectors are single, case-sensitive, characters. A selector can be re-opened, which merges in
- * the new properties. Lots of tests in xdparser.design.test.ts
+ * Selectors are single, case-sensitive, characters, or `Grid` for the whole grid. A selector can be re-opened, which
+ * merges in the new properties. A reader ignores a definition whose selector it doesn't know, and those are kept in
+ * `styles` (so the file can be written back) and listed in `unknownSelectors`. Lots of tests in xdparser.design.test.ts
  */
-export function parseDesignRules(text: string): { styles: DesignStyles; errors: string[] } {
+export function parseDesignRules(text: string): { styles: DesignStyles; errors: string[]; unknownSelectors: string[] } {
   const styles: DesignStyles = {}
   const errors: string[] = []
+  const unknownSelectors: string[] = []
 
   let i = 0
   while (i < text.length) {
@@ -86,16 +99,14 @@ export function parseDesignRules(text: string): { styles: DesignStyles; errors: 
         errors.push(`A style rule is missing its selector character`)
         continue
       }
-      if ([...selector].length > 1) {
-        errors.push(`Cannot have a style rule which is longer than one character: got '${selector}' - it needs to fit in a grid cell`)
-      }
+      if ([...selector].length > 1 && selector !== GRID_SELECTOR && !unknownSelectors.includes(selector)) unknownSelectors.push(selector)
       styles[selector] = { ...styles[selector], ...Object.fromEntries(body.declarations) }
     }
 
     i = close + 1
   }
 
-  return { styles, errors }
+  return { styles, errors, unknownSelectors }
 }
 
 /**
@@ -115,7 +126,11 @@ export function designRulePositions(text: string, fileLines: number[], modes?: s
     let index = lineStarts.length - 1
     while (index > 0 && lineStarts[index] > start) index--
     const lineEnd = index + 1 < lineStarts.length ? lineStarts[index + 1] - 1 : text.length
-    return { line: fileLines[index] ?? fileLines[fileLines.length - 1] ?? 0, start: start - lineStarts[index], end: Math.min(end, lineEnd) - lineStarts[index] }
+    return {
+      line: fileLines[index] ?? fileLines[fileLines.length - 1] ?? 0,
+      start: start - lineStarts[index],
+      end: Math.min(end, lineEnd) - lineStarts[index],
+    }
   }
 
   const rules: EditorDesignRule[] = []

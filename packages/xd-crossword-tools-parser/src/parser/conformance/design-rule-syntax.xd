@@ -1,0 +1,36 @@
+## Metadata
+
+Title: Design rule syntax
+
+## Grid
+
+ABC
+DEF
+GHI
+
+## Clues
+
+A1. First row ~ ABC
+A4. Second row ~ DEF
+A5. Third row ~ GHI
+
+D1. First column ~ ADG
+D2. Second column ~ BEH
+D3. Third column ~ CFI
+
+## Design
+
+A {
+  decoration: circle;
+  border-top: true;
+}
+B { decoration: circle }
+B { background: #FF69B4 }
+C, D { background: shaded; }
+E { background-image: url('data:image/png;base64,iVBORw0KGgo='); background-size: 2 2 }
+Grid { line-color: #F5E6A3 }
+A { x-future: anything }
+
+ABC
+DE.
+...

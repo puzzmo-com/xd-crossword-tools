@@ -1,0 +1,11 @@
+{
+  "description": "Leading and trailing whitespace on a grid line is dropped.",
+  "spec": "Grid",
+  "grid": ["AB", "CD"],
+  "entries": [
+    {"ref": "A1", "row": 0, "col": 0, "length": 2},
+    {"ref": "A3", "row": 1, "col": 0, "length": 2},
+    {"ref": "D1", "row": 0, "col": 0, "length": 2},
+    {"ref": "D2", "row": 0, "col": 1, "length": 2}
+  ]
+}

@@ -190,12 +190,14 @@ TEE
 A1. Bashful ~ SHY
 A4. Golf pegs ~ TEE
 `
-  const errorsFor = (input: string) => xdToJSON(input, true).report.errors.map(({ message, position, length }) => ({ message, position, length }))
+  const errorsFor = (input: string) =>
+    xdToJSON(input, true).report.errors.map(({ message, position, length }) => ({ message, position, length }))
 
   it("errors for a key the Rebus field doesn't declare, pointing at its first cell", () => {
     expect(errorsFor(xd("S/Y"))).toEqual([
       {
-        message: "The grid has '/', which is a rebus key as only A-Z are letters, but the Rebus field doesn't declare it. Declare it, like 'Rebus: /=/', or use a letter",
+        message:
+          "The grid has '/', which is a rebus key as only A-Z are letters, but the Rebus field doesn't declare it. Declare it, like 'Rebus: /=/', or use a letter",
         position: { col: 1, index: 7 },
         length: 1,
       },

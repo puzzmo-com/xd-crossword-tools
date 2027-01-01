@@ -5,7 +5,9 @@ import { xdToJSON } from "./xdToJSON"
 /** The rules as `key=option|option` strings, with linked segments in brackets, to keep the expectations short */
 const read = (field: string) => {
   const { rules, errors, deprecations } = parseRebusField(field)
-  const rule = rules.map((r) => `${r.keys.join("")}=${r.options.map((o) => (o.length > 1 ? o.map((s) => `[${s}]`).join("") : `[${o[0]}]`)).join("|")}`)
+  const rule = rules.map(
+    (r) => `${r.keys.join("")}=${r.options.map((o) => (o.length > 1 ? o.map((s) => `[${s}]`).join("") : `[${o[0]}]`)).join("|")}`,
+  )
   return { rules: rule, errors, deprecations }
 }
 
@@ -23,7 +25,15 @@ describe("parseRebusField", () => {
   })
 
   it("treats every character apart from the escapes as literal, including '/' and '='", () => {
-    expect(read("1=/ 2=\\| 3=\\, 4=\\( 5=\\\\ 6=a=b 7=W/T").rules).toEqual(["1=[/]", "2=[|]", "3=[,]", "4=[(]", "5=[\\]", "6=[a=b]", "7=[W/T]"])
+    expect(read("1=/ 2=\\| 3=\\, 4=\\( 5=\\\\ 6=a=b 7=W/T").rules).toEqual([
+      "1=[/]",
+      "2=[|]",
+      "3=[,]",
+      "4=[(]",
+      "5=[\\]",
+      "6=[a=b]",
+      "7=[W/T]",
+    ])
   })
 
   it("allows text in parentheses, so '(S)' is the same as 'S'", () => {
@@ -46,8 +56,12 @@ describe("parseRebusField", () => {
   it("errors on syntax which isn't xd v4", () => {
     const errors = (field: string) => parseRebusField(field).errors
     expect(errors("1=A|")).toEqual(["The rebus rule '1=A|' has an empty option, a cell which is correct when left empty is written '()'"])
-    expect(errors("1=A\\B")).toEqual(["The rebus rule '1=A\\B' has '\\B', which isn't an escape: '\\' can only escape '|', ',', '(', ')' and '\\'"])
-    expect(errors("1=A(B)")).toEqual(["The rebus rule '1=A(B)' has a '(' which has a meaning in the Rebus field, write a literal '(' as '\\('"])
+    expect(errors("1=A\\B")).toEqual([
+      "The rebus rule '1=A\\B' has '\\B', which isn't an escape: '\\' can only escape '|', ',', '(', ')' and '\\'",
+    ])
+    expect(errors("1=A(B)")).toEqual([
+      "The rebus rule '1=A(B)' has a '(' which has a meaning in the Rebus field, write a literal '(' as '\\('",
+    ])
     expect(errors("12=ABC|DE")).toEqual(["The rebus rule '12=ABC|DE' has 2 keys, so each option needs 2 segments, but 'ABC' has 3"])
     expect(errors("12=AB")[0]).toContain("needs more than one option")
     expect(errors("11=AB|CD")).toEqual(["The rebus rule '11=AB|CD' declares the key '1' twice"])
@@ -68,26 +82,47 @@ describe("parseRebusField", () => {
     expect(read("1=O 1=A 2=XY")).toEqual({
       rules: ["1=[O]", "2=[XY]"],
       errors: [],
-      deprecations: ["'1=O 1=A' repeats the rebus key '1', and xd v4 only reads the first. A cell's options go in one rule: '1=O|A'. xd-crossword-migrator can convert this file."],
+      deprecations: [
+        "'1=O 1=A' repeats the rebus key '1', and xd v4 only reads the first. A cell's options go in one rule: '1=O|A'. xd-crossword-migrator can convert this file.",
+      ],
     })
     // ',' is reserved, so the rules can't be read
     expect(read("1=OIL,2=WATER")).toEqual({
       rules: [],
       errors: [],
-      deprecations: ["Rebus rules are separated by spaces in xd v4, ',' is reserved so '1=OIL,2=WATER' can't be read: use '1=OIL 2=WATER'. xd-crossword-migrator can convert this file."],
+      deprecations: [
+        "Rebus rules are separated by spaces in xd v4, ',' is reserved so '1=OIL,2=WATER' can't be read: use '1=OIL 2=WATER'. xd-crossword-migrator can convert this file.",
+      ],
     })
   })
 })
 
 describe("serializeRebusField", () => {
   it("writes back what it reads", () => {
-    for (const field of ["1=HEART 2=EIGHT|8", "1=() 2=()|H", "1=/ 2=\\| 3=\\, 4=\\( 5=\\\\", "12=(SC)(EG)|SE|CG", "123=()()()|TEN", "12345=CIGAR|PENIS"]) {
+    for (const field of [
+      "1=HEART 2=EIGHT|8",
+      "1=() 2=()|H",
+      "1=/ 2=\\| 3=\\, 4=\\( 5=\\\\",
+      "12=(SC)(EG)|SE|CG",
+      "123=()()()|TEN",
+      "12345=CIGAR|PENIS",
+    ]) {
       expect(serializeRebusField(parseRebusField(field).rules)).toEqual(field)
     }
   })
 
   it("escapes reserved characters, inside parentheses too", () => {
-    expect(serializeRebusField([{ keys: ["1", "2"], options: [["A|B", ","], ["C", "D"]] }])).toEqual("12=(A\\|B)\\,|CD")
+    expect(
+      serializeRebusField([
+        {
+          keys: ["1", "2"],
+          options: [
+            ["A|B", ","],
+            ["C", "D"],
+          ],
+        },
+      ]),
+    ).toEqual("12=(A\\|B)\\,|CD")
   })
 })
 
@@ -122,7 +157,9 @@ describe("isGridSolved", () => {
   })
 
   it("lets the cells of a rule with one key choose on their own", () => {
-    const { tiles } = xdToJSON(`## Metadata\n\nRebus: 1=EIGHT|8\n\n## Grid\n\nH1ANDW1\n\n## Clues\n\nA1. Body measurements ~ HEIGHTANDWEIGHT`)
+    const { tiles } = xdToJSON(
+      `## Metadata\n\nRebus: 1=EIGHT|8\n\n## Grid\n\nH1ANDW1\n\n## Clues\n\nA1. Body measurements ~ HEIGHTANDWEIGHT`,
+    )
     expect(isGridSolved(tiles, [["H", "8", "A", "N", "D", "W", "EIGHT"]])).toBe(true)
     expect(isGridSolved(tiles, [["H", "8", "A", "N", "D", "W", "8"]])).toBe(true)
   })

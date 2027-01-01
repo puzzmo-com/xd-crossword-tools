@@ -1,0 +1,5 @@
+{
+  "description": "Every `ref` names a key that the Media section defines.",
+  "spec": "Media",
+  "error": true
+}

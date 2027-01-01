@@ -1,0 +1,18 @@
+{
+  "description": "Style definitions, then a design grid the shape of the puzzle grid.",
+  "spec": "Design",
+  "grid": ["ABC", "DEF", "GHI"],
+  "entries": [
+    {"ref": "A1", "row": 0, "col": 0, "length": 3},
+    {"ref": "A4", "row": 1, "col": 0, "length": 3},
+    {"ref": "A5", "row": 2, "col": 0, "length": 3},
+    {"ref": "D1", "row": 0, "col": 0, "length": 3},
+    {"ref": "D2", "row": 0, "col": 1, "length": 3},
+    {"ref": "D3", "row": 0, "col": 2, "length": 3}
+  ],
+  "design": {
+    "styles": {"O": {"decoration": "circle"}, "S": {"background": "shaded"}},
+    "grid": [".O.", "OSO", ".O."],
+    "variants": {}
+  }
+}

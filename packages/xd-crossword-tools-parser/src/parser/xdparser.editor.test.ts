@@ -161,12 +161,28 @@ whale :  https://example.com/whale.png
 
   it("has each cell of the Grid, Start, Design and Bars", () => {
     const rows = (cells: EditorInfo["cells"]["grid"]) => cells.map((row) => row.cells.map(text))
-    expect(rows(info.cells.grid)).toEqual([["1", "B", "C"], ["D", "2", "E"], ["3", "G", "🐋"]])
+    expect(rows(info.cells.grid)).toEqual([
+      ["1", "B", "C"],
+      ["D", "2", "E"],
+      ["3", "G", "🐋"],
+    ])
     // The whale is two UTF-16 code units
     expect(info.cells.grid[2].cells[2]).toEqual({ line: info.cells.grid[2].line, start: 2, end: 4 })
-    expect(rows(info.cells.start)).toEqual([["1", ".", "."], [".", ".", "."], [".", ".", "."]])
-    expect(rows(info.cells.design)).toEqual([["O", ".", "P"], [".", "O", "."], [".", ".", "."]])
-    expect(rows(info.cells.bars)).toEqual([[".", ".", "."], [".", ".", "|"], [".", ".", "."]])
+    expect(rows(info.cells.start)).toEqual([
+      ["1", ".", "."],
+      [".", ".", "."],
+      [".", ".", "."],
+    ])
+    expect(rows(info.cells.design)).toEqual([
+      ["O", ".", "P"],
+      [".", "O", "."],
+      [".", ".", "."],
+    ])
+    expect(rows(info.cells.bars)).toEqual([
+      [".", ".", "."],
+      [".", ".", "|"],
+      [".", ".", "."],
+    ])
   })
 
   it("has each rebus key, and the rule it's in", () => {
@@ -199,7 +215,11 @@ whale :  https://example.com/whale.png
         ],
       },
       { modes: undefined, selectors: [["O", "O"]], declarations: [["color", "#00FF00", "color: #00FF00", "color", "#00FF00"]] },
-      { modes: ["dark"], selectors: [["O", "O"]], declarations: [["background", "#000000", "background: #000000", "background", "#000000"]] },
+      {
+        modes: ["dark"],
+        selectors: [["O", "O"]],
+        declarations: [["background", "#000000", "background: #000000", "background", "#000000"]],
+      },
     ])
   })
 
@@ -218,7 +238,8 @@ whale :  https://example.com/whale.png
     const changed = xd.replace("background: #FF0000", "background: red").replace("// HEART|BC", "// HE|ART")
     const changedJSON = xdToJSON(changed, true)
     const changedLines = changed.split("\n")
-    const at = (r: { position: { index: number; col: number }; length: number }) => changedLines[r.position.index].slice(r.position.col, r.position.col + r.length)
+    const at = (r: { position: { index: number; col: number }; length: number }) =>
+      changedLines[r.position.index].slice(r.position.col, r.position.col + r.length)
     const value = changedJSON.report.warnings.find((w) => w.code === "design-value")!
     expect(at(value)).toBe("background: red")
     const annotation = changedJSON.report.errors.find((e) => e.code === "annotation-mismatch")!

@@ -2,44 +2,43 @@ import { xdToJSON } from "./xdToJSON"
 import { designStylesFor, parseDesignRules, serializeDesignRules } from "./design"
 
 describe("design rules", () => {
-
-it("Multiline works", () => {
-  const xd = wrapStyle(`
+  it("Multiline works", () => {
+    const xd = wrapStyle(`
 O { decoration: circle }
 `)
 
-  const { design } = xdToJSON(xd, false)
-  expect(design?.styles).toMatchInlineSnapshot(`
+    const { design } = xdToJSON(xd, false)
+    expect(design?.styles).toMatchInlineSnapshot(`
     {
       "O": {
         "decoration": "circle",
       },
     }
   `)
-  expect(design?.positions.length).toBeGreaterThan(0)
-})
+    expect(design?.positions.length).toBeGreaterThan(0)
+  })
 
-it("Single line works", () => {
-  const xd = wrapStyle(`
+  it("Single line works", () => {
+    const xd = wrapStyle(`
   O { decoration: circle }  `)
 
-  const { design } = xdToJSON(xd, false)
-  expect(design?.styles).toMatchInlineSnapshot(`
+    const { design } = xdToJSON(xd, false)
+    expect(design?.styles).toMatchInlineSnapshot(`
     {
       "O": {
         "decoration": "circle",
       },
     }
   `)
-  expect(design?.positions.length).toBeGreaterThan(0)
-})
+    expect(design?.positions.length).toBeGreaterThan(0)
+  })
 
-it("handles multiple rules", () => {
-  const xd = wrapStyle(`
+  it("handles multiple rules", () => {
+    const xd = wrapStyle(`
     O { decoration: circle; foreground: hello }    `)
 
-  const { design } = xdToJSON(xd, false)
-  expect(design?.styles).toMatchInlineSnapshot(`
+    const { design } = xdToJSON(xd, false)
+    expect(design?.styles).toMatchInlineSnapshot(`
     {
       "O": {
         "decoration": "circle",
@@ -47,16 +46,16 @@ it("handles multiple rules", () => {
       },
     }
   `)
-  expect(design?.positions.length).toBeGreaterThan(0)
-})
+    expect(design?.positions.length).toBeGreaterThan(0)
+  })
 
-it("handles same line rules but different style", () => {
-  const xd = wrapStyle(`
+  it("handles same line rules but different style", () => {
+    const xd = wrapStyle(`
       O { decoration: circle; foreground: hello }
             `)
 
-  const { design } = xdToJSON(xd, false)
-  expect(design?.styles).toMatchInlineSnapshot(`
+    const { design } = xdToJSON(xd, false)
+    expect(design?.styles).toMatchInlineSnapshot(`
     {
       "O": {
         "decoration": "circle",
@@ -64,17 +63,17 @@ it("handles same line rules but different style", () => {
       },
     }
   `)
-  expect(design?.positions.length).toBeGreaterThan(0)
-})
+    expect(design?.positions.length).toBeGreaterThan(0)
+  })
 
-it("handles same line rules but different style", () => {
-  const xd = wrapStyle(`
+  it("handles same line rules but different style", () => {
+    const xd = wrapStyle(`
         O { decoration: circle; foreground: hello }
         V { decoration: circle; foreground: hello }
                 `)
 
-  const { design } = xdToJSON(xd, false)
-  expect(design?.styles).toMatchInlineSnapshot(`
+    const { design } = xdToJSON(xd, false)
+    expect(design?.styles).toMatchInlineSnapshot(`
     {
       "O": {
         "decoration": "circle",
@@ -86,15 +85,15 @@ it("handles same line rules but different style", () => {
       },
     }
   `)
-  expect(design?.positions.length).toBeGreaterThan(0)
-})
+    expect(design?.positions.length).toBeGreaterThan(0)
+  })
 
-it("handles dashes fine", () => {
-  const xd = wrapStyle(`
+  it("handles dashes fine", () => {
+    const xd = wrapStyle(`
           O { border-right: circle; border-left: dot; }          `)
 
-  const { design } = xdToJSON(xd, false)
-  expect(design?.styles).toMatchInlineSnapshot(`
+    const { design } = xdToJSON(xd, false)
+    expect(design?.styles).toMatchInlineSnapshot(`
 {
   "O": {
     "border-left": "dot",
@@ -102,15 +101,15 @@ it("handles dashes fine", () => {
   },
 }
 `)
-  expect(design?.positions.length).toBeGreaterThan(0)
-})
+    expect(design?.positions.length).toBeGreaterThan(0)
+  })
 
-it("warns that the <style> tag is pre-v4, and reads it by the v4 rules", () => {
-  const { report, design } = xdToJSON(wrapStyle(`<style>O { decoration: circle }</style>`), false)
-  expect(report.warnings.map((w) => w.message)).toContainEqual(expect.stringContaining("'<style>' is from pre-v4 Puzzmo xd"))
-  // The tag becomes part of the selector, so there's no 'O' style
-  expect(design?.styles.O).toBeUndefined()
-})
+  it("warns that the <style> tag is pre-v4, and reads it by the v4 rules", () => {
+    const { report, design } = xdToJSON(wrapStyle(`<style>O { decoration: circle }</style>`), false)
+    expect(report.warnings.map((w) => w.message)).toContainEqual(expect.stringContaining("'<style>' is from pre-v4 Puzzmo xd"))
+    // The tag becomes part of the selector, so there's no 'O' style
+    expect(design?.styles.O).toBeUndefined()
+  })
 })
 
 it("errors when there are no style definitions", () => {
@@ -120,10 +119,68 @@ it("errors when there are no style definitions", () => {
   ])
 })
 
-it("errors when you have a 2 char name", () => {
-  const { report } = xdToJSON(wrapStyle(`OO { decoration: circle }`), false)
-  expect(report.errors.map((e) => e.message)).toEqual([
-    "Cannot have a style rule which is longer than one character: got 'OO' - it needs to fit in a grid cell",
+describe("Grid", () => {
+  const xd = (rules: string, grid = "O.\n..") =>
+    `## Metadata\n\ntitle: Grid\n\n## Grid\n\nAB\nCD\n\n## Clues\n\nA1. One ~ AB\nA3. Two ~ CD\n\nD1. Three ~ AC\nD2. Four ~ BD\n\n## Design\n\n${rules}\n\n${grid}\n`
+
+  it("is the whole grid's definition, which marks no cells", () => {
+    const json = xdToJSON(xd("Grid { line-color: #F5E6A3; outline-color: #1F4E9C }\nO { decoration: circle }"), true)
+    expect(json.report.errors).toEqual([])
+    expect(json.report.warnings).toEqual([])
+    expect(json.design?.styles.Grid).toEqual({ "line-color": "#F5E6A3", "outline-color": "#1F4E9C" })
+    expect(json.design?.positions).toEqual([["O"], []])
+  })
+
+  it("keeps a 'line-color: none', which is a grid with no lines", () => {
+    const json = xdToJSON(xd("Grid { line-color: none; block-color: #000080 }") + "\n## Design: dark\n\nGrid { block-color: none }\n")
+    expect(designStylesFor(json.design!, { dark: true }).Grid).toEqual({ "line-color": "none" })
+  })
+
+  it("can be the only definition", () => {
+    expect(xdToJSON(xd("Grid { block-color: #000080 }", "..\n.."), true).report.errors).toEqual([])
+  })
+
+  it("warns about a property which belongs to the other", () => {
+    const json = xdToJSON(xd("Grid { decoration: circle; line-color: none }\nO { block-color: #000000 }"), true)
+    expect(json.report.warnings.map((w) => [w.code, w.message])).toEqual([
+      [
+        "design-property",
+        "'decoration' is a property of a cell, so it does nothing on Grid. Grid has 'line-color', 'outline-color', 'block-color'",
+      ],
+      ["design-property", "'block-color' is a property of the whole grid, it goes in a 'Grid { block-color: #000000 }' definition"],
+    ])
+  })
+
+  it("checks its colors", () => {
+    const json = xdToJSON(xd("Grid { line-color: blue }"), true)
+    expect(json.report.warnings.map((w) => w.message)).toEqual([
+      "The Grid's 'line-color: blue' isn't a color xd reads, which is '#' and six or eight hex digits, like '#FF69B4'",
+    ])
+  })
+})
+
+describe("the design grid", () => {
+  const xd = (grid: string) =>
+    `## Grid\n\nAB\nCD\n\n## Clues\n\nA1. One ~ AB\nA3. Two ~ CD\n\nD1. Three ~ AC\nD2. Four ~ BD\n\n## Design\n\nO { decoration: circle }\n${grid}`
+  const shape = "The Design section's grid should be the same size as the puzzle's grid, with a character for every cell"
+
+  it("is the same shape as the puzzle's", () => {
+    expect(xdToJSON(xd("\nO.\n..\n")).report.errors).toEqual([])
+    for (const grid of ["\nO.\n", "\nO..\n...\n", "\nO.\n..\n..\n"])
+      expect(
+        xdToJSON(xd(grid)).report.errors.map((e) => e.message),
+        grid,
+      ).toEqual([shape])
+    expect(xdToJSON(xd("")).report.errors.map((e) => e.code)).toEqual(["design-grid-shape"])
+  })
+})
+
+it("ignores a selector which xd doesn't define, and warns about it in strict mode", () => {
+  const xd = wrapStyle(`OO { decoration: circle }`)
+  expect(xdToJSON(xd, false).report.errors).toEqual([])
+  expect(xdToJSON(xd, true).report.warnings.map((w) => [w.code, w.message])).toContainEqual([
+    "design-selector",
+    "'OO' isn't a selector xd defines, so a reader ignores its definition. A style is one character, and 'Grid' is for the whole grid",
   ])
 })
 
@@ -219,7 +276,10 @@ O.
 })
 
 describe("design variants", () => {
-  const withVariants = (variants: string, design = `R { decoration: circle; background: #FF69B4 }\nW { background: #000000; color: #FFFFFF }`) => `## Grid
+  const withVariants = (
+    variants: string,
+    design = `R { decoration: circle; background: #FF69B4 }\nW { background: #000000; color: #FFFFFF }`,
+  ) => `## Grid
 
 CAT
 A.A
@@ -244,10 +304,16 @@ R.R
 ${variants}`
 
   it("reads '## Design: dark' sections as variants, leaving the design's grid alone", () => {
-    const { design, report } = xdToJSON(withVariants(`## Design: dark\n\nR { background: #C71585 }\n\n## Design: Solved  DARK\n\nC { decoration: circle }\n`))
+    const { design, report } = xdToJSON(
+      withVariants(`## Design: dark\n\nR { background: #C71585 }\n\n## Design: Solved  DARK\n\nC { decoration: circle }\n`),
+    )
     expect(report.errors).toEqual([])
     expect(report.warnings).toEqual([])
-    expect(design?.positions).toEqual([["R", undefined, "R"], [undefined, "W"], [undefined, "C"]])
+    expect(design?.positions).toEqual([
+      ["R", undefined, "R"],
+      [undefined, "W"],
+      [undefined, "C"],
+    ])
     expect(design?.variants).toEqual([
       { modes: ["dark"], styles: { R: { background: "#C71585" } } },
       { modes: ["solved", "dark"], styles: { C: { decoration: "circle" } } },
@@ -272,7 +338,10 @@ R { background: #C71585 }
 W { background: none; color: none }
 `),
     )
-    expect(designStylesFor(design!)).toEqual({ R: { decoration: "circle", background: "#FF69B4" }, W: { background: "#000000", color: "#FFFFFF" } })
+    expect(designStylesFor(design!)).toEqual({
+      R: { decoration: "circle", background: "#FF69B4" },
+      W: { background: "#000000", color: "#FFFFFF" },
+    })
     expect(designStylesFor(design!, { dark: true })).toEqual({ R: { decoration: "circle", background: "#C71585" }, W: {} })
     expect(designStylesFor(design!, { solved: true })).toEqual({
       R: { decoration: "circle", background: "#FF69B4" },
@@ -304,7 +373,9 @@ W { background: none; color: none }
     expect(marks.design?.positions[0]).toEqual(["R", undefined, "R"])
 
     const noModes = xdToJSON(withVariants(`## Design:\n\nR { background: #C71585 }\n`))
-    expect(noModes.report.errors.map((e) => e.message)).toEqual(["A design variant's heading needs its modes after the ':', like '## Design: dark'"])
+    expect(noModes.report.errors.map((e) => e.message)).toEqual([
+      "A design variant's heading needs its modes after the ':', like '## Design: dark'",
+    ])
 
     const noDesign = xdToJSON(`## Grid\n\nAB\n\n## Clues\n\nA1. Hi ~ AB\n\n## Design: dark\n\nA { background: #000000 }\n`)
     expect(noDesign.report.errors.map((e) => e.message)).toEqual([
@@ -313,7 +384,10 @@ W { background: none; color: none }
   })
 
   it("warns in strict mode about values xd doesn't read, in the design and its variants", () => {
-    const xd = withVariants(`## Design: dark\n\nR { background: red; color: none }\n`, `R { decoration: square; background: #F69 }\nW { color: #ABCDEF; background: shaded; border-top: true }`)
+    const xd = withVariants(
+      `## Design: dark\n\nR { background: red; color: none }\n`,
+      `R { decoration: square; background: #F69 }\nW { color: #ABCDEF; background: shaded; border-top: true }`,
+    )
     expect(xdToJSON(xd).report.warnings).toEqual([])
     expect(xdToJSON(xd, true).report.warnings.map((w) => w.message)).toEqual([
       "The 'R' style's 'decoration: square' isn't one xd reads, which is 'circle' or 'none'",
@@ -323,7 +397,10 @@ W { background: none; color: none }
   })
 
   it("reads colors with alpha, and a color for circles and borders", () => {
-    const xd = withVariants("", `R { decoration: circle; decoration-color: #FF69B480; border-top: #C71585 }\nW { background: #00000080; color: #FFFFFFFF; border-left: true }`)
+    const xd = withVariants(
+      "",
+      `R { decoration: circle; decoration-color: #FF69B480; border-top: #C71585 }\nW { background: #00000080; color: #FFFFFFFF; border-left: true }`,
+    )
     expect(xdToJSON(xd, true).report.warnings).toEqual([])
 
     const wrong = withVariants("", `R { decoration-color: pink; border-top: #C7158 }\nW { border-left: thick }`)
@@ -438,7 +515,7 @@ B { label: "a\\"; decoration: circle }`
     const styles = { A: { label: "it's" }, B: { label: "a, b" }, C: { label: `it's "a\\"` } }
     const rules = serializeDesignRules(styles)
     expect(rules.split("\n")).toEqual([`A { label: "it's" }`, `B { label: 'a, b' }`, String.raw`C { label: 'it\'s "a\\"' }`])
-    expect(parseDesignRules(rules)).toEqual({ styles, errors: [] })
+    expect(parseDesignRules(rules)).toEqual({ styles, errors: [], unknownSelectors: [] })
   })
 
   it("does not end a rule at a '}' inside a quoted value", () => {

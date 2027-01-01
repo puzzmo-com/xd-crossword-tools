@@ -1,0 +1,20 @@
+{
+  "description": "A metadata line follows its clue; its key runs from the '^' to the first ':' and is case-insensitive.",
+  "spec": "Clues: Clue Metadata",
+  "clues": [
+    {
+      "ref": "A1",
+      "body": "Gardener's concerns with A3 and D2.",
+      "answers": ["AB"],
+      "metadata": {"refs": "A3 D2", "hint": "An easier clue"}
+    },
+    {"ref": "A3", "body": "Second row", "answers": ["CD"], "metadata": {}},
+    {
+      "ref": "D1",
+      "body": "First column",
+      "answers": ["AC"],
+      "metadata": {"cite": "https://example.com/a https://example.com/b"}
+    },
+    {"ref": "D2", "body": "Second column", "answers": ["BD"], "metadata": {}}
+  ]
+}

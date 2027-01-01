@@ -1,0 +1,33 @@
+{
+  "description": "A Schrödinger cell: either option solves the grid, and the clues list both fills.",
+  "spec": "Rebus: Schrödinger cells",
+  "grid": ["TILE", "APEX", "C1NE", "ODDS"],
+  "entries": [
+    {"ref": "A1", "row": 0, "col": 0, "length": 4},
+    {"ref": "A5", "row": 1, "col": 0, "length": 4},
+    {"ref": "A6", "row": 2, "col": 0, "length": 4},
+    {"ref": "A7", "row": 3, "col": 0, "length": 4},
+    {"ref": "D1", "row": 0, "col": 0, "length": 4},
+    {"ref": "D2", "row": 0, "col": 1, "length": 4},
+    {"ref": "D3", "row": 0, "col": 2, "length": 4},
+    {"ref": "D4", "row": 0, "col": 3, "length": 4}
+  ],
+  "rebus": [{"keys": ["1"], "options": [["O"], ["A"]]}],
+  "clues": [
+    {"ref": "A1", "body": "Roofing piece", "answers": ["TILE"]},
+    {"ref": "A5", "body": "Peak", "answers": ["APEX"]},
+    {"ref": "A6", "body": "Sugar ____", "answers": ["CONE", "CANE"]},
+    {"ref": "A7", "body": "Chances", "answers": ["ODDS"]},
+    {"ref": "D1", "body": "Folded food", "answers": ["TACO"]},
+    {"ref": "D2", "body": "Apple tech", "answers": ["IPOD", "IPAD"]},
+    {"ref": "D3", "body": "Give for a while", "answers": ["LEND"]},
+    {"ref": "D4", "body": "Former partners", "answers": ["EXES"]}
+  ],
+  "solve": {
+    "accept": [
+      [["T", "I", "L", "E"], ["A", "P", "E", "X"], ["C", "O", "N", "E"], ["O", "D", "D", "S"]],
+      [["T", "I", "L", "E"], ["A", "P", "E", "X"], ["C", "A", "N", "E"], ["O", "D", "D", "S"]]
+    ],
+    "reject": [[["T", "I", "L", "E"], ["A", "P", "E", "X"], ["C", "I", "N", "E"], ["O", "D", "D", "S"]]]
+  }
+}

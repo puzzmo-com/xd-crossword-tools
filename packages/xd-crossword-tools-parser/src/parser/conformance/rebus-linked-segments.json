@@ -1,0 +1,18 @@
+{
+  "description": "A segment in parentheses holds any string, and '(S)' is the same as 'S'.",
+  "spec": "Rebus: Linked cells",
+  "grid": ["1HORTLIN2"],
+  "entries": [{"ref": "A1", "row": 0, "col": 0, "length": 9}],
+  "rebus": [{"keys": ["1", "2"], "options": [["SC", "EG"], ["S", "E"], ["C", "G"]]}],
+  "solve": {
+    "accept": [
+      [["SC", "H", "O", "R", "T", "L", "I", "N", "EG"]],
+      [["S", "H", "O", "R", "T", "L", "I", "N", "E"]],
+      [["C", "H", "O", "R", "T", "L", "I", "N", "G"]]
+    ],
+    "reject": [
+      [["S", "H", "O", "R", "T", "L", "I", "N", "G"]],
+      [["SC", "H", "O", "R", "T", "L", "I", "N", "E"]]
+    ]
+  }
+}

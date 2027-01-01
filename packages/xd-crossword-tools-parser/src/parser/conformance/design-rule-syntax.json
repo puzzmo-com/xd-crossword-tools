@@ -1,0 +1,18 @@
+{
+  "description": "A definition over several lines, a re-opened character, several characters at once, a trailing ';', a quoted url, and an unknown property and selector, which are ignored.",
+  "spec": "Design",
+  "design": {
+    "styles": {
+      "A": {"decoration": "circle", "border-top": "true"},
+      "B": {"decoration": "circle", "background": "#FF69B4"},
+      "C": {"background": "shaded"},
+      "D": {"background": "shaded"},
+      "E": {
+        "background-image": "url('data:image/png;base64,iVBORw0KGgo=')",
+        "background-size": "2 2"
+      }
+    },
+    "grid": ["ABC", "DE.", "..."],
+    "variants": {}
+  }
+}

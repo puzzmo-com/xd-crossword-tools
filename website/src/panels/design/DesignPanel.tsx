@@ -6,7 +6,7 @@ import { RootContext } from "../../components/RootContext"
 import { setLook, type Square } from "../../utils/editDesign"
 import { Choice } from "./controls"
 import { DesignGrid } from "./DesignGrid"
-import { Looks, StyleInspector } from "./StyleInspector"
+import { GridFields, Looks, StyleInspector } from "./StyleInspector"
 
 /**
  * Edits how squares look: select some, and set what they have. The xd file does this with named styles, which are worked out
@@ -108,6 +108,7 @@ export const DesignPanel = ({ crosswordJSON }: { crosswordJSON: CrosswordJSON })
               isDark={reader.dark}
               onPick={(_, squares) => setSelected(squares)}
             />
+            <GridFields design={design} styles={styles} modes={modes} />
           </div>
         )}
       </div>

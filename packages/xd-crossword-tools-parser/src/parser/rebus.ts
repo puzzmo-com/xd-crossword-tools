@@ -134,7 +134,9 @@ export function parseRebusRule(text: string): RuleParse {
   }
 
   if (!single && options.length < 2) {
-    return fail(`The rebus rule '${text}' links cells which change together, so it needs more than one option. Unlinked cells are separate rules: '${keys.map((k, i) => `${k}=${options[0]?.[i] ?? ""}`).join(" ")}'`)
+    return fail(
+      `The rebus rule '${text}' links cells which change together, so it needs more than one option. Unlinked cells are separate rules: '${keys.map((k, i) => `${k}=${options[0]?.[i] ?? ""}`).join(" ")}'`,
+    )
   }
 
   return { rule: { keys, options } }

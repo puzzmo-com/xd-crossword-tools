@@ -1,0 +1,28 @@
+## Metadata
+
+Title: Design
+
+## Grid
+
+ABC
+DEF
+GHI
+
+## Clues
+
+A1. First row ~ ABC
+A4. Second row ~ DEF
+A5. Third row ~ GHI
+
+D1. First column ~ ADG
+D2. Second column ~ BEH
+D3. Third column ~ CFI
+
+## Design
+
+O { decoration: circle }
+S { background: shaded }
+
+.O.
+OSO
+.O.

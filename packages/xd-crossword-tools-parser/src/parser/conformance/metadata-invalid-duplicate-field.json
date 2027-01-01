@@ -1,0 +1,5 @@
+{
+  "description": "Multiple fields with the same key are not allowed.",
+  "spec": "Metadata",
+  "error": true
+}

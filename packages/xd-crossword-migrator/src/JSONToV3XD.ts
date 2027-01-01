@@ -1,4 +1,5 @@
 import type { Clue, CrosswordJSON, Position, Tile, XDownComponent } from "xd-crossword-tools-parser"
+import { serializeDeclarations } from "./legacyParser/declarations"
 import { parseXDown } from "./legacyParser/xdown"
 import { REBUS_KEY_CANDIDATES } from "./rebusKeys"
 import { isXDownClueMetadata } from "./clueMetadata"
@@ -80,11 +81,23 @@ export function JSONToV3XD(json: CrosswordJSON): V3XDResult {
   const design = writeDesign(json, barred, lost)
 
   if (barred && json.tiles.some((row) => row.some((t) => t.type === "rebus" || t.type === "schrodinger"))) {
-    lost.push({ kind: "barred-rebus", message: "14.x doesn't read barred grids which have rebus or Schrödinger squares, it reports an error and leaves out the clues" })
+    lost.push({
+      kind: "barred-rebus",
+      message: "14.x doesn't read barred grids which have rebus or Schrödinger squares, it reports an error and leaves out the clues",
+    })
   }
 
   const sections: string[] = []
-  sections.push(section("Metadata", writeMetadata(json, { rebus: grid.rebusField, splitChar: clues.usesSplits && !json.meta.splitcharacter ? splitChar : undefined, barred }, lost)))
+  sections.push(
+    section(
+      "Metadata",
+      writeMetadata(
+        json,
+        { rebus: grid.rebusField, splitChar: clues.usesSplits && !json.meta.splitcharacter ? splitChar : undefined, barred },
+        lost,
+      ),
+    ),
+  )
   sections.push(section("Grid", grid.rows))
   sections.push(section("Clues", [...clues.across, "", ...clues.down]))
 
@@ -100,13 +113,22 @@ export function JSONToV3XD(json: CrosswordJSON): V3XDResult {
     if (title === "meta") {
       lost.push({ kind: "section", message: "14.x reads a '## Meta' section as the metadata, rather than a section it doesn't know" })
     } else if (title.startsWith("metapuzzle")) {
-      lost.push({ kind: "section", message: "14.x reads a '## Metapuzzle' section as a question and answer, rather than a section it doesn't know" })
+      lost.push({
+        kind: "section",
+        message: "14.x reads a '## Metapuzzle' section as a question and answer, rather than a section it doesn't know",
+      })
     }
     sections.push(section(unknown.title, checkComments(unknown.content, `'## ${unknown.title}'`, lost)))
   }
 
   const media = Object.entries(json.media || {})
-  if (media.length) sections.push(section("Media", media.map(([key, uri]) => `${key}: ${uri}`)))
+  if (media.length)
+    sections.push(
+      section(
+        "Media",
+        media.map(([key, uri]) => `${key}: ${uri}`),
+      ),
+    )
 
   return { xd: sections.join("\n\n") + "\n", lost }
 }
@@ -232,7 +254,11 @@ function writeGrid(json: CrosswordJSON, lost: V3Loss[]) {
   const rows = tiles.map((row) => row.map(char).join(""))
 
   if (unfilled.length) {
-    lost.push({ kind: "unfilled-cell", message: "Unfilled cells are written as '?', which 14.x reads as the letter '?'", positions: unfilled })
+    lost.push({
+      kind: "unfilled-cell",
+      message: "Unfilled cells are written as '?', which 14.x reads as the letter '?'",
+      positions: unfilled,
+    })
   }
   if (spacers.length) {
     lost.push({ kind: "spacer", message: "Spacers ('_') are written as black squares", positions: spacers })
@@ -265,7 +291,8 @@ function writeMetadata(json: CrosswordJSON, extra: { rebus: string; splitChar?: 
     // Editor info, like 'title:line'
     if (key.includes(":")) continue
     // The parser's defaults, for fields the file didn't have, which 14.x has too
-    if (json.metaDisplay && !(key in json.metaDisplay) && value === "Not set" && ["title", "author", "date", "editor"].includes(key)) continue
+    if (json.metaDisplay && !(key in json.metaDisplay) && value === "Not set" && ["title", "author", "date", "editor"].includes(key))
+      continue
 
     if (key === "rebus") {
       if (extra.rebus) write(key, extra.rebus)
@@ -277,7 +304,12 @@ function writeMetadata(json: CrosswordJSON, extra: { rebus: string; splitChar?: 
       const isBarred = value.trim().toLowerCase() === "barred"
       // In v4 'form: barred' doesn't mean anything, in 14.x it makes the grid barred
       if (isBarred && !extra.barred) continue
-      if (extra.barred && !isBarred) lost.push({ kind: "section", message: `'form: ${value}' is replaced by 'form: barred', which is how 14.x knows the grid is barred`, metadata: key })
+      if (extra.barred && !isBarred)
+        lost.push({
+          kind: "section",
+          message: `'form: ${value}' is replaced by 'form: barred', which is how 14.x knows the grid is barred`,
+          metadata: key,
+        })
       if (extra.barred) {
         write(key, "barred")
         wroteForm = true
@@ -303,8 +335,14 @@ function writeClues(json: CrosswordJSON, grid: ReturnType<typeof writeGrid>, bar
   // isn't one, it uses '-' to line up '^alt' answers
   // An empty answer ('A5. Mime ~') can't be written, so it's left out
   const answersOf = (c: Clue) =>
-    (c.answers?.length ? c.answers : c.answer ? [{ answer: c.answer, splits: c.splits, rebusInternalSplits: c.rebusInternalSplits }] : []).filter((a) => a.answer !== "")
-  const hasSplits = (a: ReturnType<typeof answersOf>[number]) => !!a.splits?.length || Object.values(a.rebusInternalSplits || {}).some((s) => s.length)
+    (c.answers?.length
+      ? c.answers
+      : c.answer
+        ? [{ answer: c.answer, splits: c.splits, rebusInternalSplits: c.rebusInternalSplits }]
+        : []
+    ).filter((a) => a.answer !== "")
+  const hasSplits = (a: ReturnType<typeof answersOf>[number]) =>
+    !!a.splits?.length || Object.values(a.rebusInternalSplits || {}).some((s) => s.length)
   const usesSplits = !barred && [...json.clues.across, ...json.clues.down].some((c) => answersOf(c).some(hasSplits))
   const legacySplitChar = json.meta.splitcharacter || (usesSplits ? splitChar : "-")
   const barredSplits = new Set<string>()
@@ -328,7 +366,11 @@ function writeClues(json: CrosswordJSON, grid: ReturnType<typeof writeGrid>, bar
       // A slot's other clues are its hint to 14.x, so only the first is written. The answers of the others are kept
       const others = clues.filter((c) => c.number === clue.number && c !== clue)
       for (const other of others) {
-        lost.push({ kind: "extra-clue", message: `${ref} has another clue, '${other.body}', and pre-v4 xd reads a second clue for a slot as the first one's hint`, clues: [ref] })
+        lost.push({
+          kind: "extra-clue",
+          message: `${ref} has another clue, '${other.body}', and pre-v4 xd reads a second clue for a slot as the first one's hint`,
+          clues: [ref],
+        })
         for (const a of answersOf(other)) if (!answers.some((b) => b.answer === a.answer)) answers.push(a)
       }
 
@@ -341,7 +383,12 @@ function writeClues(json: CrosswordJSON, grid: ReturnType<typeof writeGrid>, bar
       }
       const splitsLost = (answer: string) => {
         if (barred) barredSplits.add(ref)
-        else lost.push({ kind: "splits", message: `14.x would put the splits of ${ref}'s answer '${answer}' in different places, so they aren't written`, clues: [ref] })
+        else
+          lost.push({
+            kind: "splits",
+            message: `14.x would put the splits of ${ref}'s answer '${answer}' in different places, so they aren't written`,
+            clues: [ref],
+          })
       }
 
       // 14.x has no empty answers, and needs an answer, so a clue without one gets what its squares spell
@@ -349,7 +396,11 @@ function writeClues(json: CrosswordJSON, grid: ReturnType<typeof writeGrid>, bar
       if (!answers.length) {
         const spelled = spellTiles(clue.tiles)
         const why = hasEmptyAnswer ? "only has an empty answer" : "has no answer"
-        lost.push({ kind: "answer", message: `${ref} ${why}, so it's written with '${spelled}', what its squares spell, as pre-v4 xd needs one`, clues: [ref] })
+        lost.push({
+          kind: "answer",
+          message: `${ref} ${why}, so it's written with '${spelled}', what its squares spell, as pre-v4 xd needs one`,
+          clues: [ref],
+        })
         answers.push({ answer: spelled })
       } else if (hasEmptyAnswer) {
         lost.push({ kind: "answer", message: `${ref}'s empty answer isn't written, pre-v4 xd doesn't have empty answers`, clues: [ref] })
@@ -383,7 +434,8 @@ function writeClues(json: CrosswordJSON, grid: ReturnType<typeof writeGrid>, bar
           if (!metadata.some(([k]) => k === key)) altKeys.push(key)
         }
 
-        const fits = (alts: string[]) => !altsChangeSquares([primary.answer, ...existing.map(([_, v]) => v), ...alts], tiles, rebuses, legacySplitChar)
+        const fits = (alts: string[]) =>
+          !altsChangeSquares([primary.answer, ...existing.map(([_, v]) => v), ...alts], tiles, rebuses, legacySplitChar)
         const spelled = extra.map(withSplits)
         const plain = extra.map((a) => a.answer)
 
@@ -396,7 +448,12 @@ function writeClues(json: CrosswordJSON, grid: ReturnType<typeof writeGrid>, bar
           plain.forEach((a, i) => metadata.push([altKeys[i], a]))
           if (extra.some(hasSplits)) {
             if (barred) barredSplits.add(ref)
-            else lost.push({ kind: "splits", message: `The splits of ${ref}'s other answers aren't written, 14.x would read their split characters as values for its Schrödinger squares`, clues: [ref] })
+            else
+              lost.push({
+                kind: "splits",
+                message: `The splits of ${ref}'s other answers aren't written, 14.x would read their split characters as values for its Schrödinger squares`,
+                clues: [ref],
+              })
           }
         } else {
           lost.push({
@@ -425,13 +482,17 @@ function writeClues(json: CrosswordJSON, grid: ReturnType<typeof writeGrid>, bar
 
   for (const clue of json.clues.other || []) {
     const kind = clue.number !== undefined ? "uniclue" : "clue"
-    lost.push({ kind: "other-clue", message: `The ${kind} '${clue.reference}. ${clue.body}' isn't written, pre-v4 xd only has across and down clues` })
+    lost.push({
+      kind: "other-clue",
+      message: `The ${kind} '${clue.reference}. ${clue.body}' isn't written, pre-v4 xd only has across and down clues`,
+    })
   }
 
   if (barredSplits.size) {
     lost.push({
       kind: "splits",
-      message: "14.x finds a barred grid's entries by their answers, and reads each part of an answer with split characters as its own entry, so splits aren't written",
+      message:
+        "14.x finds a barred grid's entries by their answers, and reads each part of an answer with split characters as its own entry, so splits aren't written",
       clues: [...barredSplits],
     })
   }
@@ -454,7 +515,9 @@ function spellTiles(tiles: Tile[]) {
 /** The squares of a clue, as 14.x will read them */
 function clueTiles(clue: Clue, tiles: V3Tile[][]) {
   const { col, index } = clue.position
-  return clue.tiles.map((_, i) => (clue.direction === "across" ? tiles[index]?.[col + i] : tiles[index + i]?.[col]) || ({ type: "blank" } as V3Tile))
+  return clue.tiles.map(
+    (_, i) => (clue.direction === "across" ? tiles[index]?.[col + i] : tiles[index + i]?.[col]) || ({ type: "blank" } as V3Tile),
+  )
 }
 
 /** How many characters of the answer each v4 square takes up, a Schrödinger square takes the longest value it spells */
@@ -492,7 +555,10 @@ function spellWithSplits(answer: string, tiles: Tile[], splitChar: string, split
   return out + chars.slice(at).join("")
 }
 
-const sameSplits = (a: { splits?: number[]; rebusInternalSplits?: Record<number, number[]> }, b: { splits?: number[]; rebusInternalSplits?: Record<number, number[]> }) => {
+const sameSplits = (
+  a: { splits?: number[]; rebusInternalSplits?: Record<number, number[]> },
+  b: { splits?: number[]; rebusInternalSplits?: Record<number, number[]> },
+) => {
   const norm = (s: typeof a) =>
     JSON.stringify({
       splits: [...(s.splits || [])].sort((x, y) => x - y),
@@ -566,7 +632,9 @@ function legacyReplaceWordWithSymbol(word: string, tiles: V3Tile[], splitChar: s
 function altsChangeSquares(answers: string[], tiles: V3Tile[], rebuses: Record<string, string>, splitChar: string) {
   const lined = answers.map((answer) => legacyReplaceWordWithSymbol(answer, tiles, splitChar))
   return tiles.some(
-    (tile, t) => tile.type === "schrodinger" && lined.some((answer) => t < answer.length && !tile.validOptions.includes(rebuses[answer[t]] || answer[t])),
+    (tile, t) =>
+      tile.type === "schrodinger" &&
+      lined.some((answer) => t < answer.length && !tile.validOptions.includes(rebuses[answer[t]] || answer[t])),
   )
 }
 
@@ -681,8 +749,10 @@ const plainText = (components: XDownComponent[]): string =>
     .join("")
 
 /** A clip's text is for when it can't be played, one without any is '[audio]' or '[video]' so the clue still says it's there */
-const clipAsText = (c: Extract<XDownComponent, [type: "clip", ...unknown[]]>): XDownComponent[] => (plainText(c[4]) ? c[4] : [["text", `[${c[3]}]`]])
-const clipsAsText = (c: XDownComponent): XDownComponent[] => (c[0] === "clip" ? clipAsText(c).flatMap(clipsAsText) : c[0] === "unknown" ? c[3].flatMap(clipsAsText) : [c])
+const clipAsText = (c: Extract<XDownComponent, [type: "clip", ...unknown[]]>): XDownComponent[] =>
+  plainText(c[4]) ? c[4] : [["text", `[${c[3]}]`]]
+const clipsAsText = (c: XDownComponent): XDownComponent[] =>
+  c[0] === "clip" ? clipAsText(c).flatMap(clipsAsText) : c[0] === "unknown" ? c[3].flatMap(clipsAsText) : [c]
 
 /**
  * Markup as what it shows: line breaks and clips as the text they're written as, a span type xd doesn't define as its
@@ -724,8 +794,29 @@ const STYLE_CANDIDATES = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
  * `## Design: dark` section with the dark theme's colors. Other variants, and anything else in the dark one,
  * can't be written. The colors go last in a rule, where migrating puts them back, so writing again changes nothing.
  */
-function v3DesignStyles(design: CrosswordJSON["design"], lost: V3Loss[]) {
-  if (!design) return {}
+function v3DesignStyles(v4Design: CrosswordJSON["design"], lost: V3Loss[]) {
+  if (!v4Design) return {}
+
+  // 14.x styles are one character, so it can't have Grid's colors (or a selector which xd doesn't define)
+  const isCell = (char: string) => [...char].length === 1
+  for (const [char, rule] of [v4Design.styles, ...(v4Design.variants || []).map((v) => v.styles)].flatMap((styles) =>
+    Object.entries(styles),
+  )) {
+    if (isCell(char)) continue
+    const why = char === "Grid" ? "14.x has no colors for the whole grid" : "14.x styles are one character"
+    lost.push({
+      kind: "design",
+      message: `'${char} { ${serializeDeclarations(Object.entries(rule), { inRule: true })} }' isn't written, ${why}`,
+      style: char,
+    })
+  }
+  const cells = (styles: Record<string, Record<string, string>>) =>
+    Object.fromEntries(Object.entries(styles).filter(([char]) => isCell(char)))
+  const design = {
+    ...v4Design,
+    styles: cells(v4Design.styles),
+    variants: v4Design.variants?.map((v) => ({ ...v, styles: cells(v.styles) })),
+  }
 
   const dark: Record<string, string> = {}
   for (const variant of design.variants || []) {
@@ -735,7 +826,11 @@ function v3DesignStyles(design: CrosswordJSON["design"], lost: V3Loss[]) {
         if (isDark && key === "background") dark[char] = value
         else {
           const why = isDark ? "14.x only has a background color for a dark theme" : `14.x has no '${variant.modes.join(" ")}' design`
-          lost.push({ kind: "design", message: `The '## Design: ${variant.modes.join(" ")}' section's '${char} { ${key}: ${value} }' isn't written, ${why}`, style: char })
+          lost.push({
+            kind: "design",
+            message: `The '## Design: ${variant.modes.join(" ")}' section's '${char} { ${key}: ${value} }' isn't written, ${why}`,
+            style: char,
+          })
         }
       }
     }
@@ -751,7 +846,12 @@ function v3DesignStyles(design: CrosswordJSON["design"], lost: V3Loss[]) {
     for (const [key, value] of Object.entries(rule)) {
       if (key === "decoration" && circle) v3.background = "circle"
       else if (key === "background" && isColor(value)) light = value
-      else if (key === "background" && circle) lost.push({ kind: "design", message: `The '${char}' style's 'background: ${value}' isn't written, a 14.x style has one background and this one is circled`, style: char })
+      else if (key === "background" && circle)
+        lost.push({
+          kind: "design",
+          message: `The '${char}' style's 'background: ${value}' isn't written, a 14.x style has one background and this one is circled`,
+          style: char,
+        })
       else v3[key] = value
     }
     const darkColor = char in dark ? (dark[char].trim().toLowerCase() === "none" ? undefined : dark[char]) : light
@@ -774,11 +874,19 @@ function writeDesign(json: CrosswordJSON, barred: boolean, lost: V3Loss[]) {
     const kept: Record<string, string> = {}
     for (const [key, value] of Object.entries(rule)) {
       if (barred && (key === "bar-left" || key === "bar-top")) {
-        lost.push({ kind: "design", message: `The '${char}' style's '${key}' isn't written, in a barred grid 14.x reads it as a bar which ends entries`, style: char })
+        lost.push({
+          kind: "design",
+          message: `The '${char}' style's '${key}' isn't written, in a barred grid 14.x reads it as a bar which ends entries`,
+          style: char,
+        })
         continue
       }
       if (unreadableDeclaration(key) || unreadableDeclaration(value)) {
-        lost.push({ kind: "design", message: `The '${char}' style's '${key}: ${value}' isn't written, 14.x's style parser can't read it`, style: char })
+        lost.push({
+          kind: "design",
+          message: `The '${char}' style's '${key}: ${value}' isn't written, 14.x's style parser can't read it`,
+          style: char,
+        })
         continue
       }
       kept[key] = value
@@ -809,7 +917,9 @@ function writeDesign(json: CrosswordJSON, barred: boolean, lost: V3Loss[]) {
     barCounts.set(char, counts)
   }
   // The sort is stable, so other ties go to the bars seen first
-  const ownBars = new Map([...barCounts].map(([char, counts]) => [char, [...counts].sort(([a, x], [b, y]) => y - x || +(a !== "") - +(b !== ""))[0][0]]))
+  const ownBars = new Map(
+    [...barCounts].map(([char, counts]) => [char, [...counts].sort(([a, x], [b, y]) => y - x || +(a !== "") - +(b !== ""))[0][0]]),
+  )
 
   const withBars = (rule: Record<string, string>, bars: string) => ({
     ...rule,
@@ -837,7 +947,12 @@ function writeDesign(json: CrosswordJSON, barred: boolean, lost: V3Loss[]) {
   )
 
   if (!rules.size) return []
-  const ruleLines = [...rules].map(([char, rule]) => `${char} { ${Object.entries(rule).map(([key, value]) => `${key}: ${value}`).join("; ")} }`)
+  const ruleLines = [...rules].map(
+    ([char, rule]) =>
+      `${char} { ${Object.entries(rule)
+        .map(([key, value]) => `${key}: ${value}`)
+        .join("; ")} }`,
+  )
   return ["<style>", ...ruleLines, "</style>", "", ...rows]
 }
 
@@ -859,6 +974,7 @@ function writeStart(json: CrosswordJSON, keys: Map<string, string>, lost: V3Loss
       return char
     }).join("")
   })
-  if (unwritable.length) lost.push({ kind: "start", message: "Start cells which 14.x can't read as one character aren't written", positions: unwritable })
+  if (unwritable.length)
+    lost.push({ kind: "start", message: "Start cells which 14.x can't read as one character aren't written", positions: unwritable })
   return rows
 }

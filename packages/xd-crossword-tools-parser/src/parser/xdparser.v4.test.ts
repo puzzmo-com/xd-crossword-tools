@@ -43,7 +43,9 @@ describe("xd v4 clue lines", () => {
   })
 
   it("reads a ' ~' which ends the line as an empty answer, listed last", () => {
-    const json = xdToJSON(puzzle(`A1. Mosaic piece ~ TILE ~\nA5. What's uttered by a mime ~   \nA6. Sugar ____ ~ CONE ~ CANE // CO|NE ~`, "Rebus: 1=O|A"))
+    const json = xdToJSON(
+      puzzle(`A1. Mosaic piece ~ TILE ~\nA5. What's uttered by a mime ~   \nA6. Sugar ____ ~ CONE ~ CANE // CO|NE ~`, "Rebus: 1=O|A"),
+    )
     expect(json.report.errors).toEqual([])
     const [a1, a5, a6] = json.clues.across
     expect(a1).toMatchObject({ body: "Mosaic piece", answer: "TILE", answers: [{ answer: "TILE" }, { answer: "" }] })
@@ -82,10 +84,31 @@ Bonus. Spot the theme ~ TILES`),
         plain: "Tile and tack",
         answer: "TILETACK",
         answers: [{ answer: "TILETACK" }],
-        metadata: { hint: "{/Both/} ways", "hint:display": [["italics", "Both", [["text", "Both"]]], ["text", " ways"]], "hint:plain": "Both ways" },
+        metadata: {
+          hint: "{/Both/} ways",
+          "hint:display": [
+            ["italics", "Both", [["text", "Both"]]],
+            ["text", " ways"],
+          ],
+          "hint:plain": "Both ways",
+        },
       },
-      { reference: "1-2", body: "A barber's implement", display: [["text", "A barber's implement"]], plain: "A barber's implement", answer: "RAZOR", answers: [{ answer: "RAZOR" }] },
-      { reference: "Bonus", body: "Spot the theme", display: [["text", "Spot the theme"]], plain: "Spot the theme", answer: "TILES", answers: [{ answer: "TILES" }] },
+      {
+        reference: "1-2",
+        body: "A barber's implement",
+        display: [["text", "A barber's implement"]],
+        plain: "A barber's implement",
+        answer: "RAZOR",
+        answers: [{ answer: "RAZOR" }],
+      },
+      {
+        reference: "Bonus",
+        body: "Spot the theme",
+        display: [["text", "Spot the theme"]],
+        plain: "Spot the theme",
+        answer: "TILES",
+        answers: [{ answer: "TILES" }],
+      },
     ])
   })
 
@@ -109,7 +132,9 @@ describe("xd v4 metadata", () => {
 
   it("errors on a repeated key in strict mode", () => {
     const json = xdToJSON(`## Metadata\n\nTitle: One\ntitle: Two\n\n## Grid\n\nAB\n\n## Clues\n\nA1. Hi ~ AB`, true)
-    expect(json.report.errors.map((e) => e.message)).toContain("The metadata field 'title' has already been set, a key can only be used once")
+    expect(json.report.errors.map((e) => e.message)).toContain(
+      "The metadata field 'title' has already been set, a key can only be used once",
+    )
   })
 })
 
@@ -131,7 +156,9 @@ describe("xd v4 grids", () => {
   })
 
   it("reads v3 'Special' lowercase cells as lowercase letters, with a deprecation", () => {
-    const json = xdToJSON(`## Metadata\n\nSpecial: circle\n\n## Grid\n\naB\nCd\n\n## Clues\n\nA1. Hi ~ AB\nA3. Hi ~ CD\n\nD1. Hi ~ AC\nD2. Hi ~ BD`)
+    const json = xdToJSON(
+      `## Metadata\n\nSpecial: circle\n\n## Grid\n\naB\nCd\n\n## Clues\n\nA1. Hi ~ AB\nA3. Hi ~ CD\n\nD1. Hi ~ AC\nD2. Hi ~ BD`,
+    )
     expect(json.tiles[0][0]).toMatchObject({ type: "letter", letter: "a" })
     expect(json.design).toBeUndefined()
     expect(json.report.errors).toEqual([])
@@ -185,17 +212,15 @@ ${clue}
 
   it("applies the annotation to every answer on the line, in any order", () => {
     const json = xdToJSON(xd(`A1. Band ~ OKGO ~ OKAY ~ OOGO // OK|AY OK|GO`, "SplitCharacter: |\nRebus: 1=K|O 2=G|A 3=O|Y"))
-    expect(json.clues.across[0].answers).toEqual([
-      { answer: "OKGO", splits: [1] },
-      { answer: "OKAY", splits: [1] },
-      { answer: "OOGO" },
-    ])
+    expect(json.clues.across[0].answers).toEqual([{ answer: "OKGO", splits: [1] }, { answer: "OKAY", splits: [1] }, { answer: "OOGO" }])
     expect(json.clues.across[0].splits).toEqual([1])
   })
 
   it("requires the annotation to come after every answer", () => {
     const json = xdToJSON(xd(`A1. Band ~ OKGO // OK|GO ~ OKAY`))
-    expect(json.report.errors.map((e) => e.message)).toEqual(["The ' // ' annotation goes at the end of the line, after all of the answers"])
+    expect(json.report.errors.map((e) => e.message)).toEqual([
+      "The ' // ' annotation goes at the end of the line, after all of the answers",
+    ])
   })
 
   describe("in squares holding more than one letter", () => {
@@ -274,7 +299,6 @@ describe("design positions", () => {
     const json = xdToJSON(`## Grid\n\nAB\nCD\nEF\n\n## Design\n\nO { decoration: circle }\n\nO.\n`)
     expect(json.design?.positions).toEqual([["O"], [], []])
   })
-
 })
 
 describe("unfilled cells", () => {
@@ -295,5 +319,28 @@ describe("unfilled cells", () => {
     expect(json.tiles[0][1]).toEqual({ type: "letter", letter: "", unfilled: true })
     expect(json.rebuses).toEqual({})
     expect(json.report.warnings.map((w) => w.type)).toEqual(["deprecation"])
+  })
+})
+
+describe("characters which can't be rebus keys", () => {
+  it("reads an uppercase letter, a block and a spacer as the grid has them, with a deprecation for each", () => {
+    const xd = `## Metadata\n\ntitle: Old\nRebus: X=TEN #=O _=E Q=O|E 1=A\n\n## Grid\n\nAX#\nQ_1\n\n## Clues\n\nA1. One ~ AX\n`
+    const json = xdToJSON(xd)
+    expect(json.tiles[0].map((t) => t.type)).toEqual(["letter", "letter", "blank"])
+    expect(json.tiles[1][1]).toEqual({ type: "blank", spacer: true })
+    expect(json.tiles[1][2]).toMatchObject({ type: "rebus", word: "A" })
+    expect(json.report.warnings.map((w) => w.message)).toEqual([
+      "'X' can't be a rebus key in xd v4, where the grid reads it as the letter X. xd-crossword-migrator can move the key to another character.",
+      "'#' can't be a rebus key in xd v4, where the grid reads it as a block. xd-crossword-migrator can move the key to another character.",
+      "'_' can't be a rebus key in xd v4, where the grid reads it as a spacer. xd-crossword-migrator can move the key to another character.",
+      "'Q' can't be a rebus key in xd v4, where the grid reads it as the letter Q. xd-crossword-migrator can move the key to another character.",
+    ])
+    expect(json.report.warnings.every((w) => w.type === "deprecation")).toBe(true)
+  })
+
+  it("is fine with a lowercase letter", () => {
+    const json = xdToJSON(`## Metadata\n\ntitle: New\nRebus: x=TEN\n\n## Grid\n\nAx\n\n## Clues\n\nA1. One ~ ATEN\n`)
+    expect(json.report.warnings).toEqual([])
+    expect(json.tiles[0][1]).toMatchObject({ type: "rebus", word: "TEN" })
   })
 })

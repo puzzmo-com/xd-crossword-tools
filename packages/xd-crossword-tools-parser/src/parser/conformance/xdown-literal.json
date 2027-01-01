@@ -1,0 +1,25 @@
+{
+  "description": "A literal passes its content through, an empty literal is a line break, and a backslash outside one is ordinary text.",
+  "spec": "xdown Formatting",
+  "clues": [
+    {
+      "ref": "A1",
+      "body": "What {\\~\\} means in π {\\~\\} 3.14",
+      "answers": ["AB"],
+      "plain": "What ~ means in π ~ 3.14"
+    },
+    {"ref": "A3", "body": "Empty set {\\{}\\}", "answers": ["CD"], "plain": "Empty set {}"},
+    {
+      "ref": "D1",
+      "body": "First line{\\\\}second line",
+      "answers": ["AC"],
+      "plain": "First line\nsecond line"
+    },
+    {
+      "ref": "D2",
+      "body": "A backslash \\ and {\\{/not italic/}\\}",
+      "answers": ["BD"],
+      "plain": "A backslash \\ and {/not italic/}"
+    }
+  ]
+}

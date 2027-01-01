@@ -29,7 +29,17 @@ describe("the Media section", () => {
     const json = xdToJSON(xd)
     const [a1, a4, a5] = json.clues.across
     expect(a1.display[1]).toEqual(["img", json.media!.bat, "A small winged mammal", true, "20", "", "bat"])
-    expect(a4.display[1]).toEqual(["clip", "{/Listen/} closely", json.media!.poem, "audio", [["italics", "Listen", [["text", "Listen"]]], ["text", " closely"]], "poem"])
+    expect(a4.display[1]).toEqual([
+      "clip",
+      "{/Listen/} closely",
+      json.media!.poem,
+      "audio",
+      [
+        ["italics", "Listen", [["text", "Listen"]]],
+        ["text", " closely"],
+      ],
+      "poem",
+    ])
     expect(a5.display[1]).toEqual(["clip", "", "https://example.com/wedding.mp4", "video", [["text", ""]]])
     expect(json.clues.down[0].metadata!["hint:display"]![1]).toEqual(["img", json.media!.wave, "the sea", false, "", "", "wave"])
     expect(json.metaDisplay.title[1]).toEqual(["img", json.media!.wave, "a wave", false, "", "", "wave"])
@@ -44,7 +54,10 @@ describe("the Media section", () => {
   })
 
   it("reads keys in any case", () => {
-    const json = xdToJSON(xd.replace("bat: https", "BAT: https").replace("ref: wave", "ref: Wave").replace("ref(petal-2)", "ref(Petal-2)"), true)
+    const json = xdToJSON(
+      xd.replace("bat: https", "BAT: https").replace("ref: wave", "ref: Wave").replace("ref(petal-2)", "ref(Petal-2)"),
+      true,
+    )
     expect(json.report.errors).toEqual([])
     expect(json.clues.across[0].display[1][1]).toBe(json.media!.bat)
   })
@@ -54,14 +67,22 @@ describe("the Media section", () => {
       ["title: Media {!a wave | ref: wave!}", "'ref: wave' isn't in the Media section"],
       [expect.stringContaining("A1. Pictured"), "'ref: bat' isn't in the Media section"],
       ["The bat again: {!A small winged mammal | ref: bat!}", "'ref: bat' isn't in the Media section"],
-      [expect.stringContaining("P { background-image: ref(petal-2)"), "The 'P' style's 'background-image: ref(petal-2)' isn't in the Media section"],
+      [
+        expect.stringContaining("P { background-image: ref(petal-2)"),
+        "The 'P' style's 'background-image: ref(petal-2)' isn't in the Media section",
+      ],
       [expect.stringContaining("D1. Ship's front"), "'ref: wave' isn't in the Media section"],
     ])
   })
 
   it("checks a design's foreground-image ref too", () => {
     const changed = xd.replace("P { background-image: ref(petal-2);", "P { foreground-image: ref(petal-3); background-image: ref(petal-2);")
-    expect(errors(changed)).toEqual([[expect.stringContaining("P { foreground-image: ref(petal-3)"), "The 'P' style's 'foreground-image: ref(petal-3)' isn't in the Media section"]])
+    expect(errors(changed)).toEqual([
+      [
+        expect.stringContaining("P { foreground-image: ref(petal-3)"),
+        "The 'P' style's 'foreground-image: ref(petal-3)' isn't in the Media section",
+      ],
+    ])
   })
 
   it("gets the URI from a url() with an escaped quote", () => {
@@ -71,7 +92,12 @@ describe("the Media section", () => {
 
   it("errors on lines it can't read, and repeated keys", () => {
     const changed = xd + "no value:\nnothing\nbad key: https://example.com\nBat: https://example.com/other.png\n"
-    expect(errors(changed).map(([line]) => line)).toEqual(["no value:", "nothing", "bad key: https://example.com", "Bat: https://example.com/other.png"])
+    expect(errors(changed).map(([line]) => line)).toEqual([
+      "no value:",
+      "nothing",
+      "bad key: https://example.com",
+      "Bat: https://example.com/other.png",
+    ])
     expect(xdToJSON(changed).media).toEqual(xdToJSON(xd).media)
   })
 

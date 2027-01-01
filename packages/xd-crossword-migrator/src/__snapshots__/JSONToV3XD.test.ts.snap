@@ -52,6 +52,21 @@ exports[`JSONToV3XD > v4/clues.xd 2`] = `
 ]
 `;
 
+exports[`JSONToV3XD > v4/design-grid.xd 2`] = `
+[
+  {
+    "kind": "design",
+    "message": "'Grid { line-color: #F5E6A3; outline-color: #1F4E9C; block-color: #1F4E9C }' isn't written, 14.x has no colors for the whole grid",
+    "style": "Grid",
+  },
+  {
+    "kind": "design",
+    "message": "'Grid { line-color: #5C5030; block-color: none }' isn't written, 14.x has no colors for the whole grid",
+    "style": "Grid",
+  },
+]
+`;
+
 exports[`JSONToV3XD > v4/design-properties.xd 2`] = `
 [
   {

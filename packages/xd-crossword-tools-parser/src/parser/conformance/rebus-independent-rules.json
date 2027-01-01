@@ -1,0 +1,22 @@
+{
+  "description": "Rules are independent of one another: either of NORTH or SOUTH goes with either of EAST or WEST.",
+  "spec": "Rebus: Linked cells",
+  "grid": ["THE1O2TH34ST"],
+  "entries": [{"ref": "A1", "row": 0, "col": 0, "length": 12}],
+  "rebus": [
+    {"keys": ["1", "2"], "options": [["N", "R"], ["S", "U"]]},
+    {"keys": ["3", "4"], "options": [["E", "A"], ["W", "E"]]}
+  ],
+  "solve": {
+    "accept": [
+      [["T", "H", "E", "N", "O", "R", "T", "H", "E", "A", "S", "T"]],
+      [["T", "H", "E", "N", "O", "R", "T", "H", "W", "E", "S", "T"]],
+      [["T", "H", "E", "S", "O", "U", "T", "H", "E", "A", "S", "T"]],
+      [["T", "H", "E", "S", "O", "U", "T", "H", "W", "E", "S", "T"]]
+    ],
+    "reject": [
+      [["T", "H", "E", "N", "O", "U", "T", "H", "E", "A", "S", "T"]],
+      [["T", "H", "E", "N", "O", "R", "T", "H", "E", "E", "S", "T"]]
+    ]
+  }
+}

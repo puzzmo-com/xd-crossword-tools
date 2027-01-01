@@ -1,0 +1,30 @@
+{
+  "description": "The seven text spans, nested spans, and a '{' that opens no span.",
+  "spec": "xdown Formatting",
+  "clues": [
+    {
+      "ref": "A1",
+      "body": "{/Italic/}, {*bold*}, {_underscore_}, or {-strike-thru-}",
+      "answers": ["AB"],
+      "plain": "Italic, bold, underscore, or strike-thru"
+    },
+    {
+      "ref": "A3",
+      "body": "H{~2~}O, E=mc{^2^}, {=small caps=}",
+      "answers": ["CD"],
+      "plain": "H2O, E=mc2, small caps"
+    },
+    {
+      "ref": "D1",
+      "body": "Captain in {/{*Moby-Dick*}/}",
+      "answers": ["AC"],
+      "plain": "Captain in Moby-Dick"
+    },
+    {
+      "ref": "D2",
+      "body": "A {brace} before a letter, a digit {1} or a space { is literal",
+      "answers": ["BD"],
+      "plain": "A {brace} before a letter, a digit {1} or a space { is literal"
+    }
+  ]
+}

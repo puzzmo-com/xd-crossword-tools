@@ -1,5 +1,5 @@
 import React, { use, useRef, useState } from "react"
-import { designImageRef, designImageURI, type CrosswordJSON, type DesignMode } from "xd-crossword-tools"
+import { designImageRef, designImageURI, GRID_SELECTOR, type CrosswordJSON, type DesignMode } from "xd-crossword-tools"
 
 import { DesignOverLetters, DesignUnderLetters, gridThemes, imageSize } from "../../components/DesignLayers"
 import { RootContext } from "../../components/RootContext"
@@ -7,6 +7,7 @@ import {
   addImage,
   changeSquares,
   resetProperties,
+  setGridProperties,
   setImage,
   setLook,
   setProperties,
@@ -108,6 +109,43 @@ export const StyleInspector = ({ selection, design, styles, media, modes, onSele
       <ImageField layer="background" {...{ media, modes, change }} {...field} />
       <ImageField layer="foreground" {...{ media, modes, change }} {...field} />
     </div>
+  )
+}
+
+interface GridFieldsProps {
+  design: Design
+  styles: Record<string, Record<string, string>>
+  modes: DesignMode[]
+}
+
+/** The colors of the whole grid, which are on no square */
+export const GridFields = ({ design, styles, modes }: GridFieldsProps) => {
+  const { editXD } = use(RootContext)
+  const { own } = styleLayers(design, GRID_SELECTOR, modes)
+  const variants = design.variants ?? []
+
+  const field: FieldProps = {
+    looks: [styles[GRID_SELECTOR] ?? {}],
+    set: (changes) => editXD((xd) => setGridProperties(xd, changes, modes), `${GRID_SELECTOR} ${Object.keys(changes)} ${modes}`),
+    reset: (...properties) =>
+      modes.length && properties.some((p) => p in own)
+        ? () => editXD((xd) => resetProperties(xd, GRID_SELECTOR, properties, modes))
+        : undefined,
+    note: (...properties) => {
+      if (modes.length) return undefined
+      const names = variants.filter((v) => properties.some((p) => p in (v.styles[GRID_SELECTOR] ?? {}))).map((v) => v.modes.join(" and "))
+      return names.length ? `Different when ${[...new Set(names)].join(", or ")}` : undefined
+    },
+  }
+
+  return (
+    <section className="inspector-grid" aria-label="The whole grid">
+      <h3>The whole grid</h3>
+      {modes.length > 0 && <p className="inspector-modes">Changes here only apply {describeModes(modes)}.</p>}
+      <ColorField label="Lines" property="line-color" off="Default" keyword={["none", "None"]} color="#5F686A" {...field} />
+      <ColorField label="Outline" property="outline-color" off="Same as lines" color="#1F4E9C" {...field} />
+      <ColorField label="Blocks" property="block-color" off="Default" color="#1F4E9C" {...field} />
+    </section>
   )
 }
 

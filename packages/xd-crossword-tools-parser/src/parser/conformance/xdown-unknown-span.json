@@ -1,0 +1,20 @@
+{
+  "description": "A reader shows the content of a span whose type it does not define, dropping anything from the first '|'.",
+  "spec": "xdown Formatting",
+  "clues": [
+    {"ref": "A1", "body": "Costs {$a lot$}", "answers": ["AB"], "plain": "Costs a lot"},
+    {
+      "ref": "A3",
+      "body": "Costs {$a lot|currency: usd$}",
+      "answers": ["CD"],
+      "plain": "Costs a lot"
+    },
+    {
+      "ref": "D1",
+      "body": "An {&unknown {*bold*} span&}",
+      "answers": ["AC"],
+      "plain": "An unknown bold span"
+    },
+    {"ref": "D2", "body": "Plain", "answers": ["BD"], "plain": "Plain"}
+  ]
+}

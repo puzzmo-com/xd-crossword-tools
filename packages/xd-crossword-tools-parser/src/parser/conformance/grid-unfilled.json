@@ -1,0 +1,21 @@
+{
+  "description": "'?' is an unfilled cell: a white cell, numbered and counted in its entries. An answer has '?' for each one.",
+  "spec": "Grid",
+  "grid": ["L?GO", "????"],
+  "entries": [
+    {"ref": "A1", "row": 0, "col": 0, "length": 4},
+    {"ref": "A5", "row": 1, "col": 0, "length": 4},
+    {"ref": "D1", "row": 0, "col": 0, "length": 2},
+    {"ref": "D2", "row": 0, "col": 1, "length": 2},
+    {"ref": "D3", "row": 0, "col": 2, "length": 2},
+    {"ref": "D4", "row": 0, "col": 3, "length": 2}
+  ],
+  "clues": [
+    {"ref": "A1", "body": "Big name in bricks?", "answers": ["L?GO"]},
+    {"ref": "A5", "body": "Toy on a string", "answers": ["????"]},
+    {"ref": "D1", "body": "Clue for D1", "answers": ["L?"]},
+    {"ref": "D2", "body": "Clue for D2", "answers": ["??"]},
+    {"ref": "D3", "body": "Clue for D3", "answers": ["G?"]},
+    {"ref": "D4", "body": "Clue for D4", "answers": ["O?"]}
+  ]
+}

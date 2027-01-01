@@ -1,0 +1,14 @@
+{
+  "description": "A style character is any one codepoint other than whitespace, '.' and the syntax characters, and is case-sensitive.",
+  "spec": "Design",
+  "design": {
+    "styles": {
+      "★": {"decoration": "circle"},
+      "1": {"background": "#00000080"},
+      "a": {"color": "#FF0000"},
+      "A": {"color": "#0000FF"}
+    },
+    "grid": ["★1.", "aA.", "..."],
+    "variants": {}
+  }
+}

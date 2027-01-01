@@ -34,8 +34,7 @@ export function parseXDown(input: string, options: XDownParseOptions = {}): XDow
   return parseContent(input, options)
 }
 
-const opensSpan = (input: string, i: number, ctx: Ctx) =>
-  input[i] === "{" && i + 1 < input.length && ASCII_PUNCTUATION.has(input[i + 1])
+const opensSpan = (input: string, i: number, ctx: Ctx) => input[i] === "{" && i + 1 < input.length && ASCII_PUNCTUATION.has(input[i + 1])
 
 /** Reads the span which opens at `i`, returning undefined if it is never closed (and so is text) */
 function readSpan(input: string, i: number, ctx: Ctx): { typeChar: string; content: string; end: number } | undefined {

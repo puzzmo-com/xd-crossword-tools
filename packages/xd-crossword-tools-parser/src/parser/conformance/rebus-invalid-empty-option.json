@@ -1,0 +1,5 @@
+{
+  "description": "An option can't be empty; an empty cell is written '()'.",
+  "spec": "Rebus",
+  "error": true
+}

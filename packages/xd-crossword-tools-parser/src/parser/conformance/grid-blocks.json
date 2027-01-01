@@ -1,0 +1,13 @@
+{
+  "description": "Both '#' and '.' are blocks.",
+  "spec": "Grid",
+  "grid": ["AB.CD", "E#FGH"],
+  "entries": [
+    {"ref": "A1", "row": 0, "col": 0, "length": 2},
+    {"ref": "A2", "row": 0, "col": 3, "length": 2},
+    {"ref": "A4", "row": 1, "col": 2, "length": 3},
+    {"ref": "D1", "row": 0, "col": 0, "length": 2},
+    {"ref": "D2", "row": 0, "col": 3, "length": 2},
+    {"ref": "D3", "row": 0, "col": 4, "length": 2}
+  ]
+}

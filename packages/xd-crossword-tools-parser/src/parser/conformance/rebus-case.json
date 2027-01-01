@@ -1,0 +1,8 @@
+{
+  "description": "Strings are compared codepoint by codepoint, so case matters.",
+  "spec": "Rebus: Checking a solve",
+  "grid": ["1AB"],
+  "entries": [{"ref": "A1", "row": 0, "col": 0, "length": 3}],
+  "rebus": [{"keys": ["1"], "options": [["Mc"]]}],
+  "solve": {"accept": [[["Mc", "A", "B"]]], "reject": [[["MC", "A", "B"]]]}
+}

@@ -1,0 +1,16 @@
+{
+  "description": "A rule with several keys links its cells: they all take their segments from the same option.",
+  "spec": "Rebus: Linked cells",
+  "grid": ["12345"],
+  "entries": [{"ref": "A1", "row": 0, "col": 0, "length": 5}],
+  "rebus": [
+    {
+      "keys": ["1", "2", "3", "4", "5"],
+      "options": [["N", "O", "R", "T", "H"], ["S", "O", "U", "T", "H"]]
+    }
+  ],
+  "solve": {
+    "accept": [[["N", "O", "R", "T", "H"]], [["S", "O", "U", "T", "H"]]],
+    "reject": [[["N", "O", "U", "T", "H"]], [["S", "O", "R", "T", "H"]]]
+  }
+}

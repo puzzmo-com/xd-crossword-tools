@@ -78,7 +78,11 @@ describe("quick fixes", () => {
     if (!diagnostic) throw new Error(`No ${code} diagnostic`)
     return service.getCodeActions(text, diagnostic.range).filter((a) => a.diagnostics?.some((d) => d.code === code))
   }
-  const errorsIn = (text: string) => service.getDiagnostics(text).filter((d) => d.severity === "error").map((d) => d.message)
+  const errorsIn = (text: string) =>
+    service
+      .getDiagnostics(text)
+      .filter((d) => d.severity === "error")
+      .map((d) => d.message)
 
   it("fixes each problem in problems.xd without adding errors", () => {
     const text = fixture("problems.xd")
@@ -90,7 +94,10 @@ describe("quick fixes", () => {
       for (const action of service.getCodeActions(text, diagnostic.range).filter((a) => fixesThis(a.diagnostics?.[0]))) {
         const fixed = applyEdits(text, action.edits)
         const after = service.getDiagnostics(fixed)
-        expect(after.some((d) => d.code === diagnostic.code && d.message === diagnostic.message), `${action.title} fixes '${diagnostic.message}'`).toBe(false)
+        expect(
+          after.some((d) => d.code === diagnostic.code && d.message === diagnostic.message),
+          `${action.title} fixes '${diagnostic.message}'`,
+        ).toBe(false)
         const newErrors = errorsIn(fixed).filter((e) => !errorsIn(text).includes(e))
         expect(newErrors, action.title).toEqual([])
         results.push(`${diagnostic.code}: ${action.title}`)
@@ -114,7 +121,8 @@ describe("quick fixes", () => {
   })
 
   it("changes the answer, or the grid, to fix an answer which doesn't fit", () => {
-    const text = "## Metadata\n\ntitle: T\nauthor: A\n\n## Grid\n\nCAT\nA.O\nBOW\n\n## Clues\n\nA1. Pet ~ COT\nA3. Bend ~ BOW\n\nD1. Taxi ~ CAB\nD2. Pull ~ TOW\n"
+    const text =
+      "## Metadata\n\ntitle: T\nauthor: A\n\n## Grid\n\nCAT\nA.O\nBOW\n\n## Clues\n\nA1. Pet ~ COT\nA3. Bend ~ BOW\n\nD1. Taxi ~ CAB\nD2. Pull ~ TOW\n"
     const [toGrid, toAnswer] = [fixes(text, "answer-mismatch")[0], fixes(text, "answer-mismatch")[1]]
     expect(toGrid.title).toBe("Change the answer to 'CAT', as in the grid")
     expect(applyEdits(text, toGrid.edits)).toContain("A1. Pet ~ CAT\n")
@@ -188,14 +196,16 @@ describe("quick fixes", () => {
   })
 
   it("adds a '^Refs:' line for a clue which mentions another", () => {
-    const text = "## Metadata\n\ntitle: T\nauthor: A\n\n## Grid\n\nAB\nCD\n\n## Clues\n\nA1. With 3-Across, a start ~ AB\nA1 ^Hint: Letters\nA3. More letters ~ CD\nA3 ^Refs: A1\n\nD1. ~ AC\nD2. ~ BD\n"
+    const text =
+      "## Metadata\n\ntitle: T\nauthor: A\n\n## Grid\n\nAB\nCD\n\n## Clues\n\nA1. With 3-Across, a start ~ AB\nA1 ^Hint: Letters\nA3. More letters ~ CD\nA3 ^Refs: A1\n\nD1. ~ AC\nD2. ~ BD\n"
     const [add] = fixes(text, "missing-refs")
     expect(add.title).toBe("Add 'A1 ^Refs: A3'")
     expect(applyEdits(text, add.edits)).toContain("A1 ^Hint: Letters\nA1 ^Refs: A3\nA3.")
   })
 
   it("migrates a pre-v4 file", () => {
-    const text = "## Metadata\n\ntitle: T\nauthor: A\n\n## Grid\n\nAB\nCD\n\n## Clues\n\nA1. {@See|https://example.com@} ~ AB\nA3. Letters ~ CD\n\nD1. ~ AC\nD2. ~ BD\n"
+    const text =
+      "## Metadata\n\ntitle: T\nauthor: A\n\n## Grid\n\nAB\nCD\n\n## Clues\n\nA1. {@See|https://example.com@} ~ AB\nA3. Letters ~ CD\n\nD1. ~ AC\nD2. ~ BD\n"
     const [migrate] = fixes(text, "deprecated-syntax")
     expect(migrate.title).toBe("Migrate this file to xd v4")
     const migrated = applyEdits(text, migrate.edits)
@@ -256,6 +266,9 @@ describe("hovers", () => {
     expect(hover("Author")).toContain("Who made the puzzle")
     expect(hover("whale")).toContain("![whale](https://example.com/whale.png)")
     expect(hover("decoration")).toContain("draws a circle")
+    const grid = readFileSync(join(v4Fixtures, "design-grid.xd"), "utf8")
+    expect(service.getHover(grid, positionOf(grid, "Grid {"))?.contents).toContain("The whole grid's properties")
+    expect(service.getHover(grid, positionOf(grid, "block-color"))?.contents).toContain("The fill of every block")
   })
 
   it("describes a mention of another clue", () => {
@@ -264,7 +277,8 @@ describe("hovers", () => {
 })
 
 describe("completions", () => {
-  const labels = (text: string, needle: string, offset: number) => service.getCompletions(text, positionOf(text, needle, offset)).map((c) => c.label)
+  const labels = (text: string, needle: string, offset: number) =>
+    service.getCompletions(text, positionOf(text, needle, offset)).map((c) => c.label)
 
   it("completes an answer from the grid", () => {
     const text = fixture("problems.xd").replace("A4. Exist ~ ARE", "A4. Exist ~ ")
@@ -290,6 +304,15 @@ describe("completions", () => {
     expect(labels(text.replace("decoration: circle", "decoration: "), "decoration: ", 12)).toEqual(["circle", "none"])
   })
 
+  it("completes the whole grid's properties in Grid, and a cell's elsewhere", () => {
+    const text = readFileSync(join(v4Fixtures, "design-grid.xd"), "utf8")
+    const inGrid = labels(text.replace("{ line-color: #F5E6A3;", "{ "), "Grid { ", 7)
+    expect(inGrid).toEqual(["line-color", "outline-color", "block-color"])
+    const inCell = labels(text.replace("O { decoration", "O { "), "O { ", 4)
+    expect(inCell).toContain("decoration")
+    expect(inCell).not.toContain("line-color")
+  })
+
   it("completes media keys in a ref", () => {
     const text = fixture("problems.xd").replace("Feline friend", "Feline {!a cat | ref: w!}")
     expect(labels(text, "ref: w", 6)).toEqual(["whale"])
@@ -303,16 +326,23 @@ describe("navigation", () => {
   it("lights up a cell's entries and their clues", () => {
     const highlights = service.getDocumentHighlights(text, positionOf(text, "ARE."))
     const lines = new Set(highlights.map((h) => h.range.start.line))
-    expect(lines).toEqual(new Set([lineOf("CAT1"), lineOf("ARE."), lineOf("BET."), lineOf("x..?"), lineOf("A4. Exist"), lineOf("D1. Taxi")]))
+    expect(lines).toEqual(
+      new Set([lineOf("CAT1"), lineOf("ARE."), lineOf("BET."), lineOf("x..?"), lineOf("A4. Exist"), lineOf("D1. Taxi")]),
+    )
   })
 
   it("lights up a clue's cells", () => {
     const highlights = service.getDocumentHighlights(text, positionOf(text, "A5. Wager"))
-    expect(highlights.filter((h) => h.kind === "read").map((h) => h.range.start)).toEqual([0, 1, 2].map((character) => ({ line: lineOf("BET."), character })))
+    expect(highlights.filter((h) => h.kind === "read").map((h) => h.range.start)).toEqual(
+      [0, 1, 2].map((character) => ({ line: lineOf("BET."), character })),
+    )
   })
 
   it("goes from a cell to its clues, and from a clue to its cells", () => {
-    expect(service.getDefinition(text, positionOf(text, "ARE.")).map((r) => r.start.line)).toEqual([lineOf("A4. Exist"), lineOf("D1. Taxi")])
+    expect(service.getDefinition(text, positionOf(text, "ARE.")).map((r) => r.start.line)).toEqual([
+      lineOf("A4. Exist"),
+      lineOf("D1. Taxi"),
+    ])
     expect(service.getDefinition(text, positionOf(text, "D2. ARE"))[0].start).toEqual({ line: lineOf("CAT1"), character: 1 })
   })
 
@@ -324,7 +354,9 @@ describe("navigation", () => {
     expect(renamed).toContain("Rebus: ♥=HEART 9=NINE")
     expect(renamed).toContain("CAT♥")
     expect(renamed).toContain("...♥")
-    expect(service.getRenameEdits(withStart, positionOf(withStart, "1=HEART"), "A")).toEqual({ error: expect.stringContaining("can't be a rebus key") })
+    expect(service.getRenameEdits(withStart, positionOf(withStart, "1=HEART"), "A")).toEqual({
+      error: expect.stringContaining("can't be a rebus key"),
+    })
     expect(service.getRenameEdits(withStart, positionOf(withStart, "1=HEART"), "9")).toEqual({ error: "'9' is already used" })
   })
 

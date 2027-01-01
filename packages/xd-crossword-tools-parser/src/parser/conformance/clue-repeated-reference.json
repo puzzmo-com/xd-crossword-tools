@@ -1,0 +1,8 @@
+{
+  "description": "A slot the puzzle clued more than once has a line per clue at the same position.",
+  "spec": "Clues: Clue Bodies",
+  "clues": [
+    {"ref": "A1", "body": "Took a chair", "answers": ["SAT"]},
+    {"ref": "A1", "body": "Had dinner", "answers": ["EAT"]}
+  ]
+}

@@ -1,0 +1,30 @@
+## Media
+
+Whale: https://example.com/whale.png
+
+tune: data:audio/mpeg;base64,SUQzBAAAAAAA
+petal_1: data:image/png;base64,iVBORw0KGgo=
+
+## Metadata
+
+Title: Media
+
+## Grid
+
+AB
+CD
+
+## Clues
+
+A1. Pictured: {!A sperm whale|ref: WHALE!} ~ AB
+A3. Name this tune: {%Listen|ref: tune; type: audio%} ~ CD
+
+D1. First column ~ AC
+D2. Second column ~ BD
+
+## Design
+
+P { background-image: ref(petal_1) }
+
+P.
+..

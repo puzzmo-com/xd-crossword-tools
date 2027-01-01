@@ -197,14 +197,14 @@ D1 ^Hint: {@Link text | href: http://example.com@} and {#colored | light: ff0000
 
   const { clues } = xdToJSON(xd)
   const allClues = [...clues.across, ...clues.down]
-  const focused = allClues.map((c) => ({ 
-    body: c.body, 
+  const focused = allClues.map((c) => ({
+    body: c.body,
     hint: c.metadata?.hint,
-    hintDisplay: c.metadata?.['hint:display'],
+    hintDisplay: c.metadata?.["hint:display"],
     revealer: c.metadata?.revealer,
-    revealerDisplay: c.metadata?.['revealer:display']
+    revealerDisplay: c.metadata?.["revealer:display"],
   }))
-  
+
   expect(focused).toMatchInlineSnapshot(`
     [
       {

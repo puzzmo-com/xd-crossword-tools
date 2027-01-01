@@ -1,0 +1,12 @@
+{
+  "description": "A cell may hold the same segment at two positions: LAT, LUG and LAG are accepted, LUT is not.",
+  "spec": "Rebus: Checking a solve",
+  "grid": ["L12"],
+  "entries": [{"ref": "A1", "row": 0, "col": 0, "length": 3}],
+  "rebus": [{"keys": ["1", "2"], "options": [["A", "T"], ["U", "G"], ["A", "G"]]}],
+  "clues": [{"ref": "A1", "body": "Clue for A1", "answers": ["LAT", "LUG", "LAG"]}],
+  "solve": {
+    "accept": [[["L", "A", "T"]], [["L", "U", "G"]], [["L", "A", "G"]]],
+    "reject": [[["L", "U", "T"]]]
+  }
+}

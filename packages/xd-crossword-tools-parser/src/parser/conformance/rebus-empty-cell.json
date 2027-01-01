@@ -1,0 +1,15 @@
+{
+  "description": "'()' is a cell that is correct when left empty; it is still a white cell in its entry.",
+  "spec": "Rebus: Options",
+  "grid": ["A123B"],
+  "entries": [{"ref": "A1", "row": 0, "col": 0, "length": 5}],
+  "rebus": [
+    {"keys": ["1"], "options": [[""]]},
+    {"keys": ["2"], "options": [[""], ["H"]]},
+    {"keys": ["3"], "options": [["H"], [""]]}
+  ],
+  "solve": {
+    "accept": [[["A", "", "", "H", "B"]], [["A", "", "H", "H", "B"]], [["A", "", "", "", "B"]]],
+    "reject": [[["A", "X", "", "H", "B"]], [["A", "", "X", "H", "B"]]]
+  }
+}

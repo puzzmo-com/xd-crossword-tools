@@ -1,6 +1,16 @@
 import type * as MonacoAPI from "monaco-editor"
 import { createLanguageService, type XDLanguageService } from "./service"
-import type { CompletionKind, Diagnostic, LanguageServiceOptions, Position, Range, Severity, SymbolKind, DocumentSymbol, TextEdit } from "./types"
+import type {
+  CompletionKind,
+  Diagnostic,
+  LanguageServiceOptions,
+  Position,
+  Range,
+  Severity,
+  SymbolKind,
+  DocumentSymbol,
+  TextEdit,
+} from "./types"
 
 type Monaco = typeof MonacoAPI
 type Model = MonacoAPI.editor.ITextModel
@@ -74,7 +84,8 @@ export const xdMonarchLanguage: MonacoAPI.languages.IMonarchLanguage = {
     design: [
       { include: "@headings" },
       [/^\s*<\/?style>\s*$/, "deprecated"],
-      [/\S(\s*,\s*\S)*\s*\{/, { token: "design-rule", switchTo: "@designRule" }],
+      // A style's character, or Grid
+      [/[^\s{},]+(\s*,\s*[^\s{},]+)*\s*\{/, { token: "design-rule", switchTo: "@designRule" }],
       [/./, ""],
     ],
 
@@ -164,7 +175,9 @@ export function registerXDLanguage(monaco: Monaco, options: RegisterXDLanguageOp
   const toMarker = (d: Diagnostic): MonacoAPI.editor.IMarkerData => ({
     ...fromRange(d.range),
     // An empty range would be invisible
-    ...(d.range.start.line === d.range.end.line && d.range.start.character === d.range.end.character ? { endColumn: d.range.end.character + 2 } : {}),
+    ...(d.range.start.line === d.range.end.line && d.range.start.character === d.range.end.character
+      ? { endColumn: d.range.end.character + 2 }
+      : {}),
     severity: severities[d.severity],
     message: d.message,
     code: d.code,
@@ -190,13 +203,20 @@ export function registerXDLanguage(monaco: Monaco, options: RegisterXDLanguageOp
     disposables.push(
       model.onDidChangeContent(() => {
         clearTimeout(timers.get(model))
-        timers.set(model, setTimeout(() => validate(model), options.debounce ?? 150))
+        timers.set(
+          model,
+          setTimeout(() => validate(model), options.debounce ?? 150),
+        )
       }),
     )
   }
   monaco.editor.getModels().forEach(watch)
   disposables.push(monaco.editor.onDidCreateModel(watch))
-  disposables.push(monaco.editor.onDidChangeModelLanguage(({ model }) => (model.getLanguageId() === id ? watch(model) : monaco.editor.setModelMarkers(model, owner, []))))
+  disposables.push(
+    monaco.editor.onDidChangeModelLanguage(({ model }) =>
+      model.getLanguageId() === id ? watch(model) : monaco.editor.setModelMarkers(model, owner, []),
+    ),
+  )
   disposables.push(
     monaco.editor.onWillDisposeModel((model) => {
       clearTimeout(timers.get(model))
@@ -251,20 +271,25 @@ export function registerXDLanguage(monaco: Monaco, options: RegisterXDLanguageOp
   disposables.push(
     monaco.languages.registerDocumentHighlightProvider(id, {
       provideDocumentHighlights: (model, position) =>
-        service.getDocumentHighlights(text(model), toPosition(position)).map((h) => ({ range: fromRange(h.range), kind: highlightKinds[h.kind] })),
+        service
+          .getDocumentHighlights(text(model), toPosition(position))
+          .map((h) => ({ range: fromRange(h.range), kind: highlightKinds[h.kind] })),
     }),
   )
 
   disposables.push(
     monaco.languages.registerDefinitionProvider(id, {
-      provideDefinition: (model, position) => service.getDefinition(text(model), toPosition(position)).map((range) => ({ uri: model.uri, range: fromRange(range) })),
+      provideDefinition: (model, position) =>
+        service.getDefinition(text(model), toPosition(position)).map((range) => ({ uri: model.uri, range: fromRange(range) })),
     }),
   )
 
   disposables.push(
     monaco.languages.registerReferenceProvider(id, {
       provideReferences: (model, position, context) =>
-        service.getReferences(text(model), toPosition(position), context.includeDeclaration).map((range) => ({ uri: model.uri, range: fromRange(range) })),
+        service
+          .getReferences(text(model), toPosition(position), context.includeDeclaration)
+          .map((range) => ({ uri: model.uri, range: fromRange(range) })),
     }),
   )
 
@@ -272,7 +297,9 @@ export function registerXDLanguage(monaco: Monaco, options: RegisterXDLanguageOp
     monaco.languages.registerRenameProvider(id, {
       resolveRenameLocation: (model, position) => {
         const found = service.prepareRename(text(model), toPosition(position))
-        return "error" in found ? { range: fromRange({ start: toPosition(position), end: toPosition(position) }), text: "", rejectReason: found.error } : { range: fromRange(found.range), text: found.placeholder }
+        return "error" in found
+          ? { range: fromRange({ start: toPosition(position), end: toPosition(position) }), text: "", rejectReason: found.error }
+          : { range: fromRange(found.range), text: found.placeholder }
       },
       provideRenameEdits: (model, position, newName) => {
         const result = service.getRenameEdits(text(model), toPosition(position), newName)
@@ -349,7 +376,9 @@ export function registerXDLanguage(monaco: Monaco, options: RegisterXDLanguageOp
   disposables.push(
     monaco.languages.registerCodeLensProvider(id, {
       provideCodeLenses: (model) => ({
-        lenses: service.getCodeLenses(text(model)).map((lens) => ({ range: fromRange(lens.range), command: { id: noop, title: lens.title } })),
+        lenses: service
+          .getCodeLenses(text(model))
+          .map((lens) => ({ range: fromRange(lens.range), command: { id: noop, title: lens.title } })),
         dispose: () => {},
       }),
     }),

@@ -1,0 +1,21 @@
+{
+  "description": "A rebus key stands for a string. A declared key that isn't in the grid is ignored.",
+  "spec": "Rebus",
+  "grid": ["1ACHE#2S"],
+  "entries": [
+    {"ref": "A1", "row": 0, "col": 0, "length": 5},
+    {"ref": "A2", "row": 0, "col": 6, "length": 2}
+  ],
+  "rebus": [{"keys": ["1"], "options": [["HEART"]]}, {"keys": ["2"], "options": [["CLUB"]]}],
+  "clues": [
+    {"ref": "A1", "body": "Sadness", "answers": ["HEARTACHE"]},
+    {"ref": "A2", "body": "Card suit", "answers": ["CLUBS"]}
+  ],
+  "solve": {
+    "accept": [[["HEART", "A", "C", "H", "E", null, "CLUB", "S"]]],
+    "reject": [
+      [["H", "A", "C", "H", "E", null, "CLUB", "S"]],
+      [["", "A", "C", "H", "E", null, "CLUB", "S"]]
+    ]
+  }
+}

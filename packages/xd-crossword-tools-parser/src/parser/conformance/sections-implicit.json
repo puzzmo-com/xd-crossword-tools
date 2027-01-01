@@ -1,0 +1,19 @@
+{
+  "description": "A file with no headings: metadata, grid, clues and notes, separated by two blank lines.",
+  "spec": "Implicit sections",
+  "metadata": {"title": "Implicit sections", "author": "A. Setter"},
+  "grid": ["ABC", "D#E", "FGH"],
+  "entries": [
+    {"ref": "A1", "row": 0, "col": 0, "length": 3},
+    {"ref": "A3", "row": 2, "col": 0, "length": 3},
+    {"ref": "D1", "row": 0, "col": 0, "length": 3},
+    {"ref": "D2", "row": 0, "col": 2, "length": 3}
+  ],
+  "clues": [
+    {"ref": "A1", "body": "First row", "answers": ["ABC"]},
+    {"ref": "A3", "body": "Last row", "answers": ["FGH"]},
+    {"ref": "D1", "body": "Left column", "answers": ["ADF"]},
+    {"ref": "D2", "body": "Right column", "answers": ["CEH"]}
+  ],
+  "notes": "A note about the puzzle.\nIts second line."
+}

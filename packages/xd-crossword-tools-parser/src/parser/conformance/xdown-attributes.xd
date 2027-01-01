@@ -1,0 +1,16 @@
+## Metadata
+
+Title: Attributes
+
+## Grid
+
+AB
+CD
+
+## Clues
+
+A1. See {@the notes|href: https://example.com@} ~ AB
+A3. Pictured: {!A sperm whale|src: 'data:image/png;base64,iVBORw0KGgo='; display: block!} ~ CD
+
+D1. Name this tune: {%Listen|src: https://example.com/tune.mp3; type: audio%} ~ AC
+D2. See {@{*the notes*}|href: "https://example.com/a;b?q=\"x\""@} ~ BD

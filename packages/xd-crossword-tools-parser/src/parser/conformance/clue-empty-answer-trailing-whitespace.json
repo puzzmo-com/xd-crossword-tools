@@ -1,0 +1,5 @@
+{
+  "description": "Whitespace after the closing ' ~' is ignored. The clue line in this file ends in two spaces: keep them when editing.",
+  "spec": "Clues: Clue Bodies",
+  "clues": [{"ref": "A1", "body": "What's uttered by a mime", "answers": [""]}]
+}
