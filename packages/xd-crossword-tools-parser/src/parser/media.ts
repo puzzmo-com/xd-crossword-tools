@@ -26,28 +26,25 @@ export const isMediaHeader = (line: string) => /^## +media\s*$/i.test(line)
 const mediaKey = /^[\p{L}\p{N}_-]+$/u
 
 /**
- * Finds and reads the Media section. It comes last in a file but is used by everything above it, so the parser
- * does this before reading anything else. `media` is undefined when there isn't a section.
+ * Finds and reads the Media section. It can be anywhere in the file, and is used by the sections above it, so the
+ * parser does this before reading anything else. `media` is undefined when there isn't a section.
  */
 export function readMediaSection(lines: string[]) {
   let media: Media | undefined
   const errors: { message: string; line: number; code: ReportCode }[] = []
   /** Where each item's key and URI are, keys are lowercased */
   const entries: { key: string; range: SourceRange; value: SourceRange }[] = []
-  /** Media sections which have another section after them */
-  const notLast: number[] = []
 
-  let headerLine: number | undefined
+  let inMedia = false
   lines.forEach((content, line) => {
     if (content.startsWith("## ")) {
-      if (headerLine !== undefined) notLast.push(headerLine)
-      headerLine = isMediaHeader(content) ? line : undefined
-      if (headerLine !== undefined) media ??= {}
+      inMedia = isMediaHeader(content)
+      if (inMedia) media ??= {}
       return
     }
 
     const trimmed = content.trim()
-    if (headerLine === undefined || !trimmed) return
+    if (!inMedia || !trimmed) return
 
     // The value runs to the end of the line, and isn't quoted
     const colon = trimmed.indexOf(":")
@@ -78,7 +75,7 @@ export function readMediaSection(lines: string[]) {
     }
   })
 
-  return { media, errors, notLast, entries }
+  return { media, errors, entries }
 }
 
 /** The URI for a key in the Media section, in any case */

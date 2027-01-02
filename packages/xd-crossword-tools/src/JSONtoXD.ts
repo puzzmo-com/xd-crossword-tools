@@ -249,7 +249,7 @@ export const JSONToXD = (json: CrosswordJSON): string => {
     xd += section.content
   }
 
-  // Media has to be the last section in the file
+  // Media goes last, its data URIs are long and hard to read past
   const media = Object.entries(json.media || {})
   if (media.length) xd = `${xd.trimEnd()}\n\n## Media\n\n${media.map(([key, uri]) => `${key}: ${uri}`).join("\n")}\n`
 

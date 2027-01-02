@@ -230,7 +230,7 @@ export function migrateXDToV4(xd: string, options: MigrateOptions = {}): string 
   if (special) {
     if (!design) {
       design = { type: "design", header: "## Design", lines: [""] }
-      // Before the notes, and a Media section has to stay last
+      // Before the notes, and the Media section
       const next = sections.findIndex((s) => s.type === "notes" || s.type === "media")
       if (next === -1) sections.push(design)
       else sections.splice(next, 0, design)

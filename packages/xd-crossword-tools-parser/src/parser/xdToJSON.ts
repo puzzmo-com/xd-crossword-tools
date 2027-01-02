@@ -228,22 +228,11 @@ export function xdToJSON(xd: string, strict = false, editorInfo = false): Crossw
     return json
   }
 
-  // Media is the last section, but the clues and metadata need it for their refs
-  const { media, errors: mediaErrors, notLast, entries: mediaEntries } = readMediaSection(lines)
+  // Media is usually below the clues and metadata, which need it for their refs
+  const { media, errors: mediaErrors, entries: mediaEntries } = readMediaSection(lines)
   if (media) json.media = media
   if (json.editorInfo) json.editorInfo.media = mediaEntries
   mediaErrors.forEach((e) => addSyntaxError(e.message, e.line, e.code))
-  if (strict) {
-    // It reads the same anywhere, the spec prefers it last because its data URIs make it so long
-    for (const line of notLast) {
-      json.report.warnings.push({
-        type: "syntax",
-        ...reportPosition(line),
-        message: `The Media section should be the last section in the file`,
-        code: "media-not-last",
-      })
-    }
-  }
 
   const xdownOptions = (line: number): XDownParseOptions => ({
     media,

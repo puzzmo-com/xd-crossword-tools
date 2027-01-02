@@ -54,7 +54,7 @@ export function addClueLines(doc: XDDocument, entries: Entry[], line: (entry: En
     const across = entries.filter((e) => e.direction === "across").map(line)
     const down = entries.filter((e) => e.direction === "down").map(line)
     const body = [...across, ...(across.length && down.length ? [""] : []), ...down]
-    // The Media section has to be last
+    // Above the Media section, which is long and hard to read
     const media = sectionsOf(doc, "media")[0]
     if (media) return [insertLines(doc, media.headerLine, ["## Clues", "", ...body, ""])]
     const endsBlank = !doc.lines[doc.lines.length - 1].trim()

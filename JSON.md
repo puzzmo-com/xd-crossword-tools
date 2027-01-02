@@ -262,7 +262,7 @@ petal: data:image/png;base64,iVBORw0KGgo=
 
 These are in `json.media`, with lowercase keys. The images and clips in `clue.display` and `metaDisplay` already have their URI filled in, with the `ref` after it. A `ref` to something which isn't there is an error.
 
-It should be the last section, and strict mode warns if it isn't. `JSONToXD` always puts it there.
+It can be anywhere in the file, `JSONToXD` always writes it last.
 
 The parser doesn't read the markup in `json.notes`, so pass `{ media: json.media }` to `parseXDown` when you show them.
 
