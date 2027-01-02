@@ -134,7 +134,6 @@ export type ReportCode =
   | "media-line"
   | "media-key"
   | "media-duplicate-key"
-  | "media-not-last"
   // Pre-v4 syntax, all of which xd-crossword-migrator converts
   | "deprecated-syntax"
 

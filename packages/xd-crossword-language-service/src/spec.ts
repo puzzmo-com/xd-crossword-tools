@@ -46,7 +46,7 @@ export const SECTIONS: SpecItem[] = [
   },
   {
     name: "Media",
-    doc: "The puzzle's images, sounds and videos as `key: URI` lines, for `ref: key` in xdown and `ref(key)` in a design. It's the last section in the file.",
+    doc: "The puzzle's images, sounds and videos as `key: URI` lines, for `ref: key` in xdown and `ref(key)` in a design.",
   },
 ]
 

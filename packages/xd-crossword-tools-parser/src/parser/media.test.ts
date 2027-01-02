@@ -101,14 +101,9 @@ describe("the Media section", () => {
     expect(xdToJSON(changed).media).toEqual(xdToJSON(xd).media)
   })
 
-  it("reads a section which isn't last, with a warning in strict mode", () => {
+  it("reads a section which isn't last, without a warning in strict mode", () => {
     const changed = xd + "\n## Credits\n\nThanks\n"
-    expect(xdToJSON(changed).report).toEqual({ success: true, errors: [], warnings: [] })
-    const { success, warnings } = xdToJSON(changed, true).report
-    expect(success).toBe(true)
-    expect(warnings.map((w) => [w.code, changed.split("\n")[w.position.index], w.message])).toEqual([
-      ["media-not-last", "## Media", "The Media section should be the last section in the file"],
-    ])
+    expect(xdToJSON(changed, true).report).toEqual({ success: true, errors: [], warnings: [] })
     expect(xdToJSON(changed).media).toEqual(xdToJSON(xd).media)
   })
 
